@@ -25,6 +25,9 @@ type jsonKey struct {
 // it off the box (TAQ-22) and a later rewrite of the database cannot reach it.
 // site "" = all sites. The payload to verify a head is HeadPayload.
 func (s *Signer) Export(ctx context.Context, w io.Writer, site string) error {
+	if err := s.ensureState(ctx); err != nil {
+		return err
+	}
 	heads := []jsonHead{}
 	for _, h := range s.State.Heads() {
 		if site == "" || h.SiteID == site {

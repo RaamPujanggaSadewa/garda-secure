@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -67,15 +68,104 @@ type Signer struct {
 	Key   ed25519.PrivateKey
 	Now   func() time.Time
 	State *HighWater
+
+	stateMu sync.Mutex
 }
 
-// New opens the signer's high-water file at statePath (on the signer's volume).
+// New prepares a signer whose high-water file is at statePath (on the signer's
+// volume). It does not read the file: reading it needs the keyring (to tell a
+// real head from a forged line), and a damaged or forged file must not stop the
+// object from existing. `signer run` calls Startup; the read-only commands call
+// Authenticate; anything else loads the file, read-only, on first use.
 func New(db DB, key ed25519.PrivateKey, statePath string) (*Signer, error) {
-	hw, err := LoadHighWater(statePath)
+	return &Signer{DB: db, Key: key, Now: time.Now, State: &HighWater{path: statePath}}, nil
+}
+
+// ensureState loads the high-water file (authenticated, never repaired) when no
+// one did yet.
+func (s *Signer) ensureState(ctx context.Context) error {
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+	if s.State.loaded {
+		return nil
+	}
+	_, err := s.authenticate(ctx)
+	return err
+}
+
+// stateKeys are the public keys a line of the high-water file may be signed
+// with: this signer's own key and every keyring entry that is internally
+// consistent (fingerprint and self-signature). Which of them clients trust is
+// the verifier's business; here it only matters that the line is a real head.
+func (s *Signer) stateKeys(ctx context.Context) (map[string]ed25519.PublicKey, error) {
+	keys, err := ringKeys(ctx, s.DB)
 	if err != nil {
 		return nil, err
 	}
-	return &Signer{DB: db, Key: key, Now: time.Now, State: hw}, nil
+	keys[KeyID(pubOf(s.Key))] = pubOf(s.Key)
+	return keys, nil
+}
+
+func ringKeys(ctx context.Context, db querier) (map[string]ed25519.PublicKey, error) {
+	ring, err := loadKeyring(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	keys := map[string]ed25519.PublicKey{}
+	for _, e := range ring {
+		pub := ed25519.PublicKey(e.PublicKey)
+		if len(pub) == ed25519.PublicKeySize && KeyID(pub) == e.KeyID && verify(pub, e.payload(), e.NewKeySig) {
+			keys[e.KeyID] = pub
+		}
+	}
+	return keys, nil
+}
+
+// ReadState reads the high-water file for a command that has no key (signer
+// verify): read-only, signatures checked against the keyring, lines that are
+// not heads the keyring knows set aside (HighWater.Rejected).
+func ReadState(ctx context.Context, db querier, path string) (*HighWater, error) {
+	keys, err := ringKeys(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	return LoadHighWaterVerified(path, keys)
+}
+
+// Authenticate re-reads the high-water file and checks every head's signature
+// against the keyring. Lines that do not verify are set aside (see
+// LoadHighWaterVerified) and returned. It never writes the file: export and
+// restore-heads use it.
+func (s *Signer) Authenticate(ctx context.Context) (rejected []string, err error) {
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+	return s.authenticate(ctx)
+}
+
+func (s *Signer) authenticate(ctx context.Context) (rejected []string, err error) {
+	keys, err := s.stateKeys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	hw, err := LoadHighWaterVerified(s.State.path, keys)
+	if err != nil {
+		return nil, err
+	}
+	s.State = hw
+	return hw.Rejected(), nil
+}
+
+// Startup is the signer's own start (signer run): authenticate the high-water
+// file, repair a half-written last line (the only place that writes to it
+// other than Append), and make sure the key is the keyring's current key.
+func (s *Signer) Startup(ctx context.Context) (rejected []string, err error) {
+	if rejected, err = s.Authenticate(ctx); err != nil {
+		return nil, err
+	}
+	if err := s.State.RepairTornTail(); err != nil {
+		return nil, err
+	}
+	return rejected, s.Bootstrap(ctx)
 }
 
 // canonSite validates a site id and returns its canonical form (lowercase,
@@ -118,6 +208,9 @@ func scanHead(r pgx.Row) (*SignedHead, error) {
 func (s *Signer) SignSite(ctx context.Context, siteID, reason string) (*SignedHead, error) {
 	siteID, err := canonSite(siteID)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureState(ctx); err != nil {
 		return nil, err
 	}
 	tx, err := s.DB.Begin(ctx)
@@ -256,6 +349,9 @@ func insertHead(ctx context.Context, db querier, h SignedHead) error {
 // are the stored ones; nothing is signed. The table's own guard still refuses
 // to insert below a newer head.
 func (s *Signer) RestoreHeads(ctx context.Context) (int, error) {
+	if err := s.ensureState(ctx); err != nil {
+		return 0, err
+	}
 	n := 0
 	for _, h := range s.State.Heads() {
 		missing, err := missingFromDB(ctx, s.DB, []SignedHead{h})

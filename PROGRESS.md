@@ -11,6 +11,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 |---|---|---|---|
 | TAQ-43 UI revamp T1: design tokens and theme foundation (web) | mokhataq/taq-43-tokens | 2026-11-23 | tailwind.config.ts, index.css, web/DESIGN.md only |
 | TAQ-44 UI revamp T2: IBM Plex Sans + Mono (web) | mokhataq/taq-44-plex-fonts | 2026-12-01 | index.css, tailwind.config.ts, web/DESIGN.md, package.json |
+| TAQ-57 signer and chain hardening follow-ups (PR A signer/chain/roles, PR B retention/proof pack/export audit page) | mokhataq/taq-57 | 2026-12-01 | no migration planned unless role revokes need one (016) |
 
 ## Migration numbers
 
@@ -31,7 +32,8 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | 013 | signed_heads, keyring, owner/runtime role split (TAQ-56) | `mikbalt/taq-56-signer` | in review |
 | 014 | chain_export (`chain_record_canonical`, chain time index; TAQ-18) | `mikbalt/taq-18-verify` | in review |
 | 015 | export_audit (TAQ-58) | `mokhataq/taq-58` | in review |
-| 016 | *(next free)* | | |
+| 016 | role_append_only (TAQ-57) | `mokhataq/taq-57` | in review |
+| 017 | *(next free)* | | |
 
 ## Milestones (PRD §11)
 
