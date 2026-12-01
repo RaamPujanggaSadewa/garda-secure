@@ -109,7 +109,7 @@ export default function Setup() {
           )}
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-primary-500 to-emerald-500 transition-[width] duration-700"
+              className="h-full rounded-full bg-primary-600 transition-[width] duration-700"
               style={{ width: `${Math.round((s.done / s.total) * 100)}%` }}
             />
           </div>

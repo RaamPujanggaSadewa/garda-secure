@@ -354,7 +354,7 @@ function RulesForSite({ site }: { site: Site }) {
       ) : (
         <>
           {rules.length === 0 ? (
-            <div className="mb-4 flex flex-wrap items-center gap-4 rounded-2xl border border-primary-100 bg-gradient-to-r from-primary-50 via-white to-white p-4 pr-5 shadow-card">
+            <div className="mb-4 flex flex-wrap items-center gap-4 rounded-2xl border border-primary-100 bg-surface p-4 pr-5 shadow-card">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600 text-white shadow-lg shadow-primary-600/25">
                 <BellRing className="h-5 w-5" aria-hidden="true" />
               </span>

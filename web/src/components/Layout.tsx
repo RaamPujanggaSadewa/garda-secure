@@ -126,7 +126,7 @@ function SetupMiniCard() {
         </span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full bg-gradient-to-r from-primary-400 to-emerald-400" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-primary-400" style={{ width: `${pct}%` }} />
       </div>
       <p className="mt-2 line-clamp-2 [@media(max-height:52rem)]:hidden text-xs leading-snug text-gray-300">{t('setup.cardBody', { step: t(s.next.title) })}</p>
     </Link>
@@ -170,7 +170,7 @@ function UserPanel() {
           {...aria}
           className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-gray-600 to-gray-700 text-xs font-semibold text-white ring-1 ring-white/10">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-700 text-xs font-semibold text-white ring-1 ring-white/10">
             {initials(user.username)}
           </span>
           <span className="min-w-0 flex-1">
@@ -237,7 +237,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
   const { can } = useAuth()
   const { t } = useI18n()
   return (
-    <div className="flex h-full flex-col bg-ink-900 bg-[radial-gradient(120%_60%_at_0%_0%,rgba(61,104,243,0.18),transparent_60%)]">
+    <div className="flex h-full flex-col bg-ink-900">
       <div className="flex items-start">
         <Brand />
         <button
