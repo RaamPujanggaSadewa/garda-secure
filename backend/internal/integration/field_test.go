@@ -323,6 +323,8 @@ func TestSignedQRCodes(t *testing.T) {
 	}
 
 	// Regenerate: every code signed with a new version; old prints fail.
+	regenAudit := `SELECT COUNT(*) FROM audit_log WHERE route = '/api/v1/patrol/routes/:id/regenerate-qr' AND status_code = 200 AND before_state IS NOT NULL`
+	auditBefore := e.count(regenAudit) // the database is shared with other tests and earlier runs: count only this test's rows
 	e.expect(e.do("POST", "/api/v1/patrol/routes/"+routeID+"/regenerate-qr", sup, "", nil), 403, "supervisor regenerates")
 	reg := e.expect(e.do("POST", "/api/v1/patrol/routes/"+routeID+"/regenerate-qr", admin, "", nil), 200, "regenerate").obj()
 	rcps := reg["checkpoints"].([]any)
@@ -339,8 +341,8 @@ func TestSignedQRCodes(t *testing.T) {
 	if fl := flagsOf(e.expect(scan(map[string]any{"qr_payload": newDock["qr_code"], "method": "qr"}), 201, "new dock").obj()["flags"]); len(fl) != 0 {
 		t.Fatalf("new signed code flags = %v", fl)
 	}
-	if n := e.count(`SELECT COUNT(*) FROM audit_log WHERE route = '/api/v1/patrol/routes/:id/regenerate-qr' AND status_code = 200 AND before_state IS NOT NULL`); n != 1 {
-		t.Fatalf("regenerate audit rows = %d", n)
+	if n := e.count(regenAudit) - auditBefore; n != 1 {
+		t.Fatalf("regenerate audit rows added by this test = %d, want 1", n)
 	}
 }
 

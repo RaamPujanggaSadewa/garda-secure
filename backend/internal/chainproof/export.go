@@ -27,10 +27,11 @@ func (e *TooLargeError) Error() string {
 	return fmt.Sprintf("the range needs %d chain entries, the limit here is %d", e.Entries, e.Limit)
 }
 
-// IsTimeout reports a statement_timeout cancel (SQLSTATE 57014).
+// IsTimeout reports a statement_timeout cancel (SQLSTATE 57014) or an expired
+// deadline on the whole read (context.DeadlineExceeded).
 func IsTimeout(err error) bool {
 	var pe *pgconn.PgError
-	return errors.As(err, &pe) && pe.Code == "57014"
+	return (errors.As(err, &pe) && pe.Code == "57014") || errors.Is(err, context.DeadlineExceeded)
 }
 
 // Export reads the bundle of a site for from <= created_at < to. Run it in one
