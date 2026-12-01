@@ -304,7 +304,7 @@ class BottomActionBar extends StatelessWidget {
                     height: 60,
                     child: FilledButton.icon(
                       onPressed: busy ? null : onPressed,
-                      style: FilledButton.styleFrom(textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 17, fontWeight: FontWeight.w600)),
+                      style: FilledButton.styleFrom(textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                       icon: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Icon(icon, size: 22),
                       label: Text(label),
                     ),

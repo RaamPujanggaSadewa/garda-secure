@@ -230,7 +230,7 @@ class _RouteCard extends StatelessWidget {
             height: 60,
             child: FilledButton.icon(
               onPressed: disabled ? null : onStart,
-              style: FilledButton.styleFrom(textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.w700)),
+              style: FilledButton.styleFrom(textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               icon: busy
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                   : const Icon(Icons.play_arrow_rounded, size: 28),
