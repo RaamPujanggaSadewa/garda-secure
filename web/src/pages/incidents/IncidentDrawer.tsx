@@ -296,7 +296,6 @@ export function IncidentDrawer({ site, id, onClose }: { site: Site; id: string; 
             id={inc.id}
             at={formatDateTime(inc.created_at, tz, lang)}
             device={inc.device_id}
-            gps={gps}
             flags={inc.flags}
           />
 
