@@ -119,4 +119,5 @@ export const uxId: Record<keyof typeof uxEn, string> = {
   'demo.reset': 'Atur ulang data',
   'demo.empty': 'Mulai dari kosong',
   'demo.sample': 'Pakai data contoh',
+  'today.totals': 'Total hari ini',
 }
