@@ -117,7 +117,7 @@ function SetupCallout() {
     // Phones: icon + text on top, the two actions in their own row below
     // (the text used to be squeezed into narrow columns next to the button).
     <div
-      className="mb-6 flex flex-col gap-4 rounded-2xl border border-primary-100 bg-gradient-to-r from-primary-50 via-white to-white p-4 shadow-card sm:flex-row sm:items-center sm:pr-5"
+      className="mb-6 flex flex-col gap-4 rounded-2xl border border-primary-100 bg-surface p-4 shadow-card sm:flex-row sm:items-center sm:pr-5"
     >
       <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-600 text-white shadow-lg shadow-primary-600/25 sm:h-11 sm:w-11">

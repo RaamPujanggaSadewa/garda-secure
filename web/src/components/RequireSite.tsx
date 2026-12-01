@@ -34,7 +34,7 @@ function Welcome() {
         <div className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-emerald-500/15 blur-3xl" aria-hidden="true" />
         <div className="relative grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-center">
           <div>
-            <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-400 to-primary-700 shadow-lg shadow-primary-900/50 ring-1 ring-white/20">
+            <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-600">
               <ShieldCheck className="h-6 w-6" aria-hidden="true" />
             </div>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t('welcome.title')}</h1>
