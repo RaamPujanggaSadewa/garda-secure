@@ -12,6 +12,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -910,8 +911,8 @@ func TestSignerStartupRepairsATornLineAndIgnoresAForgedHead(t *testing.T) {
 	if n, err := ro.RestoreHeads(ctx); err != nil || n != 0 {
 		t.Fatalf("restore-heads inserted %d (%v), want 0", n, err)
 	}
-	if _, err := signer.LoadHighWater(state); err != nil {
-		t.Fatal(err)
+	if hw, err := signer.ReadState(ctx, rolePool(t, "sp_signer"), state); err != nil || len(hw.Rejected()) != 1 {
+		t.Fatalf("verify's read of the file: %v %v, want the forged line set aside", hw, err)
 	}
 	if !bytes.Equal(readFile(t, state), damaged) {
 		t.Fatal("a read-only command changed the high-water file")
@@ -956,4 +957,133 @@ func TestSignerRepairsAQuietSiteAfterARestart(t *testing.T) {
 		t.Fatalf("heads in the database after the repair = %d, want 1", n)
 	}
 	wantHeadsOK(t, pool, site.site)
+}
+
+// A damaged high-water file (hard error) stops the signer; the runbook's recovery works:
+// move the file aside, put the latest offline backup (or nothing) in its place, start, and
+// restore-heads re-inserts what the database lacks.
+func TestSignerHardErrorThenRecovery(t *testing.T) {
+	ctx := context.Background()
+	pool := chainPool(t)
+	s, key, state := newStateSigner(t)
+	site, _ := seedChain(t, pool, "sig hard error")
+	if _, err := s.SignSite(ctx, site.site, "hourly"); err != nil {
+		t.Fatal(err)
+	}
+	backup := readFile(t, state) // the offline copy taken after the first head
+	site.scan(t, pool)
+	if _, err := s.SignSite(ctx, site.site, "hourly"); err != nil {
+		t.Fatal(err)
+	}
+
+	// A line is removed from the file: the signer will not start, and restore-heads (same file) refuses too.
+	lines := bytes.SplitAfter(readFile(t, state), []byte("\n"))
+	if err := os.WriteFile(state, bytes.Join(lines[1:], nil), 0o600); err != nil { // line 1 gone
+		t.Fatal(err)
+	}
+	broken, err := signer.New(rolePool(t, "sp_signer"), key, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := broken.Startup(ctx); err == nil {
+		t.Fatal("the signer started on a file with a removed line")
+	}
+	if _, err := broken.RestoreHeads(ctx); err == nil {
+		t.Fatal("restore-heads read a damaged file")
+	}
+
+	// Recovery 1: the file is moved aside and the offline backup put in its place.
+	if err := os.Rename(state, state+".damaged"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(state, backup, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	wipeSignedHeads(t, pool, site.site) // the database also lost its rows
+	s2, rejected := restart(t, key, state)
+	if len(rejected) != 0 {
+		t.Fatalf("rejected %v", rejected)
+	}
+	if n, err := s2.RestoreHeads(ctx); err != nil || n != 1 {
+		t.Fatalf("restore-heads from the backup: %d %v, want 1", n, err)
+	}
+	if h, err := s2.SignSite(ctx, site.site, "hourly"); err != nil || h.Seq != 4 {
+		t.Fatalf("sign after the recovery: %v %v", h, err)
+	}
+	wantHeadsOK(t, pool, site.site)
+
+	// Recovery 2: no backup at all. The database still remembers, so the signer starts empty and keeps refusing lower or different heads.
+	if err := os.Rename(state, state+".second"); err != nil {
+		t.Fatal(err)
+	}
+	s3, _ := restart(t, key, state)
+	dropNewestEntry(t, pool, site.site)
+	if _, err := s3.SignSite(ctx, site.site, "on_demand"); !errors.Is(err, signer.ErrLowerSeq) {
+		t.Fatalf("without a file the database must still refuse a lower head: %v", err)
+	}
+}
+
+// Lines added to the file while the signer runs are seen on the next tick, not only at the next start.
+func TestSignerSeesAForgedLineAddedWhileRunning(t *testing.T) {
+	ctx := context.Background()
+	pool := chainPool(t)
+	s, key, state := newStateSigner(t)
+	site, _ := seedChain(t, pool, "sig live forged")
+	if _, err := s.SignSite(ctx, site.site, "hourly"); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := s.CheckState(ctx)
+	if err != nil || len(rep.Rejected) != 0 {
+		t.Fatalf("clean file: %+v %v", rep, err)
+	}
+	health := signer.NewHealth(rep)
+	forge := func(seq int) {
+		line := `{"site_id":"` + site.site + `","seq":` + strconv.Itoa(seq) + `,"entry_hash":"` + strings.Repeat("ab", 32) + `","signed_at":"2026-12-01T00:00:00Z","reason":"hourly","key_id":"` +
+			pubID(key) + `","signature":"` + strings.Repeat("00", 64) + `"}` + "\n"
+		f, err := os.OpenFile(state, os.O_WRONLY|os.O_APPEND, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = f.WriteString(line)
+		_ = f.Close()
+	}
+	for want := 1; want <= 2; want++ {
+		forge(900000 + want)
+		rep, err = s.CheckState(ctx)
+		if err != nil || len(rep.Rejected) != want {
+			t.Fatalf("after %d forged line(s): %+v %v", want, rep, err)
+		}
+		if fresh := health.Observe(rep, err); len(fresh) != 1 {
+			t.Fatalf("fresh lines = %d, want 1", len(fresh))
+		}
+		if len(health.Problems()) != 1 {
+			t.Fatalf("health after a forged line while running: %v", health.Problems())
+		}
+	}
+	// The signer itself is not wedged by them.
+	site.scan(t, pool)
+	if h, err := s.SignSite(ctx, site.site, "hourly"); err != nil || h.Seq != 4 {
+		t.Fatalf("sign: %v %v", h, err)
+	}
+}
+
+// The owner wipes signed_heads AND the keyring; the signer starts with a new key. Lines signed by the
+// old key are set aside (not heads this keyring knows) and that must be loud, since ErrHeadsLost cannot fire.
+func TestSignerFlagsAWipedKeyring(t *testing.T) {
+	ctx := context.Background()
+	pool := chainPool(t)
+	s, _, state := newStateSigner(t)
+	site, _ := seedChain(t, pool, "sig wiped keyring")
+	if _, err := s.SignSite(ctx, site.site, "hourly"); err != nil {
+		t.Fatal(err)
+	}
+	resetKeyring(t) // signed_heads and keyring both gone
+	s2, _ := restart(t, newKey(t), state)
+	rep, err := s2.CheckState(ctx)
+	if err != nil || len(rep.Rejected) != 1 || rep.UnknownKeyAtKnownSite != 1 {
+		t.Fatalf("report after a wiped keyring: %+v %v", rep, err)
+	}
+	if p := signer.NewHealth(rep).Problems(); len(p) != 1 || !strings.Contains(p[0], "keyring") {
+		t.Fatalf("health: %v", p)
+	}
 }

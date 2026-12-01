@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -162,6 +163,11 @@ func run(keyFile string) error {
 	if err != nil {
 		return err
 	}
+	startReport, err := s.CheckState(ctx)
+	if err != nil {
+		return err
+	}
+	state := signer.NewHealth(startReport)
 	keyID := signer.KeyID(key.Public().(ed25519.PublicKey))
 	log.Info("signer started", "key_id", keyID)
 
@@ -178,7 +184,13 @@ func run(keyFile string) error {
 			http.Error(w, "no successful tick", http.StatusServiceUnavailable)
 			return
 		}
-		fmt.Fprintln(w, "ok")
+		// A hostile or broken writer of the volume turns the health red; the lines
+		// found at start do not (they were logged then, restarting acknowledges them).
+		if probs := state.Problems(); len(probs) > 0 {
+			http.Error(w, strings.Join(probs, "\n"), http.StatusServiceUnavailable)
+			return
+		}
+		fmt.Fprintf(w, "ok\nrejected_lines_at_start=%d\n", state.RejectedAtStart())
 	})
 	mux.HandleFunc("GET /pubkey", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"key_id": keyID, "public_key": hex.EncodeToString(key.Public().(ed25519.PublicKey))})
@@ -196,6 +208,13 @@ func run(keyFile string) error {
 	}()
 
 	tick := func() {
+		rep, serr := s.CheckState(ctx)
+		for _, r := range state.Observe(rep, serr) {
+			log.Error("high-water file: a line that is not a head this signer wrote was added while running", "line", r.String())
+		}
+		if serr != nil {
+			log.Error("high-water file cannot be read", "err", serr)
+		}
 		n, err := s.SignDue(ctx)
 		if err != nil {
 			log.Error("sign due heads", "signed", n, "err", err)
@@ -251,11 +270,20 @@ func verifyCmd(args []string) error {
 	}
 	defer pool.Close()
 	opts := signer.VerifyOptions{MaxAge: *maxAge}
-	hw, err := signer.LoadHighWater(stateFile()) // read-only: never truncates a torn last line
+	hw, err := signer.ReadState(ctx, pool, stateFile()) // read-only: never truncates a torn last line
 	if err != nil {
 		return err
 	}
+	if rej := hw.Rejected(); len(rej) > 0 {
+		return fmt.Errorf("high-water file holds %d line(s) that are not heads this keyring knows (forged, or a wiped keyring): %s", len(rej), strings.Join(rej, "; "))
+	}
 	opts.Local = hw.Heads()
+	// Not a failure, but the client must see it: see signer.KeyringWarnings.
+	if warns, err := signer.KeyringWarningsFor(ctx, pool, pins); err == nil {
+		for _, w := range warns {
+			fmt.Fprintln(os.Stderr, "WARNING:", w)
+		}
+	}
 	b, err := signer.Verify(ctx, pool, *site, pins, opts)
 	if err != nil {
 		return err

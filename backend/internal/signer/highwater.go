@@ -25,11 +25,11 @@ type HighWater struct {
 	mu    sync.Mutex
 	heads []SignedHead
 
-	loaded   bool     // the file was read (an unread HighWater is only a path)
-	lastHash string   // hash of the last accepted line (the next line links to it)
-	torn     bool     // the file ends in a half-written line
-	tornAt   int64    // where that line starts
-	rejected []string // lines set aside by LoadHighWaterVerified
+	loaded   bool        // the file was read (an unread HighWater is only a path)
+	lastHash string      // hash of the last accepted line (the next line links to it)
+	torn     bool        // the file ends in a half-written line
+	tornAt   int64       // where that line starts
+	rejected []Rejection // lines set aside by LoadHighWaterVerified
 }
 
 // jsonHead is the line format of the file and of the export.
@@ -56,6 +56,20 @@ func fromJSON(j jsonHead) (SignedHead, error) {
 		return SignedHead{}, fmt.Errorf("malformed head record for seq %d", j.Seq)
 	}
 	return SignedHead{SiteID: j.SiteID, Seq: j.Seq, EntryHash: hash, SignedAt: at, Reason: j.Reason, KeyID: j.KeyID, Signature: sig}, nil
+}
+
+// Rejection is a line of the file that is not a head this signer wrote.
+type Rejection struct {
+	Line       int
+	SiteID     string
+	Seq        int64
+	KeyID      string
+	UnknownKey bool // the key is not in the keyring (as opposed to a bad signature)
+	Reason     string
+}
+
+func (r Rejection) String() string {
+	return fmt.Sprintf("line %d (site %s, seq %d): %s", r.Line, r.SiteID, r.Seq, r.Reason)
 }
 
 // fileLine is one line of the file: the head plus the hash link (hex sha256 of
@@ -107,7 +121,6 @@ func loadHighWater(path string, pubs map[string]ed25519.PublicKey) (*HighWater, 
 	}
 	sc := bufio.NewScanner(bytes.NewReader(raw))
 	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
-	linked := false // once a line carries a link, every later accepted line must
 	for n := 1; sc.Scan(); n++ {
 		line := sc.Bytes()
 		if len(bytes.TrimSpace(line)) == 0 {
@@ -125,20 +138,23 @@ func loadHighWater(path string, pubs map[string]ed25519.PublicKey) (*HighWater, 
 			pub, ok := pubs[h.KeyID]
 			switch {
 			case !ok:
-				hw.rejected = append(hw.rejected, fmt.Sprintf("line %d (site %s, seq %d): key %s is not in the keyring", n, h.SiteID, h.Seq, h.KeyID))
+				hw.rejected = append(hw.rejected, Rejection{Line: n, SiteID: h.SiteID, Seq: h.Seq, KeyID: h.KeyID, UnknownKey: true,
+					Reason: "key " + h.KeyID + " is not in the keyring"})
 				continue
 			case !verify(pub, headPayloadOf(h), h.Signature):
-				hw.rejected = append(hw.rejected, fmt.Sprintf("line %d (site %s, seq %d): signature does not verify", n, h.SiteID, h.Seq))
+				hw.rejected = append(hw.rejected, Rejection{Line: n, SiteID: h.SiteID, Seq: h.Seq, KeyID: h.KeyID, Reason: "signature does not verify"})
 				continue
 			}
 		}
+		// Every accepted line after the first carries the link; the first carries none.
+		// There is no "unlinked prefix": that would let a writer strip every link and
+		// then delete lines unnoticed.
 		switch {
-		case fl.Prev != "" && fl.Prev != hw.lastHash:
+		case fl.Prev != hw.lastHash && fl.Prev != "":
 			return nil, fmt.Errorf("high-water file line %d: hash link broken (a line was removed, changed or reordered)", n)
-		case fl.Prev == "" && linked:
-			return nil, fmt.Errorf("high-water file line %d: hash link missing", n)
+		case fl.Prev == "" && hw.lastHash != "":
+			return nil, fmt.Errorf("high-water file line %d: hash link missing (links stripped?)", n)
 		}
-		linked = linked || fl.Prev != ""
 		hw.lastHash = lineHash(line)
 		hw.heads = append(hw.heads, h)
 	}
@@ -150,8 +166,17 @@ func headPayloadOf(h SignedHead) []byte {
 }
 
 // Rejected lists lines that were set aside because their signature did not
-// verify. They stay in the file; an operator should look at them.
-func (hw *HighWater) Rejected() []string { return append([]string(nil), hw.rejected...) }
+// verify or their key is unknown. They stay in the file; an operator should look at them.
+func (hw *HighWater) Rejected() []string {
+	out := make([]string, len(hw.rejected))
+	for i, r := range hw.rejected {
+		out[i] = r.String()
+	}
+	return out
+}
+
+// RejectedDetail is Rejected with the fields.
+func (hw *HighWater) RejectedDetail() []Rejection { return append([]Rejection(nil), hw.rejected...) }
 
 // TornTail reports whether the file ends in a half-written line.
 func (hw *HighWater) TornTail() bool { return hw.torn }

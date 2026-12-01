@@ -98,11 +98,20 @@ func (s *Signer) ensureState(ctx context.Context) error {
 // consistent (fingerprint and self-signature). Which of them clients trust is
 // the verifier's business; here it only matters that the line is a real head.
 func (s *Signer) stateKeys(ctx context.Context) (map[string]ed25519.PublicKey, error) {
-	ring, err := loadKeyring(ctx, s.DB)
+	keys, err := ringKeys(ctx, s.DB)
 	if err != nil {
 		return nil, err
 	}
-	keys := map[string]ed25519.PublicKey{KeyID(pubOf(s.Key)): pubOf(s.Key)}
+	keys[KeyID(pubOf(s.Key))] = pubOf(s.Key)
+	return keys, nil
+}
+
+func ringKeys(ctx context.Context, db querier) (map[string]ed25519.PublicKey, error) {
+	ring, err := loadKeyring(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	keys := map[string]ed25519.PublicKey{}
 	for _, e := range ring {
 		pub := ed25519.PublicKey(e.PublicKey)
 		if len(pub) == ed25519.PublicKeySize && KeyID(pub) == e.KeyID && verify(pub, e.payload(), e.NewKeySig) {
@@ -110,6 +119,17 @@ func (s *Signer) stateKeys(ctx context.Context) (map[string]ed25519.PublicKey, e
 		}
 	}
 	return keys, nil
+}
+
+// ReadState reads the high-water file for a command that has no key (signer
+// verify): read-only, signatures checked against the keyring, lines that are
+// not heads the keyring knows set aside (HighWater.Rejected).
+func ReadState(ctx context.Context, db querier, path string) (*HighWater, error) {
+	keys, err := ringKeys(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	return LoadHighWaterVerified(path, keys)
 }
 
 // Authenticate re-reads the high-water file and checks every head's signature

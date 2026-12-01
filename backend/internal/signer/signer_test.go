@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -270,24 +271,36 @@ func TestHighWaterHashLinkDetectsRemovedAndChangedLines(t *testing.T) {
 	}
 }
 
-// An old file written before the hash link existed still loads: unlinked lines
-// are accepted as a prefix, and the next append links to the last of them.
-func TestHighWaterLegacyUnlinkedPrefix(t *testing.T) {
+// Attacker: strip every "prev" so the file looks like one from before the links existed,
+// then delete a line. There is no unlinked prefix, so the stripped file is refused.
+func TestHighWaterLinkDowngradeIsRefused(t *testing.T) {
 	k := key(t)
 	_, l1 := signedLine(t, k, siteA, 1, "")
-	_, l2 := signedLine(t, k, siteA, 2, "")
-	p := filepath.Join(t.TempDir(), "hw.jsonl")
-	_ = os.WriteFile(p, append(append(l1, '\n'), append(l2, '\n')...), 0o600)
-	hw, err := LoadHighWater(p)
-	if err != nil || len(hw.Heads()) != 2 {
-		t.Fatalf("legacy file: %v %v", hw, err)
+	_, l2 := signedLine(t, k, siteA, 2, lineHash(l1))
+	_, l3 := signedLine(t, k, siteA, 3, lineHash(l2))
+	strip := func(l []byte) []byte {
+		var fl fileLine
+		_ = json.Unmarshal(l, &fl)
+		fl.Prev = ""
+		out, _ := json.Marshal(fl)
+		return out
 	}
-	h3, _ := signedLine(t, k, siteA, 3, "")
-	if err := hw.Append(h3); err != nil {
-		t.Fatal(err)
+	write := func(lines ...[]byte) string {
+		p := filepath.Join(t.TempDir(), "hw.jsonl")
+		_ = os.WriteFile(p, append(bytes.Join(lines, []byte("\n")), '\n'), 0o600)
+		return p
 	}
-	if again, err := LoadHighWater(p); err != nil || len(again.Heads()) != 3 {
-		t.Fatalf("after append to a legacy file: %v %v", again, err)
+	// All links stripped, middle line deleted: the downgrade the link is meant to stop.
+	if _, err := LoadHighWater(write(strip(l1), strip(l3))); err == nil {
+		t.Fatal("a file with every link stripped was accepted")
+	}
+	if _, err := LoadHighWater(write(l1, strip(l2), strip(l3))); err == nil {
+		t.Fatal("a file with the links stripped from the second line on was accepted")
+	}
+	// One line has no link to check, whatever it says (the limit: tail truncation and a
+	// replayed older valid file cannot be told from a young file by the link).
+	if hw, err := LoadHighWater(write(l1)); err != nil || len(hw.Heads()) != 1 {
+		t.Fatalf("single line: %v %v", hw, err)
 	}
 }
 
@@ -342,5 +355,90 @@ func TestHighWaterIgnoresAForgedHighHead(t *testing.T) {
 	write(l1, forgedOK)
 	if hw, err := LoadHighWater(p); err != nil || len(hw.Heads()) != 2 {
 		t.Fatalf("unverified load: %v %v", hw, err)
+	}
+}
+
+// A set-aside line in the middle, honest lines before and after it, across restarts.
+func TestHighWaterRejectedLineInTheMiddleAcrossRestarts(t *testing.T) {
+	real, evil := key(t), key(t)
+	pubs := map[string]ed25519.PublicKey{KeyID(pubOf(real)): pubOf(real)}
+	p := filepath.Join(t.TempDir(), "hw.jsonl")
+	hw, err := LoadHighWaterVerified(p, pubs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h1, _ := signedLine(t, real, siteA, 1, "")
+	if err := hw.Append(h1); err != nil {
+		t.Fatal(err)
+	}
+	// The forged line lands between two honest ones.
+	_, forged := signedLine(t, evil, siteA, 1_000_000, "")
+	f, _ := os.OpenFile(p, os.O_WRONLY|os.O_APPEND, 0o600)
+	_, _ = f.Write(append(forged, '\n'))
+	_ = f.Close()
+	for i, seq := range []int64{2, 3} {
+		hw, err = LoadHighWaterVerified(p, pubs) // a restart
+		if err != nil {
+			t.Fatalf("restart %d: %v", i, err)
+		}
+		if got := len(hw.RejectedDetail()); got != 1 {
+			t.Fatalf("restart %d: %d lines set aside, want 1", i, got)
+		}
+		h, _ := signedLine(t, real, siteA, seq, "")
+		if err := hw.Append(h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hw, err = LoadHighWaterVerified(p, pubs)
+	if err != nil || len(hw.Heads()) != 3 || len(hw.RejectedDetail()) != 1 || hw.Heads()[2].Seq != 3 {
+		t.Fatalf("final: %+v %v", hw.Heads(), err)
+	}
+	if r := hw.RejectedDetail()[0]; r.Line != 2 || !r.UnknownKey || r.Seq != 1_000_000 {
+		t.Fatalf("rejection = %+v", r)
+	}
+}
+
+func TestHealthTurnsRedOnNewLinesDamageAndAWipedKeyring(t *testing.T) {
+	r := func(n int) []Rejection { return make([]Rejection, n) }
+	h := NewHealth(StateReport{Rejected: r(2)})
+	if p := h.Problems(); len(p) != 0 {
+		t.Fatalf("lines found at start are logged, not red: %v", p)
+	}
+	if fresh := h.Observe(StateReport{Rejected: r(2)}, nil); len(fresh) != 0 || len(h.Problems()) != 0 {
+		t.Fatal("an unchanged file turned red")
+	}
+	if fresh := h.Observe(StateReport{Rejected: r(3)}, nil); len(fresh) != 1 || len(h.Problems()) != 1 {
+		t.Fatalf("a line added while running: fresh %d, problems %v", len(fresh), h.Problems())
+	}
+	if len(h.Observe(StateReport{Rejected: r(3)}, nil)) != 0 || len(h.Problems()) != 1 {
+		t.Fatal("the alert must stay red until a restart, and not log the same line twice")
+	}
+	h = NewHealth(StateReport{})
+	h.Observe(StateReport{}, errors.New("hash link broken"))
+	if len(h.Problems()) != 1 {
+		t.Fatal("a damaged file is not red")
+	}
+	h.Observe(StateReport{}, nil)
+	if len(h.Problems()) != 0 {
+		t.Fatal("did not recover")
+	}
+	if p := NewHealth(StateReport{Rejected: r(1), UnknownKeyAtKnownSite: 1}).Problems(); len(p) != 1 || !strings.Contains(p[0], "keyring") {
+		t.Fatalf("lines of a known site signed by an unknown key: %v", p)
+	}
+}
+
+func TestKeyringWarningsNameAnUnpinnedNewEpoch(t *testing.T) {
+	now := time.Now().UTC()
+	a, b := key(t), key(t)
+	idA, idB := KeyID(pubOf(a)), KeyID(pubOf(b))
+	ring := []KeyringEntry{newEntry(KindGenesis, 1, a, "", "", now), newEntry(KindNewEpoch, 2, b, idA, "leaked", now)}
+	if w := KeyringWarnings(ring, nil); len(w) != 1 || !strings.Contains(w[0], idB) || !strings.Contains(w[0], "untrusted new_epoch") {
+		t.Fatalf("warnings = %v", w)
+	}
+	if w := KeyringWarnings(ring, []string{idA, idB}); len(w) != 0 {
+		t.Fatalf("a pinned epoch still warns: %v", w)
+	}
+	if w := KeyringWarnings(ring[:1], nil); len(w) != 0 {
+		t.Fatalf("no epoch, warnings = %v", w)
 	}
 }
