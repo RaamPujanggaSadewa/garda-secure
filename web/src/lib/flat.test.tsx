@@ -16,9 +16,9 @@ function files(dir: string): string[] {
 const src = resolve(__dirname, '..')
 
 describe('flat surfaces', () => {
-  it('uses gradients only in SosBanner', () => {
+  it('uses no gradients (SOS banner is flat too, TAQ-47)', () => {
     const hits = files(src).filter((f) => /gradient/.test(readFileSync(f, 'utf8')))
-    expect(hits.map((f) => f.slice(src.length + 1))).toEqual(['components/SosBanner.tsx'])
+    expect(hits.map((f) => f.slice(src.length + 1))).toEqual([])
   })
 
   it.each(['blue', 'green', 'amber', 'red', 'orange', 'gray'] as const)('IconTile %s has no tint or ring', (tone) => {
