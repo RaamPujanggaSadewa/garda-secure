@@ -18,7 +18,7 @@ x-hardening: &hardening
 
 services:
   postgres:
-    image: postgres:16.15-alpine
+    image: postgres:16.16-alpine
     restart: always
     <<: *hardening
     logging: *logging
@@ -52,7 +52,7 @@ services:
       - securepatrol
 
   redis:
-    image: redis:7.4.11-alpine
+    image: redis:7.4.12-alpine
     restart: always
     <<: *hardening
     logging: *logging
