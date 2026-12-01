@@ -218,7 +218,7 @@ func verifyKeyring(ring []KeyringEntry, pins []string) map[string]*keyTrust {
 // KeyringWarnings are things a verifier should be told even though the check passes:
 // a new_epoch entry the client has not pinned. Until it is pinned the previous key
 // is not treated as retired for that client, so heads it signs after the new epoch
-// began still verify (D-076).
+// began still verify (D-077).
 func KeyringWarnings(ring []KeyringEntry, pins []string) []string {
 	trust := verifyKeyring(ring, pins)
 	var out []string
