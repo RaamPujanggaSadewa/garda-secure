@@ -5,7 +5,7 @@ import apiClient, { apiGet, downloadFile } from '../../api/client'
 import { AmendedBadge } from '../../components/AmendedBadge'
 import { AMENDABLE, amendedFields, gpsText } from '../../lib/incidents'
 import { TableSkeleton } from '../../components/LoadingSkeleton'
-import { FlagBadges } from '../../components/FlagBadges'
+import { Evidence } from '../../components/ui/Evidence'
 import { canOpenInTab, mediaUrl } from '../../lib/media'
 import { SeverityBadge, StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -282,7 +282,6 @@ export function IncidentDrawer({ site, id, onClose }: { site: Site; id: string; 
               <SeverityBadge severity={inc.severity} />
               <StatusBadge status={inc.status} />
               {inc.amended && <AmendedBadge incident={inc} />}
-              <FlagBadges flags={inc.flags} />
               <div className="ml-auto">
                 <PdfButton id={inc.id} />
               </div>
@@ -292,6 +291,14 @@ export function IncidentDrawer({ site, id, onClose }: { site: Site; id: string; 
               {formatDateTime(inc.occurred_at, tz, lang)} · {relTime(inc.occurred_at, lang, now)}
             </p>
           </div>
+
+          <Evidence
+            id={inc.id}
+            at={formatDateTime(inc.created_at, tz, lang)}
+            device={inc.device_id}
+            gps={gps}
+            flags={inc.flags}
+          />
 
           {manage && (
             <section aria-labelledby="inc-status">

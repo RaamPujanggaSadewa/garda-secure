@@ -4,6 +4,7 @@ import { apiGet } from '../../api/client'
 import { TableSkeleton } from '../../components/LoadingSkeleton'
 import { Badge, StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { Evidence } from '../../components/ui/Evidence'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, ErrorState } from '../../components/ui/States'
 import { useI18n } from '../../i18n/context'
@@ -101,6 +102,11 @@ export function HistoryDrawer({ site, row, onClose }: { site: Site; row: DailyAt
       <p className="mb-4 text-sm text-gray-600">
         {formatLongDay(shiftDay, lang)} · {formatTime(row.shift_start, tz)}–{formatTime(row.shift_end, tz)} · {t('ppl.att.tzNote', { tz })}
       </p>
+      {row.attendance_id && (
+        <div className="mb-4">
+          <Evidence id={row.attendance_id} at={row.clock_in_at ? formatDateTime(row.clock_in_at, tz, lang) : undefined} flags={row.flags} />
+        </div>
+      )}
       {isLoading ? (
         <TableSkeleton />
       ) : error ? (
