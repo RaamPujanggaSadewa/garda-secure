@@ -1143,8 +1143,10 @@ appending a false change: that appears as a new chain entry with its origin. The
 * **The signer's own record.** `/keys/signed-heads.jsonl` (same volume, 0600) lists every head it signed, written
   before the database insert. If `signed_heads` loses rows (wiped, restored from an old dump) the signer logs `SIGNED
   HEADS LOST FROM THE DATABASE`, refuses to sign the affected sites and goes unhealthy: look at who changed the
-  database, then `docker compose exec signer /app/signer restore-heads`. A crash in the middle of a write leaves a torn last line; the signer drops it at start (nothing was
-  signed from it), any other damage stops the signer from starting. Back this file up with the key (offline); it is
+  database, then `docker compose exec signer /app/signer restore-heads`. Each line links to the previous one (hash) and carries a signature: a line that is not a head
+  this signer wrote (unknown key, bad signature) is set aside with an error in the log at start (investigate who wrote to the volume), it does not stop signing. A crash in the middle
+  of a write leaves a torn last line; only `signer run` cuts it at start (nothing was signed from it; `verify`, `export` and `restore-heads` never write the file); a removed or changed line
+  or text that is not JSON stops the signer from starting. Back this file up with the key (offline); it is
   small. Losing it removes the signer's memory, not the evidence already in the database.
 * **Export for offline anchoring.** `docker compose exec -T signer /app/signer export > heads.json` (all sites, or
   `--site`): heads from the signer's own record plus the keyring, JSON, verifiable with the public key and the

@@ -196,8 +196,13 @@ func verifyKeyring(ring []KeyringEntry, pins []string) map[string]*keyTrust {
 			maxEpoch = e.Epoch
 		}
 	}
-	// A key stops being valid for new heads when its successor appears.
+	// A key stops being valid for new heads when its successor appears. Only a
+	// successor the verifier trusts counts: a junk or backdated self-signed
+	// entry must not be able to retire a real key (TAQ-57).
 	for _, e := range ring {
+		if kt := out[e.KeyID]; kt == nil || !kt.trusted {
+			continue
+		}
 		for _, k := range out {
 			if k.entry.KeyID == e.KeyID || !k.retiredAt.IsZero() {
 				continue

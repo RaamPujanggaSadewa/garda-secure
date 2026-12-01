@@ -32,7 +32,8 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | 013 | signed_heads, keyring, owner/runtime role split (TAQ-56) | `mikbalt/taq-56-signer` | in review |
 | 014 | chain_export (`chain_record_canonical`, chain time index; TAQ-18) | `mikbalt/taq-18-verify` | in review |
 | 015 | export_audit (TAQ-58) | `mokhataq/taq-58` | in review |
-| 016 | *(next free)* | | |
+| 016 | role_append_only (TAQ-57) | `mokhataq/taq-57` | in review |
+| 017 | *(next free)* | | |
 
 ## Milestones (PRD §11)
 

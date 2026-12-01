@@ -920,3 +920,21 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
 - **Date:** 2026-12-01 · **Status:** Accepted. Supersedes the Inter choice in the design-system entry (2026-10-09), web only (the tablet app keeps its own font).
 - Body text is IBM Plex Sans (400/500/600/700), figures, IDs and timestamps use IBM Plex Mono (400/500/600) through the `.num` class. Both are self-hosted
   from `@fontsource/ibm-plex-*`, latin subset only, so they load offline from the bundle. Table cells use `tabular-nums` so columns align. Inter and the `cv11`/`ss01` features are gone.
+
+### D-077 - Signer and chain hardening (TAQ-57, PR A)
+- Status: accepted 2026-12-01. Follows D-071 (signer, roles) and D-075. Migration 016. No change to the verifier, the exit codes or the signer's refusal rules.
+- **High-water file.** Each line now carries `prev`, the sha256 of the previous accepted line. Removing, changing or reordering an honest line is a hard error at load (the signer's
+  memory was damaged). Files written before this change load: unlinked lines are accepted as a prefix, never after a linked line. Every head is also checked against the keyring
+  on load (`signer.Authenticate`): a line whose key is unknown or whose signature does not verify is **set aside** (logged at start, left in the file, not counted as a signed head,
+  not exported, not restored) and does not stop the signer, so a writer of the volume cannot inject a high fake head to block signing. The next real line links to the last accepted line.
+  Garbage that is not JSON is still a hard error (loud damage, not a plausible head). Residual: someone who can also write signed_heads/keyring or holds the key is the D-071 "what remains" case.
+- **Read-only means read-only.** `signer verify`, `export` and `restore-heads` never write the file. A half-written last line is ignored in memory and `Append` refuses until `signer run`
+  starts (`Signer.Startup`: authenticate, cut the torn tail, check the key against the keyring). `New` no longer reads the file; first use loads it (read-only). `signer verify` now fails
+  when the file cannot be read (before, it silently verified without it).
+- **Keyring retirement.** A key is retired only by a successor the verifier trusts (a valid rotation from a trusted key, or a pinned new epoch). A junk or backdated self-signed `new_epoch`
+  row can no longer retire real keys and stop every head from verifying. Consequence: a new epoch that a client has not pinned yet does not retire the old key for that client; it did
+  not make the new key's heads trusted before either.
+- **Roles (migration 016).** `sp_runtime` loses UPDATE, DELETE and TRUNCATE on `flag_reviews` and `export_audit`; the app only inserts (`ON CONFLICT DO NOTHING`) and reads them.
+  The triggers stay (they bind the owner). `garda_apply_role_grants()` is replaced, so `make db-roles` applies the same. `audit_log` is left as is (not in scope here).
+- **Not done / known.** A volume restored from an older snapshot has no memory of the newest heads (the database still has them and still refuses lower or different heads); the signer does
+  not backfill the file from the database. Tests: forged high head, junk keyring row, torn tail, older snapshot, two sites with one lost, quiet-site repair after a restart.

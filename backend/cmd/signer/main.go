@@ -155,7 +155,11 @@ func run(keyFile string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.Bootstrap(ctx); err != nil {
+	rejected, err := s.Startup(ctx)
+	for _, r := range rejected {
+		log.Error("high-water file: line set aside, it is not a head this signer wrote", "line", r)
+	}
+	if err != nil {
 		return err
 	}
 	keyID := signer.KeyID(key.Public().(ed25519.PublicKey))
@@ -247,9 +251,11 @@ func verifyCmd(args []string) error {
 	}
 	defer pool.Close()
 	opts := signer.VerifyOptions{MaxAge: *maxAge}
-	if hw, err := signer.LoadHighWater(stateFile()); err == nil {
-		opts.Local = hw.Heads()
+	hw, err := signer.LoadHighWater(stateFile()) // read-only: never truncates a torn last line
+	if err != nil {
+		return err
 	}
+	opts.Local = hw.Heads()
 	b, err := signer.Verify(ctx, pool, *site, pins, opts)
 	if err != nil {
 		return err
@@ -271,6 +277,16 @@ func openSigner(ctx context.Context) (*signer.Signer, *pgxpool.Pool, error) {
 		return nil, nil, err
 	}
 	s, err := signer.New(pool, key, stateFile())
+	if err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
+	// export and restore-heads read the file and must not trust a forged line;
+	// neither truncates it (only `signer run` repairs a torn last line).
+	rejected, err := s.Authenticate(ctx)
+	for _, r := range rejected {
+		fmt.Fprintln(os.Stderr, "signer: high-water line set aside (not a head this signer wrote):", r)
+	}
 	if err != nil {
 		pool.Close()
 		return nil, nil, err
