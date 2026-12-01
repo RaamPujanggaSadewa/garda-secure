@@ -10,6 +10,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | Task | Agent | Since | Notes |
 |---|---|---|---|
 | TAQ-43 UI revamp T1: design tokens and theme foundation (web) | mokhataq/taq-43-tokens | 2026-11-23 | tailwind.config.ts, index.css, web/DESIGN.md only |
+| TAQ-44 UI revamp T2: IBM Plex Sans + Mono (web) | mokhataq/taq-44-plex-fonts | 2026-12-01 | index.css, tailwind.config.ts, web/DESIGN.md, package.json |
 
 ## Migration numbers
 

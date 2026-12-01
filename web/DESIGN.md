@@ -112,7 +112,7 @@ yet (dark mode needs components moved to `surface`/`action-fg`); fonts
 - Brand: product name **GARDA** (all caps, `app.name`; no tagline).
 - App mark: `<BrandMark>` (`components/BrandMark.tsx`) renders `public/favicon.svg`, a copy of
   `branding/icon.svg` — never draw the logo by hand; replace the icon via `branding/generate.sh`.
-- Type: Inter. Page title `text-2xl font-semibold tracking-tight`; card title
+- Type: IBM Plex Sans (body), IBM Plex Mono for figures and IDs (`.num`); self-hosted, latin subset. Page title `text-2xl font-semibold tracking-tight`; card title
   15 px semibold; body `text-sm text-gray-600`; meta `text-xs text-gray-500` (never lighter).
 - Numbers: `tabular-nums`.
 - Spacing: sections `gap-6`, cards `p-5`, list rows `px-5 py-3`.
