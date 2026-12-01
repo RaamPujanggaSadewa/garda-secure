@@ -125,4 +125,5 @@ export const uxEn = {
   'demo.reset': 'Reset data',
   'demo.empty': 'Start empty',
   'demo.sample': 'Use sample data',
+  'today.totals': 'Totals today',
 } as const

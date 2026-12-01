@@ -8,22 +8,35 @@ export interface WeeklyPoint {
   absent: number
 }
 
+/** Token colour as an rgb() string (recharts needs real colours, not var()). Follows light/dark. */
+function token(name: string, fallback: string): string {
+  if (typeof document === 'undefined') return fallback
+  const v = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()
+  return v ? `rgb(${v.split(/\s+/).join(' ')})` : fallback
+}
+
 /**
- * Stacked weekly attendance bars. Loaded lazily (WEB-9) so recharts is not
- * part of the landing page's first paint.
+ * Stacked weekly attendance bars (TAQ-49): present in ink, late in neutral, absent in the
+ * one status colour (danger). Colours come from --action, --border-strong and --danger.
+ * Loaded lazily (WEB-9) so recharts is not part of the landing page's first paint.
  */
 export default function WeeklyChart({ data }: { data: WeeklyPoint[] }) {
   const t = useT()
+  const ink = token('action', '#1b2a4a')
+  const late = token('border-strong', '#8f8a7c')
+  const absent = token('danger', '#a4191f')
+  const muted = token('muted', '#5b6068')
+  const grid = token('border', '#ddd8cc')
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} margin={{ top: 4, right: 0, left: -28, bottom: 0 }} barCategoryGap="28%">
-        <CartesianGrid vertical={false} stroke="#eef2f6" />
-        <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#475569' }} />
-        <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#475569' }} />
-        <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }} />
-        <Bar dataKey="present" name={t('status.present')} stackId="a" fill="#10b981" />
-        <Bar dataKey="late" name={t('status.late')} stackId="a" fill="#f59e0b" />
-        <Bar dataKey="absent" name={t('status.absent')} stackId="a" fill="#ef4444" radius={[4, 4, 0, 0]} />
+        <CartesianGrid vertical={false} stroke={grid} />
+        <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: muted }} />
+        <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: muted }} />
+        <Tooltip cursor={{ fill: grid, opacity: 0.4 }} contentStyle={{ borderRadius: 10, border: `1px solid ${grid}`, fontSize: 12 }} />
+        <Bar dataKey="present" name={t('status.present')} stackId="a" fill={ink} />
+        <Bar dataKey="late" name={t('status.late')} stackId="a" fill={late} />
+        <Bar dataKey="absent" name={t('status.absent')} stackId="a" fill={absent} radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   )

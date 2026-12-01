@@ -122,7 +122,7 @@ test.describe('layout regressions @desktop', () => {
 test('dashboard setup card keeps its text readable on a phone @mobile', async ({ page, problems }) => {
   await openAs(page, 'admin', '/')
   const title = page.getByText(/^Selesaikan setup /)
-  const card = title.locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+  const card = title.locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
   const cta = card.getByRole('link', { name: /Lengkapi/ })
   await expect(cta).toBeVisible()
   // The text gets (almost) the full card width instead of a narrow column beside the button...
