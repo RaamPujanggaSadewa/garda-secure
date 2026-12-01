@@ -9,6 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
+| TAQ-51 UI revamp T9: mobile theme foundation (Buku Jaga light+dark, IBM Plex) | mokhataq/taq-51-mobile-theme | 2026-12-01 | mobile/lib/theme, pubspec, fonts; TAQ-52/53 follow |
 | TAQ-43 UI revamp T1: design tokens and theme foundation (web) | mokhataq/taq-43-tokens | 2026-11-23 | tailwind.config.ts, index.css, web/DESIGN.md only |
 
 ## Migration numbers
