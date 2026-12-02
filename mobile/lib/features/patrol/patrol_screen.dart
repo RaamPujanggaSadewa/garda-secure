@@ -218,7 +218,7 @@ class _RouteCard extends StatelessWidget {
                     height: 26,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: context.buku.border, width: 1.5)),
-                    child: Text('${i + 1}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: context.buku.muted)),
+                    child: Text('${i + 1}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.buku.muted)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(child: Text(cps[i].name, style: TextStyle(fontSize: 15, color: context.buku.text), overflow: TextOverflow.ellipsis)),

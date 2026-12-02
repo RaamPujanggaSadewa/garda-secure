@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -104,7 +106,7 @@ class HomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         if (due != null) ...[
-          _DuePatrolCard(due: due, onTap: () => _open(context, const PatrolScreen())),
+          DuePatrolCard(due: due, onTap: () => _open(context, const PatrolScreen())),
           const SizedBox(height: 16),
         ],
         const _ShiftCard(),
@@ -343,11 +345,36 @@ class _Notice extends StatelessWidget {
 }
 
 /// The next scheduled patrol that has not been started (D-035 schedules).
-class _DuePatrolCard extends StatelessWidget {
-  const _DuePatrolCard({required this.due, required this.onTap});
+class DuePatrolCard extends StatefulWidget {
+  const DuePatrolCard({super.key, required this.due, required this.onTap});
 
   final PatrolDue due;
   final VoidCallback onTap;
+
+  @override
+  State<DuePatrolCard> createState() => _DuePatrolCardState();
+}
+
+class _DuePatrolCardState extends State<DuePatrolCard> {
+  // Overdue is a function of the clock: re-evaluate it every 30 s.
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  PatrolDue get due => widget.due;
+  VoidCallback get onTap => widget.onTap;
 
   @override
   Widget build(BuildContext context) {

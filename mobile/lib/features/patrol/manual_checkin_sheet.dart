@@ -239,7 +239,7 @@ class _CheckpointOption extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(sub,
                           style: TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 14,
                               color: overdue ? context.buku.overdue : context.buku.muted,
                               fontWeight: overdue ? FontWeight.w600 : FontWeight.w400)),
                     ],

@@ -42,7 +42,7 @@ void main() {
       expect(find.text('Gerbang Utama'), findsOneWidget);
       final line = tester.widget<Text>(find.textContaining('09:05:07'));
       expect(line.data, contains('-6.20000, 106.81666'));
-      expect(line.data, contains('Kode ${scanRef('SP1:abc', _at)}'));
+      expect(line.data, contains('Kode lokal ${scanRef('SP1:abc', _at)}'));
       expect(line.style!.fontFamily, 'IBM Plex Mono');
       expect(line.style!.fontSize, greaterThanOrEqualTo(16));
     });

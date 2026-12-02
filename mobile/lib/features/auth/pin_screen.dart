@@ -109,7 +109,7 @@ class _PinScreenState extends State<PinScreen> {
                             width: 380,
                             child: Container(
                               decoration: BoxDecoration(
-                                  color: context.buku.border,
+                                  color: context.buku.surface,
                                   borderRadius: BorderRadius.circular(BukuRadius.card),
                                   border: Border.all(color: context.buku.border)),
                               child: _selected == null
@@ -143,7 +143,7 @@ class _LockTopBar extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(session.site?.name ?? 'GARDA',
                 style: TextStyle(color: context.buku.text, fontSize: 17, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
-            Text(session.device?.name ?? '', style: TextStyle(color: context.buku.muted, fontSize: 13), overflow: TextOverflow.ellipsis),
+            Text(session.device?.name ?? '', style: TextStyle(color: context.buku.muted, fontSize: 14), overflow: TextOverflow.ellipsis),
           ]),
         ),
         if (MediaQuery.sizeOf(context).width >= 600) ...[const _Clock(), const SizedBox(width: 16)],
@@ -181,7 +181,7 @@ class _ClockState extends State<_Clock> {
     final lang = S.of(context).lang;
     return Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
       Text(DateFormat.Hm().format(now), style: BukuText.mono(context.buku, size: 22, weight: FontWeight.w600)),
-      Text(DateFormat('EEE, d MMM', lang).format(now), style: TextStyle(color: context.buku.muted, fontSize: 12)),
+      Text(DateFormat('EEE, d MMM', lang).format(now), style: TextStyle(color: context.buku.muted, fontSize: 14)),
     ]);
   }
 }
@@ -202,7 +202,7 @@ class _SosStrip extends StatelessWidget {
         Icon(AppIcons.siren, color: context.buku.sosFg),
         const SizedBox(width: 10),
         Expanded(child: Text('${s.t('sos.alertsTitle')} · $count', style: TextStyle(color: context.buku.sosFg, fontWeight: FontWeight.w600))),
-        Text(s.t('lock.subtitle'), style: TextStyle(color: context.buku.muted, fontSize: 13)),
+        Text(s.t('lock.subtitle'), style: TextStyle(color: context.buku.sosFg, fontSize: 14)),
       ]),
     );
   }
@@ -271,7 +271,7 @@ class _GuardCard extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Avatar(initials: guard.initials, size: 54, color: guard.isSupervisor ? null : null),
+                Avatar(initials: guard.initials, size: 54),
                 const SizedBox(height: 10),
                 Flexible(
                   child: Text(guard.name,
@@ -282,9 +282,15 @@ class _GuardCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 if (guard.isSupervisor)
-                  Text(s.t('lock.supervisor'), style: const TextStyle(color: Color(0xFFA5B4FC), fontSize: 12, fontWeight: FontWeight.w600))
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(AppIcons.shieldCheck, size: 18, color: context.buku.text),
+                    const SizedBox(width: 4),
+                    Flexible(
+                        child: Text(s.t('lock.supervisor'),
+                            overflow: TextOverflow.ellipsis, style: TextStyle(color: context.buku.text, fontSize: 16, fontWeight: FontWeight.w600))),
+                  ])
                 else if (guard.employeeId != null)
-                  Text(guard.employeeId!, style: TextStyle(color: context.buku.muted, fontSize: 12)),
+                  Text(guard.employeeId!, style: BukuText.mono(context.buku, size: 14, color: context.buku.muted)),
               ],
             ),
           ),
@@ -421,7 +427,7 @@ class _PinPanelState extends State<PinPanel> {
       return _PanelFrame(
           guard: g,
           onCancel: widget.onCancel,
-          child: Text(s.t('lock.noPin'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFCD34D), height: 1.45)));
+          child: Text(s.t('lock.noPin'), textAlign: TextAlign.center, style: TextStyle(color: context.buku.warn, fontSize: 16, height: 1.45)));
     }
     final stale = context.select<DeviceSession, bool>((x) => x.rosterStale);
     return _PanelFrame(
@@ -459,7 +465,7 @@ class _PinPanelState extends State<PinPanel> {
                 : Text(
                     wait > 0 ? s.t('lock.tooMany', {'s': wait}) : (_error ?? (stale ? s.t('sec.rosterStale') : '')),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Color(0xFFFCA5A5), fontWeight: FontWeight.w500),
+                    style: TextStyle(color: context.buku.danger, fontSize: 16, fontWeight: FontWeight.w500),
                   ),
           ),
         ),
@@ -493,13 +499,13 @@ class _PanelFrame extends StatelessWidget {
           // MOB-3: an emergency never waits for a PIN — always in view.
           Flexible(
             flex: 3,
-            child: Text(s.t('sec.sosLockHint'), textAlign: TextAlign.right, style: TextStyle(color: context.buku.muted, fontSize: 12.5, height: 1.3)),
+            child: Text(s.t('sec.sosLockHint'), textAlign: TextAlign.right, style: TextStyle(color: context.buku.muted, fontSize: 14, height: 1.3)),
           ),
           const SizedBox(width: 10),
           SosButton(compact: true, asGuard: guard),
         ]),
         const SizedBox(height: 4),
-        Avatar(initials: guard.initials, size: 64, color: guard.isSupervisor ? null : null),
+        Avatar(initials: guard.initials, size: 64),
         const SizedBox(height: 12),
         Text(s.t('lock.hello', {'name': guard.name.split(' ').first}), style: TextStyle(color: context.buku.text, fontSize: 20, fontWeight: FontWeight.w600)),
         const SizedBox(height: 20),

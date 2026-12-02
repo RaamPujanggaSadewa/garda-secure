@@ -36,6 +36,9 @@ class ActivePatrolView extends StatefulWidget {
 
 class _ActivePatrolViewState extends State<ActivePatrolView> {
   Timer? _tick;
+  final _scaffold = GlobalKey<ScaffoldState>();
+  PersistentBottomSheetController? _receipt;
+  Timer? _receiptTimer;
 
   @override
   void initState() {
@@ -49,7 +52,17 @@ class _ActivePatrolViewState extends State<ActivePatrolView> {
   @override
   void dispose() {
     _tick?.cancel();
+    _receiptTimer?.cancel();
     super.dispose();
+  }
+
+  void _closeReceipt() {
+    _receiptTimer?.cancel();
+    final r = _receipt;
+    _receipt = null;
+    try {
+      r?.close();
+    } catch (_) {}
   }
 
   void _touch() => context.read<DeviceSession>().touch();
@@ -86,6 +99,7 @@ class _ActivePatrolViewState extends State<ActivePatrolView> {
 
   Future<void> _scan() async {
     _touch();
+    _closeReceipt();
     final res = await Navigator.of(context).push<ScanResult>(MaterialPageRoute(builder: (_) => const ScannerScreen(), fullscreenDialog: true));
     if (!mounted || res == null) return;
     if (res.manual) return _manual();
@@ -105,19 +119,22 @@ class _ActivePatrolViewState extends State<ActivePatrolView> {
     final scan = p?.scans.where((x) => x.checkpointId == cp.id).firstOrNull;
     if (scan != null) {
       final at = AppClock.site(scan.scannedAt);
-      await showModalBottomSheet<void>(
-        context: context,
+      // Not modal: the SOS control and the rest of the screen stay usable, and
+      // the finish prompt below is not held up. It closes itself after 6 s.
+      _receiptTimer?.cancel();
+      _receipt = _scaffold.currentState?.showBottomSheet(
         constraints: const BoxConstraints(maxWidth: 560),
-        builder: (ctx) => SafeArea(
+        (ctx) => SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             ScanSuccessPanel(checkpoint: cp, at: at, lat: fix?.lat, lng: fix?.lng, ref: code == null ? null : scanRef(code, scan.scannedAt), manual: manual),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-              child: SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.next')))),
+              child: SizedBox(width: double.infinity, child: FilledButton(onPressed: _closeReceipt, child: Text(s.t('common.next')))),
             ),
           ]),
         ),
       );
+      _receiptTimer = Timer(const Duration(seconds: 6), _closeReceipt);
       if (!mounted) return;
     } else {
       showMessage(context, s.t('pat.scanned', {'name': cp.name}));
@@ -179,6 +196,7 @@ class _ActivePatrolViewState extends State<ActivePatrolView> {
         : _NextCard(progress: progress, now: now, onScan: _scan, onManual: () => _manual(progress.next!.checkpoint));
 
     return Scaffold(
+      key: _scaffold,
       appBar: AppBar(
         title: Text(patrol.route.name, overflow: TextOverflow.ellipsis),
         actions: [
@@ -484,7 +502,7 @@ class _CheckpointRow extends StatelessWidget {
                   Text(
                     parts.join(' · '),
                     style: TextStyle(
-                        fontSize: 13.5, color: overdue ? context.buku.overdue : context.buku.muted, fontWeight: overdue ? FontWeight.w600 : FontWeight.w400),
+                        fontSize: 14, color: overdue ? context.buku.overdue : context.buku.muted, fontWeight: overdue ? FontWeight.w600 : FontWeight.w400),
                   ),
                   if (narrow) ...[
                     const SizedBox(height: 8),
@@ -533,7 +551,7 @@ class PatrolBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final hint = Text(s.t('sos.hold'), style: TextStyle(fontSize: 13.5, color: context.buku.muted, fontWeight: FontWeight.w500));
+    final hint = Text(s.t('sos.hold'), style: TextStyle(fontSize: 14, color: context.buku.muted, fontWeight: FontWeight.w500));
     return Material(
       color: context.buku.surface,
       shape: Border(top: BorderSide(color: context.buku.border)),
