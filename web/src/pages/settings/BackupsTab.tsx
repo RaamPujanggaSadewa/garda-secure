@@ -137,7 +137,7 @@ export function BackupsTab() {
       ) : (
         <div className="space-y-6">
           {status && (
-            <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-gray-200/80 bg-white p-5 shadow-card" role="status">
+            <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-gray-200/80 bg-surface p-5 shadow-card" role="status">
               <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ring-1 ${status.ring}`}>
                 <status.icon className={`h-6 w-6 ${running ? 'animate-spin' : ''}`} aria-hidden="true" />
               </span>

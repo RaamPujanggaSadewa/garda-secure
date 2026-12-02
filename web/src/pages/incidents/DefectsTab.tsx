@@ -39,7 +39,7 @@ function DefectCard({ d, now, busy, onMove }: { d: DefectReport; now: number; bu
   const { t, lang } = useI18n()
   const title = d.defect_type || t('def.type')
   return (
-    <li className="rounded-xl border border-gray-200/80 bg-white p-4 shadow-card">
+    <li className="rounded-xl border border-gray-200/80 bg-surface p-4 shadow-card">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-gray-900">{title}</p>
@@ -136,7 +136,7 @@ export function DefectsTab({ site }: { site: Site }) {
               <h3 id={`def-col-${status}`} className="mb-3 flex items-center gap-2 px-1 text-sm font-semibold text-gray-800">
                 <Dot tone={colTone[status]} />
                 {t(`status.${status}`)}
-                <span className="ml-auto rounded-full bg-white px-2 py-px text-xs font-medium tabular-nums text-gray-600 ring-1 ring-gray-200">{items.length}</span>
+                <span className="ml-auto rounded-full bg-surface px-2 py-px text-xs font-medium tabular-nums text-gray-600 ring-1 ring-gray-200">{items.length}</span>
               </h3>
               {items.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-gray-300 px-3 py-6 text-center text-xs text-gray-500">{t('ops.def.colEmpty')}</p>

@@ -100,7 +100,7 @@ export function RosterTab({ site, canEdit, onAdd, onEdit, onNewPattern }: Props)
         </li>
       ))}
       <li className="inline-flex items-center gap-1.5">
-        <span className="h-3 w-4 rounded border border-dashed border-gray-400 bg-white" aria-hidden="true" />
+        <span className="h-3 w-4 rounded border border-dashed border-gray-400 bg-surface" aria-hidden="true" />
         {t('sch.oneOff')}
       </li>
       <li className="inline-flex items-center gap-1.5">
@@ -142,7 +142,7 @@ export function RosterTab({ site, canEdit, onAdd, onEdit, onNewPattern }: Props)
           tabIndex={0}
           role="region"
           aria-label={t('ppl.sch.tabRoster')}
-          className="scroll-thin relative overflow-x-auto rounded-2xl border border-gray-200/80 bg-white shadow-card focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          className="scroll-thin relative overflow-x-auto rounded-2xl border border-gray-200/80 bg-surface shadow-card focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
         >
           <table className="w-full min-w-[900px] sm:min-w-[960px] table-fixed border-separate border-spacing-0 text-sm">
             <caption className="sr-only">
@@ -174,7 +174,7 @@ export function RosterTab({ site, canEdit, onAdd, onEdit, onNewPattern }: Props)
                         <span className={`text-[11px] font-semibold uppercase tracking-wider ${isToday ? 'text-primary-700' : 'text-gray-500'}`}>{wd}</span>
                         <span
                           className={`mt-0.5 inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold tabular-nums ${
-                            isToday ? 'bg-primary-600 text-white' : d < today ? 'text-gray-500' : 'text-gray-900'
+                            isToday ? 'bg-primary-600 text-action-fg' : d < today ? 'text-gray-500' : 'text-gray-900'
                           }`}
                         >
                           {dd}
@@ -188,7 +188,7 @@ export function RosterTab({ site, canEdit, onAdd, onEdit, onNewPattern }: Props)
             <tbody>
               {rows.map((g) => (
                 <tr key={g.id} className="group/row">
-                  <th scope="row" className="sticky left-0 z-10 border-b border-r border-gray-100 bg-white px-4 py-2.5 text-left font-normal group-hover/row:bg-gray-50">
+                  <th scope="row" className="sticky left-0 z-10 border-b border-r border-gray-100 bg-surface px-4 py-2.5 text-left font-normal group-hover/row:bg-gray-50">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <Avatar name={g.name} size="sm" muted={g.status === 'inactive'} />
                       <div className="min-w-0">
@@ -253,7 +253,7 @@ export function RosterTab({ site, canEdit, onAdd, onEdit, onNewPattern }: Props)
 
   return (
     <>
-      <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200/80 bg-white px-4 py-3 shadow-card">
+      <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200/80 bg-surface px-4 py-3 shadow-card">
         {stepper}
         {legend}
       </div>

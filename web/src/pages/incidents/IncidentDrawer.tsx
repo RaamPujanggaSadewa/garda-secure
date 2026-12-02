@@ -276,7 +276,7 @@ export function IncidentDrawer({ site, id, onClose }: { site: Site; id: string; 
       ) : inc && data ? (
         <div className="space-y-7">
           {/* Header */}
-          <div className="relative overflow-hidden rounded-2xl border border-gray-200/80 bg-white p-4 pl-5 shadow-card">
+          <div className="relative overflow-hidden rounded-2xl border border-gray-200/80 bg-surface p-4 pl-5 shadow-card">
             <span className={`absolute inset-y-0 left-0 w-1.5 ${sevBar[inc.severity] ?? sevBar.low}`} aria-hidden="true" />
             <div className="flex flex-wrap items-center gap-2">
               <SeverityBadge severity={inc.severity} />
@@ -400,7 +400,7 @@ export function IncidentDrawer({ site, id, onClose }: { site: Site; id: string; 
                   </span>
                   <p className="pt-1 text-sm font-medium text-gray-900">{t('ops.inc.amendedBy', { who: a.amended_by })}</p>
                   <p className="text-xs text-gray-500">{formatDateTime(a.created_at, tz, lang)}</p>
-                  <dl className="mt-2 space-y-1 rounded-xl border border-gray-200/80 bg-white p-3 text-sm">
+                  <dl className="mt-2 space-y-1 rounded-xl border border-gray-200/80 bg-surface p-3 text-sm">
                     {Object.entries(a.changes ?? {}).map(([k, v]) => (
                       <div key={k} className="flex gap-2">
                         <dt className="w-32 shrink-0 text-gray-500">{fieldLabel(k)}</dt>

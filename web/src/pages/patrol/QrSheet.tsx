@@ -27,7 +27,7 @@ function Grid({ route, size }: { route: PatrolRoute; size: number }) {
   return (
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
       {route.checkpoints.map((cp) => (
-        <figure key={cp.id} className="flex break-inside-avoid flex-col items-center rounded-xl border border-gray-200 bg-white p-3 text-center">
+        <figure key={cp.id} className="flex break-inside-avoid flex-col items-center rounded-xl border border-gray-200 bg-surface p-3 text-center">
           <QrImage value={cp.qr_code} size={size} alt={`${t('pat.qrCode')}: ${cp.name}`} />
           <figcaption className="mt-2">
             <div className="text-sm font-semibold text-gray-900">

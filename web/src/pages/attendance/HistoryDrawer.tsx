@@ -43,7 +43,7 @@ function Entry({ o, tz, shiftDay, index }: { o: AttendanceOverride; tz: string; 
       <span className="absolute left-0 top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary-50 text-xs font-semibold text-primary-700 ring-1 ring-primary-100">
         {index + 1}
       </span>
-      <div className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-card">
+      <div className="rounded-xl border border-gray-200 bg-surface p-3.5 shadow-card">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
           <time dateTime={o.created_at} className="font-medium text-gray-800">
             {formatDateTime(o.created_at, tz, lang)}

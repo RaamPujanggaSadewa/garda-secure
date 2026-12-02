@@ -172,7 +172,7 @@ function GuardsContent({ site }: { site: Site }) {
     body = (
       <>
         {/* Desktop / tablet: table */}
-        <div tabIndex={0} className="scroll-thin relative hidden overflow-x-auto rounded-2xl border border-gray-200/80 bg-white shadow-card focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:block">
+        <div tabIndex={0} className="scroll-thin relative hidden overflow-x-auto rounded-2xl border border-gray-200/80 bg-surface shadow-card focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:block">
           <table className="min-w-full text-sm">
             <caption className="sr-only">{t('grd.title')}</caption>
             <thead className="border-b border-gray-200 bg-gray-50/80">
@@ -211,7 +211,7 @@ function GuardsContent({ site }: { site: Site }) {
         {/* Phone: cards */}
         <ul className="space-y-3 md:hidden" aria-label={t('grd.title')}>
           {rows.map((g) => (
-            <li key={g.id} className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-card">
+            <li key={g.id} className="rounded-2xl border border-gray-200/80 bg-surface p-4 shadow-card">
               <div className="flex items-start justify-between gap-3">
                 <PersonCell name={g.name} sub={[g.employee_id, allSites ? siteName(g.site_id) : null].filter(Boolean).join(' · ') || t('ppl.grd.noEmpId')} muted={g.status === 'inactive'} />
                 {actions(g)}
@@ -244,7 +244,7 @@ function GuardsContent({ site }: { site: Site }) {
       )}
 
       {(data ?? []).length > 0 && (
-        <div className="no-print mb-4 flex flex-col gap-3 rounded-2xl border border-gray-200/80 bg-white px-4 py-3 shadow-card lg:flex-row lg:items-center">
+        <div className="no-print mb-4 flex flex-col gap-3 rounded-2xl border border-gray-200/80 bg-surface px-4 py-3 shadow-card lg:flex-row lg:items-center">
           <div className="relative lg:w-72">
             <label htmlFor="guard-search" className="sr-only">
               {t('ppl.grd.searchLabel')}

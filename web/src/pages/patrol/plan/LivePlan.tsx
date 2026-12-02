@@ -10,7 +10,7 @@ import type { SessionProgress, Site } from '../../../types'
 
 const STATE: Record<PlanState, { cls: string; icon?: LucideIcon; label: Key }> = {
   scanned: { cls: 'bg-emerald-700 text-white ring-white', icon: Check, label: 'p2.live.st.scanned' },
-  late: { cls: 'bg-amber-500 text-gray-950 ring-white', icon: Check, label: 'p2.live.st.late' },
+  late: { cls: 'bg-amber-500 text-ink-950 ring-white', icon: Check, label: 'p2.live.st.late' },
   next: { cls: 'bg-primary-600 text-white ring-primary-300 outline outline-2 outline-offset-2 outline-primary-600', icon: ChevronsRight, label: 'p2.live.st.next' },
   overdue: { cls: 'bg-orange-700 text-white ring-white', icon: AlertTriangle, label: 'p2.live.st.overdue' },
   missed: { cls: 'bg-red-600 text-white ring-white', icon: X, label: 'p2.live.st.missed' },

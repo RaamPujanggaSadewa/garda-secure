@@ -29,7 +29,7 @@ function RouteCard({ route, canEdit, onEdit, onQr }: { route: PatrolRoute; canEd
   const slaText = slas.length === 0 ? t('ops.pat.slaNone') : min === max ? t('ops.pat.slaSingle', { a: min }) : t('ops.pat.slaRange', { a: min, b: max })
 
   return (
-    <li className={`flex flex-col rounded-2xl border bg-white shadow-card ${route.active ? 'border-gray-200/80' : 'border-dashed border-gray-300'}`}>
+    <li className={`flex flex-col rounded-2xl border bg-surface shadow-card ${route.active ? 'border-gray-200/80' : 'border-dashed border-gray-300'}`}>
       <div className="flex items-start gap-3 px-5 pt-5">
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ${

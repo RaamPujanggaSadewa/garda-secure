@@ -161,7 +161,7 @@ function ChannelCard<K extends Channel>({ channel, initial, all }: { channel: K;
 
   const formId = `channel-${channel}`
   return (
-    <section className="rounded-2xl border border-gray-200/80 bg-white shadow-card" aria-labelledby={`${formId}-title`}>
+    <section className="rounded-2xl border border-gray-200/80 bg-surface shadow-card" aria-labelledby={`${formId}-title`}>
       <div className="flex flex-wrap items-start gap-3.5 border-b border-gray-100 px-5 py-4">
         <IconTile icon={Icon} tone={channel === 'email' ? 'blue' : 'green'} />
         <div className="min-w-0 flex-1">

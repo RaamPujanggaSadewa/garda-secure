@@ -141,7 +141,7 @@ function HowTo() {
       <ol className="grid gap-4 sm:grid-cols-3">
         {steps.map((s, i) => (
           <li key={s.title} className="flex gap-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-600 text-xs font-semibold text-white">{i + 1}</span>
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-600 text-xs font-semibold text-action-fg">{i + 1}</span>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-gray-900">{s.title}</p>
               <p className="mt-0.5 text-sm leading-relaxed text-gray-600">{s.body}</p>
@@ -228,7 +228,7 @@ export function DevicesTab() {
                   <p className="text-sm text-amber-900/80">{t('adm.dev.pendingHint')}</p>
                 </div>
               </div>
-              <ul className="divide-y divide-amber-200/60 bg-white/60">
+              <ul className="divide-y divide-amber-200/60 bg-surface/60">
                 {pending.map((d) => (
                   <PendingRow key={d.id} device={d} onReject={() => setRevoking(d)} />
                 ))}

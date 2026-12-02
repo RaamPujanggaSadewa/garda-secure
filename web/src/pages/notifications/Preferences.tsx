@@ -48,7 +48,7 @@ function PrefRow({ event, checked, onChange }: { event: string; checked: boolean
           checked ? 'bg-emerald-600' : 'bg-gray-300'
         }`}
       >
-        <span className={`h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-5' : 'translate-x-0'}`} aria-hidden="true" />
+        <span className={`h-5 w-5 rounded-full bg-surface shadow-sm transition-transform ${checked ? 'translate-x-5' : 'translate-x-0'}`} aria-hidden="true" />
       </button>
     </li>
   )

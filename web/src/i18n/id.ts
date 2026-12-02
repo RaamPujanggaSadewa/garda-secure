@@ -85,6 +85,10 @@ export const id: Dict = {
   'common.openFull': 'Buka ukuran penuh',
 
   'lang.label': 'Bahasa',
+  'theme.label': 'Tema: {mode} (klik untuk ganti)',
+  'theme.system': 'Ikuti sistem',
+  'theme.light': 'Terang',
+  'theme.dark': 'Gelap',
   'lang.id': 'Bahasa Indonesia',
   'lang.en': 'English',
   'org.choose': 'Pilih organisasi',

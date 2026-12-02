@@ -41,7 +41,7 @@ export function WeekdayDots({ weekdays }: { weekdays: number[] }) {
             key={d}
             aria-hidden="true"
             className={`flex h-6 w-6 items-center justify-center rounded-md text-[11px] font-semibold ${
-              on ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-500'
+              on ? 'bg-primary-600 text-action-fg' : 'bg-gray-100 text-gray-500'
             }`}
           >
             {t(`ppl.wd.${d}`)}
@@ -130,7 +130,7 @@ export function TemplatesTab({ site, canEdit, onNew, onEdit }: Props) {
           return (
             <li
               key={tpl.id}
-              className={`flex flex-col rounded-2xl border border-gray-200/80 bg-white shadow-card transition-shadow hover:shadow-raised ${tpl.active && !expired ? '' : 'bg-gray-50/60'}`}
+              className={`flex flex-col rounded-2xl border border-gray-200/80 bg-surface shadow-card transition-shadow hover:shadow-raised ${tpl.active && !expired ? '' : 'bg-gray-50/60'}`}
             >
               <div className="flex items-start justify-between gap-3 px-5 pt-5">
                 <div className="flex min-w-0 items-center gap-3">

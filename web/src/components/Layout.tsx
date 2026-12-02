@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { BrandMark } from './BrandMark'
+import { ThemeToggle } from './ThemeToggle'
 import { useAuth } from '../hooks/useAuth'
 import { useSetupProgress } from '../hooks/useSetupProgress'
 import { useMe } from '../hooks/useMe'
@@ -201,7 +202,7 @@ function UserPanel() {
                   aria-pressed={lang === l}
                   onClick={() => setLang(l)}
                   className={`rounded-md py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                    lang === l ? 'bg-white text-gray-900 shadow-card' : 'text-gray-700 hover:text-gray-900'
+                    lang === l ? 'bg-surface text-gray-900 shadow-card' : 'text-gray-700 hover:text-gray-900'
                   }`}
                 >
                   {l === 'id' ? t('lang.id') : t('lang.en')}
@@ -237,7 +238,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
   const { can } = useAuth()
   const { t } = useI18n()
   return (
-    <div className="flex h-full flex-col bg-ink-900">
+    <div className="keep-light flex h-full flex-col bg-ink-900">
       <div className="flex items-start">
         <Brand />
         <button
@@ -382,7 +383,7 @@ function LangToggle() {
           aria-label={l === 'id' ? t('lang.id') : t('lang.en')}
           onClick={() => setLang(l)}
           className={`rounded-md px-2 py-1 text-xs font-semibold uppercase transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-            lang === l ? 'bg-white text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'
+            lang === l ? 'bg-surface text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'
           }`}
         >
           {l}
@@ -479,7 +480,7 @@ export function Layout() {
     <div className="flex h-screen bg-gray-50">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-primary-700 focus:shadow-raised"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-primary-700 focus:shadow-raised"
       >
         {t('app.skipToContent')}
       </a>
@@ -505,7 +506,7 @@ export function Layout() {
             its own z-index the later, positioned <main> (and the SOS banner) painted over the
             site picker's dropdown and swallowed its clicks. Stays below the off-canvas
             overlay (z-30), the sidebar (z-40) and modals (z-50). */}
-        <header className="no-print relative z-20 flex h-16 shrink-0 items-center gap-3 border-b border-gray-200/80 bg-white/80 px-4 backdrop-blur sm:px-6">
+        <header className="no-print relative z-20 flex h-16 shrink-0 items-center gap-3 border-b border-gray-200/80 bg-surface/80 px-4 backdrop-blur sm:px-6">
           <button
             ref={openerRef}
             type="button"
@@ -520,6 +521,7 @@ export function Layout() {
           <SitePicker />
           <div className="ml-auto flex items-center gap-3">
             <LangToggle />
+            <ThemeToggle />
           </div>
         </header>
         <SosBanner />

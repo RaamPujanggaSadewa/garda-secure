@@ -23,7 +23,7 @@ function ReportCard({ def }: { def: ReportDef }) {
   return (
     <Link
       to={`/reports?tab=${def.key}`}
-      className="group flex h-full flex-col rounded-2xl border border-gray-200/80 bg-white p-5 shadow-card transition-all hover:-translate-y-0.5 hover:border-gray-300 hover:shadow-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+      className="group flex h-full flex-col rounded-2xl border border-gray-200/80 bg-surface p-5 shadow-card transition-all hover:-translate-y-0.5 hover:border-gray-300 hover:shadow-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
     >
       <div className="flex items-start justify-between gap-3">
         <span className={`flex h-11 w-11 items-center justify-center rounded-xl ring-1 ${toneClass[def.tone]}`}>
@@ -68,7 +68,7 @@ function Landing({ reports, site }: { reports: ReportDef[]; site: Site }) {
         {reports.map((r) => (
           <ReportCard key={r.key} def={r} />
         ))}
-        <div className="flex flex-col justify-center rounded-2xl border border-dashed border-gray-300 bg-white/50 p-5 text-sm text-gray-600">
+        <div className="flex flex-col justify-center rounded-2xl border border-dashed border-gray-300 bg-surface/50 p-5 text-sm text-gray-600">
           <p className="font-semibold text-gray-900">{t('adm.rep.tipTitle')}</p>
           <p className="mt-1 leading-relaxed">{t('adm.rep.tipBody')}</p>
         </div>

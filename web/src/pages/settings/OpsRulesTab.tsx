@@ -156,7 +156,7 @@ export function OpsRulesTab() {
             const list = rules.filter((r) => r.event_type === ev).sort((a, b) => a.channel.localeCompare(b.channel) || a.recipient.localeCompare(b.recipient))
             const active = list.filter((r) => r.enabled).length
             return (
-              <li key={ev} className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-card sm:p-5">
+              <li key={ev} className="rounded-2xl border border-gray-200/80 bg-surface p-4 shadow-card sm:p-5">
                 <div className="flex gap-3.5">
                   {meta && <IconTile icon={meta.icon} tone={meta.tone} />}
                   <div className="min-w-0 flex-1">

@@ -154,12 +154,12 @@ export function LogTab({ mode = 'site' }: { mode?: 'site' | 'ops' }) {
                 aria-pressed={on}
                 onClick={() => setStatus(f)}
                 className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                  on ? 'bg-ink-900 text-white' : 'bg-white text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50'
+                  on ? 'bg-action text-action-fg' : 'bg-surface text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50'
                 }`}
               >
                 {f && <span className={`h-2 w-2 rounded-full ${chipTone[f]}`} aria-hidden="true" />}
                 {label(f)}
-                <span className={`tabular-nums ${on ? 'text-white/80' : 'text-gray-600'}`}>{n}</span>
+                <span className={`tabular-nums ${on ? 'text-action-fg/80' : 'text-gray-600'}`}>{n}</span>
               </button>
             )
           })}

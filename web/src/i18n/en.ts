@@ -86,6 +86,10 @@ export const en = {
 
   // language & organisation
   'lang.label': 'Language',
+  'theme.label': 'Theme: {mode} (click to change)',
+  'theme.system': 'Follow system',
+  'theme.light': 'Light',
+  'theme.dark': 'Dark',
   'lang.id': 'Bahasa Indonesia',
   'lang.en': 'English',
   'org.choose': 'Choose organisation',

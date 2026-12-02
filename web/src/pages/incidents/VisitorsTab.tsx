@@ -83,7 +83,7 @@ export function VisitorsTab({ site }: { site: Site }) {
       header: t('vis.plate'),
       cell: (r) =>
         r.plate ? (
-          <span className="whitespace-nowrap rounded-md bg-gray-900 px-1.5 py-0.5 font-mono text-xs font-medium tracking-wide text-white">{r.plate}</span>
+          <span className="whitespace-nowrap rounded-md bg-action px-1.5 py-0.5 font-mono text-xs font-medium tracking-wide text-action-fg">{r.plate}</span>
         ) : (
           <span className="text-gray-500">—</span>
         ),
