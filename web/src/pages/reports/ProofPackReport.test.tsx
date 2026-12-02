@@ -64,4 +64,16 @@ describe('ProofPackReport status chip', () => {
     fireEvent.click(screen.getByRole('button', { name: /kept copy|salinan tersimpan/i }))
     expect(await screen.findByRole('status')).toHaveTextContent(/unsigned tail|ekor belum/i)
   })
+
+  it('explains the open copy only for the kept copy, and clears the chip when the month changes', async () => {
+    downloadFile.mockReset().mockResolvedValue('unsigned_tail')
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: /proof pack \(PDF\)|paket bukti \(PDF\)/i }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/unsigned tail|ekor belum/i)
+    expect(screen.queryByText(/open\.pdf/)).toBeNull() // a fresh pack made now is not "the kept copy"
+    fireEvent.click(screen.getByRole('button', { name: /kept copy|salinan tersimpan/i }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/open\.pdf/))
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en' } })
+    expect(screen.queryByRole('status')).toBeNull()
+  })
 })

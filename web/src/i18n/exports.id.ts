@@ -29,7 +29,7 @@ export const exportsId: Record<keyof typeof exportsEn, string> = {
   'xl.signing.hint.reused': 'Memakai tanda tangan yang baru saja dibuat.',
   'xl.signing.hint.stored': 'Salinan yang disimpan sistem; statusnya ada di dalam berkas.',
   'xl.signing.hint.warn': 'Ekspor ini tidak berakhir pada tanda tangan yang baru.',
-  'xl.warn': '{n} ekspor di halaman ini belum ditandatangani: {list}. Alasannya ada di dalam berkas; buat ulang setelah penandatangan berfungsi.',
+  'xl.warn': '{n} ekspor di halaman ini (50 terbaru) belum ditandatangani: {list}. Alasannya ada di dalam berkas; buat ulang setelah penandatangan berfungsi.',
   'xl.onlySystem': 'Salinan bulanan dan kegagalan milik sistem disembunyikan.',
   'xl.includeSystem': 'Tampilkan baris milik sistem',
   'xl.kindAll': 'Semua',

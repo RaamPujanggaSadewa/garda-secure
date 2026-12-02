@@ -59,7 +59,6 @@ func (h *Handler) proofPack(c *fiber.Ctx) error {
 	if c.Query("stored") == "true" {
 		return h.storedPack(c, site, from, to, month, lang)
 	}
-	name := packDisposition(site.ID, month, lang, true)
 
 	// The chain and the figures are read inside one slot and one snapshot, under the export's limits.
 	release, err := h.chainGate(c, "export", exportSlots)
@@ -82,7 +81,7 @@ func (h *Handler) proofPack(c *fiber.Ctx) error {
 	}
 	// The statement timeout bounds each statement; this bounds the whole read (the bundle and
 	// the figures together), then the snapshot is released before the PDF is rendered.
-	rctx, cancel := context.WithTimeout(c.Context(), ChainLimits.ExportTimeout)
+	rctx, cancel := context.WithTimeout(c.Context(), packReadDeadline(ChainLimits.ExportTimeout))
 	defer cancel()
 	b, err := chainproof.Export(rctx, tx, site.ID, site.Timezone, from, to, now, ChainLimits.ExportMaxEntries)
 	if err != nil {
@@ -101,7 +100,8 @@ func (h *Handler) proofPack(c *fiber.Ctx) error {
 	if err := h.auditExport(c, site, repository.ExportProofPack, from, to, int64(len(pdf)), repository.ExportOK, signed.Status, "status "+string(data.Chain.Status)); err != nil {
 		return h.fail(c, err)
 	}
-	return sendPack(c, pdf, string(data.Chain.Status), name)
+	// An unsigned pack made now is an open copy too: it never downloads under the final's name.
+	return sendPack(c, pdf, string(data.Chain.Status), packDisposition(site.ID, month, lang, data.Chain.Status == proofpack.StatusSigned))
 }
 
 // storedPack returns the copy the scheduler kept, with the status it was kept with: the final
@@ -133,6 +133,10 @@ func (h *Handler) storedPack(c *fiber.Ctx, site *model.Site, from, to time.Time,
 	}
 	return h.fail(c, &service.Error{Status: fiber.StatusNotFound, Code: "proof_pack_not_kept", Msg: "no proof pack was kept for that month"})
 }
+
+// packReadDeadline bounds the whole read of a pack (bundle and figures, two reads that each
+// may use the statement timeout): twice the statement timeout, as the job allows 5 min for 2.
+func packReadDeadline(statement time.Duration) time.Duration { return 2 * statement }
 
 // packDisposition is the download name of a proof pack: proof-pack-<site>-<month>-<lang>.pdf, and
 // ...-<lang>.open.pdf for a kept copy that is not the final signed one.

@@ -73,3 +73,35 @@ func TestRetentionClearingChainsSiteBySite(t *testing.T) {
 		wantValid(t, pool, s.site)
 	}
 }
+
+// Two overlapping retention runs (a slow tick and the next one): every record is chained once, not twice.
+func TestOverlappingRetentionRunsChainEachRecordOnce(t *testing.T) {
+	ctx := context.Background()
+	pool := chainPool(t)
+	s := chainSeed(t, pool, "ret overlap")
+	for i := 0; i < 30; i++ {
+		att := s.attendance(t, pool)
+		if _, err := pool.Exec(ctx, `UPDATE attendance_records SET gps_lat = 1, gps_lng = 2 WHERE id = $1`, att); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := chainLen(t, pool, s.site)
+	cut := time.Now().Add(time.Hour)
+	done := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() { _, err := repository.ClearAttendanceGPS(ctx, pool, cut, 100); done <- err }()
+	}
+	failed := 0
+	for i := 0; i < 2; i++ {
+		if err := <-done; err != nil {
+			failed++ // a lock conflict aborts one run; the next tick retries it
+		}
+	}
+	if failed == 2 {
+		t.Fatal("both runs failed")
+	}
+	if got := chainLen(t, pool, s.site) - before; got != 30 {
+		t.Fatalf("chained %d entries for 30 cleared records (%d run(s) failed), want exactly 30", got, failed)
+	}
+	wantValid(t, pool, s.site)
+}

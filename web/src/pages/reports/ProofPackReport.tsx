@@ -27,7 +27,7 @@ function monthEnd(month: string): string {
  */
 export function ProofPackReport({ site }: { site: Site }) {
   const { t, lang } = useI18n()
-  const [status, setStatus] = useState<string | null>(null)
+  const [last, setLast] = useState<{ status: string; kind: Busy } | null>(null)
   const onError = useDownloadErrorToast()
   const current = monthIn(site.timezone)
   const [month, setMonth] = useState(addMonths(current, -1))
@@ -37,12 +37,13 @@ export function ProofPackReport({ site }: { site: Site }) {
 
   const run = (kind: Exclude<Busy, null>) => async () => {
     setBusy(kind)
+    setLast(null)
     try {
       if (kind === 'bundle') {
         await downloadFile(`/sites/${site.id}/chain/export`, { from: `${month}-01`, to: monthEnd(month) }, `garda-chain-${site.id.split('-')[0]}-${month}-01_${monthEnd(month)}.zip`)
       } else {
         const st = await downloadFile(`/sites/${site.id}/proof-pack`, { month, lang: pickedLang || undefined, stored: kind === 'kept' ? 'true' : undefined }, `proof-pack-${month}${kind === 'kept' ? '.open' : ''}.pdf`)
-        setStatus(st ?? null)
+        setLast(st ? { status: st, kind } : null)
       }
     } catch (err) {
       await onError(err)
@@ -54,9 +55,9 @@ export function ProofPackReport({ site }: { site: Site }) {
   return (
     <div className="max-w-3xl">
       <Toolbar>
-        <MonthPicker value={month} onChange={setMonth} current={current} />
+        <MonthPicker value={month} onChange={(m) => { setMonth(m); setLast(null) }} current={current} />
         <Field label={t('pp.lang')}>
-          <Select value={pickedLang} onChange={(e) => setLang(e.target.value)} className="w-56">
+          <Select value={pickedLang} onChange={(e) => { setLang(e.target.value); setLast(null) }} className="w-56">
             <option value="">{t('pp.langSite', { lang: site.config_json?.language ?? 'id' })}</option>
             <option value="en">English</option>
             <option value="id">Bahasa Indonesia</option>
@@ -64,12 +65,12 @@ export function ProofPackReport({ site }: { site: Site }) {
         </Field>
       </Toolbar>
       <p className="mb-4 text-sm leading-relaxed text-gray-700">{t('pp.intro', { site: site.name })}</p>
-      {status && (
+      {last && (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-700" role="status">
-          <Badge tone={statusTone[status] ?? 'gray'} dot>
-            {t('pp.status.label', { status: translateMaybe(lang, `pp.status.${status}`, status) })}
+          <Badge tone={statusTone[last.status] ?? 'gray'} dot>
+            {t('pp.status.label', { status: translateMaybe(lang, `pp.status.${last.status}`, last.status) })}
           </Badge>
-          {status !== 'signed' && <span className="text-xs text-gray-600">{t('pp.status.open')}</span>}
+          {last.kind === 'kept' && last.status !== 'signed' && <span className="text-xs text-gray-600">{t('pp.status.open')}</span>}
         </p>
       )}
       {month >= current && <Notice tone="info">{t('pp.openMonth')}</Notice>}

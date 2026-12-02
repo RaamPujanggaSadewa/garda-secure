@@ -77,7 +77,9 @@ func ClearAttendanceGPS(ctx context.Context, db DBTX, cutoff time.Time, limit in
 		upd AS (
 		    UPDATE attendance_records a
 		    SET gps_lat = NULL, gps_lng = NULL, clock_out_gps_lat = NULL, clock_out_gps_lng = NULL
-		    FROM picked WHERE a.id = picked.id RETURNING a.id)
+		    FROM picked WHERE a.id = picked.id
+		      AND (a.gps_lat IS NOT NULL OR a.clock_out_gps_lat IS NOT NULL OR a.gps_lng IS NOT NULL OR a.clock_out_gps_lng IS NOT NULL)
+		    RETURNING a.id)
 		SELECT picked.id FROM picked JOIN upd ON upd.id = picked.id ORDER BY picked.site_id, picked.id`, cutoff, limit)
 }
 
@@ -89,7 +91,7 @@ func ClearAttendanceGPS(ctx context.Context, db DBTX, cutoff time.Time, limit in
 // lock is not held for long. Entries of one batch share a transaction, so their
 // created_at (clock_timestamp at the call, before the head lock is taken) is not
 // monotonic in seq across concurrent writers; the entry hash binds it and the
-// verifier orders by seq (D-076).
+// verifier orders by seq (D-073).
 func clearChained(ctx context.Context, db DBTX, op, kind, sql string, args ...any) (int64, error) {
 	var n int64
 	err := inTx(ctx, db, func(db DBTX) error {
@@ -125,7 +127,8 @@ func ClearScanGPS(ctx context.Context, db DBTX, cutoff time.Time, limit int) (in
 		    ORDER BY r.site_id, s.id LIMIT $2),
 		upd AS (
 		    UPDATE checkpoint_scans s SET gps_lat = NULL, gps_lng = NULL
-		    FROM picked WHERE s.id = picked.id RETURNING s.id)
+		    FROM picked WHERE s.id = picked.id AND (s.gps_lat IS NOT NULL OR s.gps_lng IS NOT NULL)
+		    RETURNING s.id)
 		SELECT picked.id FROM picked JOIN upd ON upd.id = picked.id ORDER BY picked.site_id, picked.id`, cutoff, limit)
 }
 

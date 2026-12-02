@@ -28,7 +28,7 @@ export const exportsEn = {
   'xl.signing.hint.reused': 'A head signed a moment before was used.',
   'xl.signing.hint.stored': 'The copy the system kept; its own status is in the file.',
   'xl.signing.hint.warn': 'This export does not end on a fresh signature.',
-  'xl.warn': '{n} export(s) on this page are not signed: {list}. The file says why; make it again once the signer works.',
+  'xl.warn': '{n} export(s) on this page (the newest 50 shown) are not signed: {list}. The file says why; make it again once the signer works.',
   'xl.onlySystem': 'The kept monthly copies and failures of the system are hidden.',
   'xl.includeSystem': 'Show the system\'s own rows',
   'xl.kindAll': 'All',

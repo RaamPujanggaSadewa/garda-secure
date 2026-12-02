@@ -39,14 +39,20 @@ func (s *Signer) CheckState(ctx context.Context) (StateReport, error) {
 	known := map[string]bool{}
 	if len(sites) > 0 {
 		rows, err := s.DB.Query(ctx, `SELECT site_id::text FROM record_chain_heads WHERE site_id = ANY($1::uuid[])`, sites)
-		if err == nil {
-			for rows.Next() {
-				var id string
-				if rows.Scan(&id) == nil {
-					known[id] = true
-				}
+		if err != nil {
+			return rep, fmt.Errorf("look up sites of set-aside lines: %w", err) // not "no known site": the health goes red
+		}
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				return rep, err
 			}
-			rows.Close()
+			known[id] = true
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return rep, err
 		}
 	}
 	for _, r := range rep.Rejected {

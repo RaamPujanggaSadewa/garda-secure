@@ -1139,3 +1139,42 @@ func TestCheckStateQueryCountDoesNotGrowWithForgedLines(t *testing.T) {
 		t.Fatalf("CheckState sent %d queries for 50 forged lines, want a constant few", cdb.queries)
 	}
 }
+
+type failingQueryDB struct{ signer.DB }
+
+// Query fails only for the site lookup, so the error cannot come from anywhere else.
+func (f failingQueryDB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	if strings.Contains(sql, "record_chain_heads") {
+		return nil, errors.New("database down")
+	}
+	return f.DB.Query(ctx, sql, args...)
+}
+
+// A database error while looking up the sites of set-aside lines is an error (and so a red health),
+// not "no known site".
+func TestCheckStateFailsLoudOnADatabaseError(t *testing.T) {
+	ctx := context.Background()
+	pool := chainPool(t)
+	s, key, state := newStateSigner(t)
+	site, _ := seedChain(t, pool, "sig lookup error")
+	if _, err := s.SignSite(ctx, site.site, "hourly"); err != nil {
+		t.Fatal(err)
+	}
+	f, _ := os.OpenFile(state, os.O_WRONLY|os.O_APPEND, 0o600)
+	_, _ = f.WriteString(`{"site_id":"` + site.site + `","seq":999,"entry_hash":"` + strings.Repeat("ab", 32) + `","signed_at":"2026-12-01T00:00:00Z","reason":"hourly","key_id":"` +
+		pubID(newKey(t)) + `","signature":"` + strings.Repeat("00", 64) + `"}` + "\n")
+	_ = f.Close()
+	bad, err := signer.New(failingQueryDB{rolePool(t, "sp_signer")}, key, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, cerr := bad.CheckState(ctx)
+	if cerr == nil || !strings.Contains(cerr.Error(), "database down") {
+		t.Fatalf("CheckState = %v, want the lookup error", cerr)
+	}
+	h := signer.NewHealth(signer.StateReport{})
+	h.Observe(signer.StateReport{}, cerr)
+	if len(h.Problems()) == 0 {
+		t.Fatal("health stayed green on a database error")
+	}
+}
