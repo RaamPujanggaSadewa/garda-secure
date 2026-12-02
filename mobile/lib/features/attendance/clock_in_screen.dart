@@ -13,6 +13,7 @@ import '../../theme/app_theme.dart';
 import '../field_actions.dart';
 import '../home/home_screen.dart' show hm;
 import '../../core/services/clock.dart';
+import '../../theme/app_icons.dart';
 
 /// Clock in (selfie + GPS, FR-ATT-03) or clock out. Saved to the outbox, so
 /// it works offline with the real event time.
@@ -126,7 +127,7 @@ class _ClockScreenState extends State<ClockScreen> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(color: AppColors.warnBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFFDE68A))),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Icon(Icons.info_outline, color: AppColors.warn),
+                    const Icon(AppIcons.info, color: AppColors.warn),
                     const SizedBox(width: 12),
                     Expanded(child: Text(s.t('att.noShift', {'n': session.siteConfig.clockWindowMinutes}), style: const TextStyle(color: Color(0xFF92400E), height: 1.45))),
                   ]),
@@ -145,7 +146,7 @@ class _ClockScreenState extends State<ClockScreen> {
               FieldLabel(s.t('att.gps')),
               Row(children: [
                 Icon(
-                  _locating ? Icons.gps_not_fixed : (_fix != null ? Icons.gps_fixed : Icons.gps_off),
+                  _locating ? AppIcons.locate : (_fix != null ? AppIcons.locateFixed : AppIcons.locateOff),
                   color: _locating ? AppColors.textMuted : (_fix != null ? AppColors.ok : AppColors.warn),
                 ),
                 const SizedBox(width: 10),
@@ -160,7 +161,7 @@ class _ClockScreenState extends State<ClockScreen> {
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(60), backgroundColor: out ? AppColors.ink : AppColors.primary),
                 onPressed: _busy || blocked ? null : _submit,
-                icon: Icon(out ? Icons.logout_rounded : Icons.login_rounded),
+                icon: Icon(out ? AppIcons.logOut : AppIcons.logIn),
                 label: Text(s.t(out ? 'att.confirmOut' : 'att.confirmIn')),
               ),
             ]),

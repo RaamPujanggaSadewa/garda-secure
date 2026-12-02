@@ -8,6 +8,7 @@ import '../../l10n/strings.dart';
 import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
 import '../auth/supervisor_gate.dart';
+import '../../theme/app_icons.dart';
 
 /// What is still on the tablet and why (FR-OFF-01/05): pending items are sent
 /// automatically; failed ones were rejected by the server and show the
@@ -63,7 +64,7 @@ class _OutboxScreenState extends State<OutboxScreen> {
                   SectionCard(
                     child: Row(children: [
                       IconTile(
-                        icon: o.online ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
+                        icon: o.online ? AppIcons.cloudCheck : AppIcons.cloudOff,
                         color: o.failed > 0 ? AppColors.danger : (o.pending > 0 ? AppColors.warn : AppColors.ok),
                       ),
                       const SizedBox(width: 14),
@@ -91,7 +92,7 @@ class _OutboxScreenState extends State<OutboxScreen> {
                       color: AppColors.warnBg,
                       borderColor: const Color(0xFFFDE68A),
                       child: Row(children: [
-                        const Icon(Icons.pause_circle_outline, color: AppColors.warn),
+                        const Icon(AppIcons.circlePause, color: AppColors.warn),
                         const SizedBox(width: 12),
                         Expanded(child: Text(s.t('sync.paused', {'reason': s.error(o.pauseCode)}), style: const TextStyle(fontWeight: FontWeight.w500))),
                       ]),
@@ -142,7 +143,7 @@ class _OpTile extends StatelessWidget {
       borderColor: failed ? const Color(0xFFFECACA) : null,
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(failed ? Icons.error_outline : (op.kind == 'sos' ? Icons.sos_rounded : Icons.schedule_send_outlined), color: failed ? AppColors.danger : (op.kind == 'sos' ? AppColors.sos : AppColors.warn)),
+        Icon(failed ? AppIcons.circleAlert : (op.kind == 'sos' ? AppIcons.siren : AppIcons.clockArrowUp), color: failed ? AppColors.danger : (op.kind == 'sos' ? AppColors.sos : AppColors.warn)),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

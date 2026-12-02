@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:securepatrol/features/field_actions.dart';
+import 'package:securepatrol/theme/app_icons.dart';
 import 'package:securepatrol/features/incident/defect_screen.dart';
 import 'package:securepatrol/features/incident/incident_screen.dart';
 import 'package:securepatrol/features/incident/visitors_screen.dart';
@@ -87,13 +88,13 @@ void main() {
     await open(tester, const IncidentScreen());
     await tester.tap(find.text('Medis'));
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.tap(find.byIcon(AppIcons.x));
     await tester.pumpAndSettle();
     expect(find.text('Buang laporan ini?'), findsOneWidget);
     await tester.tap(find.text('Lanjut mengisi'));
     await tester.pumpAndSettle();
     expect(find.byType(IncidentScreen), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.tap(find.byIcon(AppIcons.x));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Buang'));
     await tester.pumpAndSettle();

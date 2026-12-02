@@ -37,7 +37,7 @@ The current icon is a placeholder (shield + check on the brand blue).
 | `web/public/favicon.ico` (16/32/48) | legacy favicon |
 | `web/public/apple-touch-icon.png` (180) | iOS/iPadOS home screen |
 | `web/public/icons/icon-192.png`, `icon-512.png`, `maskable-512.png`, `favicon-32.png` | PWA manifest (`web/public/manifest.webmanifest`) |
-| `mobile/assets/brand/icon.png` (256) | tablet app in-app brand mark (`shared/widgets/brand.dart`) |
+| (the tablet app mark is drawn in code, `mobile/lib/shared/widgets/brand.dart`; no image) |
 | `mobile/android/app/src/main/res/mipmap-*`, `drawable-*`, `mipmap-anydpi-v26/` | Android launcher icon (via `flutter_launcher_icons`) |
 | `mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/` | iOS app icon (via `flutter_launcher_icons`) |
 

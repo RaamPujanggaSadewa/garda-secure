@@ -11,17 +11,18 @@ import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
 import '../field_actions.dart';
 import 'report_kit.dart';
+import '../../theme/app_icons.dart';
 
 /// Incident categories (API `type`) with their icons, in the order shown.
 const incidentCategories = <(String, IconData)>[
-  ('theft', Icons.no_backpack_outlined),
-  ('trespassing', Icons.fence),
-  ('suspicious', Icons.person_search_outlined),
-  ('vandalism', Icons.format_paint_outlined),
-  ('fire_hazard', Icons.local_fire_department_outlined),
-  ('medical', Icons.medical_services_outlined),
-  ('accident', Icons.car_crash_outlined),
-  ('other', Icons.more_horiz_rounded),
+  ('theft', AppIcons.backpack),
+  ('trespassing', AppIcons.fence),
+  ('suspicious', AppIcons.userSearch),
+  ('vandalism', AppIcons.paintRoller),
+  ('fire_hazard', AppIcons.flame),
+  ('medical', AppIcons.stethoscope),
+  ('accident', AppIcons.carFront),
+  ('other', AppIcons.ellipsis),
 ];
 
 /// Severity levels (API `severity`) and their colours.
@@ -156,12 +157,12 @@ class _IncidentScreenState extends State<IncidentScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(icon: const Icon(Icons.close_rounded), tooltip: s.t('common.close'), onPressed: () => Navigator.of(context).maybePop()),
+          leading: IconButton(icon: const Icon(AppIcons.x), tooltip: s.t('common.close'), onPressed: () => Navigator.of(context).maybePop()),
           title: Text(s.t('inc.title')),
         ),
         bottomNavigationBar: BottomActionBar(
           label: s.t('rep2.submit'),
-          icon: Icons.send_rounded,
+          icon: AppIcons.send,
           busy: _busy,
           hint: s.t('rep2.inc.need'),
           onPressed: _ready ? _submit : null,
@@ -220,7 +221,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
                   border: Border.all(color: escalates ? sevColor!.withValues(alpha: 0.35) : AppColors.border),
                 ),
                 child: Row(children: [
-                  Icon(escalates ? Icons.notifications_active_outlined : Icons.info_outline, size: 20, color: escalates ? Color.lerp(sevColor, Colors.black, 0.2) : AppColors.textMuted),
+                  Icon(escalates ? AppIcons.bellRing : AppIcons.info, size: 20, color: escalates ? Color.lerp(sevColor, Colors.black, 0.2) : AppColors.textMuted),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(s.t('sev.hint'),
@@ -238,7 +239,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
               StepHeading(number: 3, title: s.t('rep2.details'), optional: true, done: _desc.text.trim().isNotEmpty),
               ReportField(label: s.t('common.description'), controller: _desc, hint: s.t('rep2.inc.descHint'), minLines: 4, maxLines: 8, maxLength: 2000),
               const SizedBox(height: 16),
-              ReportField(label: s.t('rep2.where'), controller: _loc, hint: s.t('rep2.locHint'), icon: Icons.place_outlined, maxLength: 200, action: TextInputAction.done),
+              ReportField(label: s.t('rep2.where'), controller: _loc, hint: s.t('rep2.locHint'), icon: AppIcons.mapPin, maxLength: 200, action: TextInputAction.done),
             ]),
           ),
           const SizedBox(height: 16),

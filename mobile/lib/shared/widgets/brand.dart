@@ -2,42 +2,46 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
-/// App logo: the GARDA app icon in a rounded square (same as the web app).
-/// The image is generated from branding/icon.svg (branding/generate.sh).
+/// App mark: a single-colour ledger seal (square, radius 10, an inner ring and
+/// a mono "G"), same idea as the web mark. No gradient, no shadow, no image.
 class BrandMark extends StatelessWidget {
-  const BrandMark({super.key, this.size = 44});
-
-  static const asset = 'assets/brand/icon.png';
+  const BrandMark({super.key, this.size = 44, this.onDark = false});
 
   final double size;
 
+  /// Draw paper on ink even in the light theme (for the dark lock backdrop).
+  final bool onDark;
+
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final c = context.buku;
+    final fill = onDark ? BukuColors.dark.action : c.action;
+    final fg = onDark ? BukuColors.dark.actionFg : c.actionFg;
+    return ExcludeSemantics(
+      child: Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size * 0.3),
-          // Shown until the image is decoded (and if it is missing).
-          gradient: const LinearGradient(colors: [AppColors.primary400, AppColors.primary700], begin: Alignment.topLeft, end: Alignment.bottomRight),
-          boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(BukuRadius.card)),
+        child: Container(
+          width: size * 0.72,
+          height: size * 0.72,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: fg, width: 1.5)),
+          child: Text('G', style: BukuText.mono(c, size: size * 0.36, weight: FontWeight.w600, color: fg)),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Image.asset(asset, width: size, height: size, fit: BoxFit.cover, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
-      );
+      ),
+    );
+  }
 }
 
-/// Dark navy panel with brand glow, used behind setup and lock screens.
+/// Flat ink panel behind setup and lock screens (no gradient or glow). It is
+/// dark in both themes, so text on it stays paper-coloured.
 class BrandBackdrop extends StatelessWidget {
   const BrandBackdrop({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.ink,
-          gradient: RadialGradient(center: Alignment(-0.9, -1), radius: 1.4, colors: [Color(0xFF1E2E6B), AppColors.ink]),
-        ),
-        child: child,
-      );
+  Widget build(BuildContext context) => ColoredBox(color: AppColors.ink, child: child);
 }

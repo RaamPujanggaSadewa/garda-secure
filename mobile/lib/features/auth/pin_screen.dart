@@ -15,6 +15,7 @@ import '../../shared/widgets/sync_indicator.dart';
 import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
 import '../device/device_info_screen.dart';
+import '../../theme/app_icons.dart';
 
 /// Lock screen of the shared tablet (D-001): pick your name, enter your PIN.
 /// The PIN is checked locally against the synced bcrypt hash, so switching
@@ -63,7 +64,7 @@ class _PinScreenState extends State<PinScreen> {
               decoration: InputDecoration(
                 hintText: s.t('lock.search'),
                 hintStyle: const TextStyle(color: Colors.white38),
-                prefixIcon: const Icon(Icons.search, color: Colors.white54),
+                prefixIcon: const Icon(AppIcons.search, color: Colors.white54),
                 filled: true,
                 fillColor: Colors.white.withValues(alpha: 0.06),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
@@ -129,7 +130,7 @@ class _LockTopBar extends StatelessWidget {
     final session = context.watch<DeviceSession>();
     return Row(
       children: [
-        const BrandMark(size: 40),
+        const BrandMark(size: 40, onDark: true),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -143,7 +144,7 @@ class _LockTopBar extends StatelessWidget {
         IconButton(
           tooltip: S.of(context).t('dev.title'),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DeviceInfoScreen())),
-          icon: const Icon(Icons.settings_outlined, color: Colors.white70),
+          icon: const Icon(AppIcons.settings, color: Colors.white70),
         ),
       ],
     );
@@ -190,7 +191,7 @@ class _SosStrip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(color: AppColors.sos, borderRadius: BorderRadius.circular(14)),
       child: Row(children: [
-        const Icon(Icons.sos_rounded, color: Colors.white),
+        const Icon(AppIcons.siren, color: Colors.white),
         const SizedBox(width: 10),
         Expanded(child: Text('${s.t('sos.alertsTitle')} · $count', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
         Text(s.t('lock.subtitle'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
@@ -219,7 +220,7 @@ class _LockNotice extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
       decoration: BoxDecoration(color: const Color(0xFF92400E), borderRadius: BorderRadius.circular(14)),
       child: Row(children: [
-        const Icon(Icons.gpp_maybe_outlined, color: Colors.white),
+        const Icon(AppIcons.shieldAlert, color: Colors.white),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
@@ -227,7 +228,7 @@ class _LockNotice extends StatelessWidget {
             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
           ),
         ),
-        IconButton(onPressed: onClose, tooltip: s.t('common.close'), icon: const Icon(Icons.close, color: Colors.white70)),
+        IconButton(onPressed: onClose, tooltip: s.t('common.close'), icon: const Icon(AppIcons.x, color: Colors.white70)),
       ]),
     );
   }
@@ -284,7 +285,7 @@ class _PickHint extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.touch_app_outlined, size: 44, color: Colors.white.withValues(alpha: 0.3)),
+            Icon(AppIcons.pointer, size: 44, color: Colors.white.withValues(alpha: 0.3)),
             const SizedBox(height: 12),
             Text(S.of(context).t('lock.subtitle'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54)),
           ]),
@@ -304,14 +305,14 @@ class _EmptyRoster extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.group_off_outlined, size: 48, color: Colors.white.withValues(alpha: 0.35)),
+          Icon(AppIcons.userX, size: 48, color: Colors.white.withValues(alpha: 0.35)),
           const SizedBox(height: 14),
           Text(s.t('lock.empty'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 15, height: 1.45)),
           const SizedBox(height: 18),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white24)),
             onPressed: onSync,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(AppIcons.refreshCw),
             label: Text(s.t('lock.syncRoster')),
           ),
         ]),
@@ -467,7 +468,7 @@ class _PanelFrame extends StatelessWidget {
           TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: Colors.white60),
             onPressed: onCancel,
-            icon: const Icon(Icons.arrow_back, size: 18),
+            icon: const Icon(AppIcons.arrowLeft, size: 18),
             label: Text(s.t('common.back')),
           ),
           const Spacer(),
@@ -521,9 +522,9 @@ class _Keypad extends StatelessWidget {
       ])
         Row(mainAxisSize: MainAxisSize.min, children: [for (final d in row) key(digit(d), () => onDigit(d))]),
       Row(mainAxisSize: MainAxisSize.min, children: [
-        key(const Icon(Icons.backspace_outlined, color: Colors.white70), onBack, bg: Colors.transparent),
+        key(const Icon(AppIcons.delete, color: Colors.white70), onBack, bg: Colors.transparent),
         key(digit('0'), () => onDigit('0')),
-        key(Icon(Icons.arrow_forward_rounded, color: onOk == null ? Colors.white24 : Colors.white, size: 30), onOk, bg: onOk == null ? Colors.transparent : AppColors.primary),
+        key(Icon(AppIcons.arrowRight, color: onOk == null ? Colors.white24 : Colors.white, size: 30), onOk, bg: onOk == null ? Colors.transparent : AppColors.primary),
       ]),
     ]);
   }

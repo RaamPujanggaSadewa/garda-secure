@@ -10,17 +10,18 @@ import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
 import '../field_actions.dart';
 import 'report_kit.dart';
+import '../../theme/app_icons.dart';
 
 /// Quick picks for the defect type; the label in the current language is
 /// what gets sent (the API takes free text).
 const _quickPicks = <(String, IconData)>[
-  ('cctv', Icons.videocam_outlined),
-  ('lamp', Icons.lightbulb_outline),
-  ('door', Icons.door_front_door_outlined),
-  ('fence', Icons.fence),
-  ('power', Icons.electrical_services_outlined),
-  ('water', Icons.water_drop_outlined),
-  ('other', Icons.more_horiz_rounded),
+  ('cctv', AppIcons.video),
+  ('lamp', AppIcons.lightbulb),
+  ('door', AppIcons.doorOpen),
+  ('fence', AppIcons.fence),
+  ('power', AppIcons.zap),
+  ('water', AppIcons.droplet),
+  ('other', AppIcons.ellipsis),
 ];
 
 /// Equipment / facility defect report (FR-INC-03): type, location,
@@ -158,12 +159,12 @@ class _DefectScreenState extends State<DefectScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(icon: const Icon(Icons.close_rounded), tooltip: s.t('common.close'), onPressed: () => Navigator.of(context).maybePop()),
+          leading: IconButton(icon: const Icon(AppIcons.x), tooltip: s.t('common.close'), onPressed: () => Navigator.of(context).maybePop()),
           title: Text(s.t('def.title')),
         ),
         bottomNavigationBar: BottomActionBar(
           label: s.t('rep2.submit'),
-          icon: Icons.send_rounded,
+          icon: AppIcons.send,
           busy: _busy,
           hint: s.t('rep2.def.need'),
           onPressed: _ready ? _submit : null,
@@ -196,7 +197,7 @@ class _DefectScreenState extends State<DefectScreen> {
                   hintText: s.t('def.typeHint'),
                   counterText: '',
                   hintStyle: const TextStyle(color: AppColors.textSubtle, fontSize: 15, fontWeight: FontWeight.w400),
-                  prefixIcon: const Icon(Icons.build_outlined, color: AppColors.textMuted),
+                  prefixIcon: const Icon(AppIcons.wrench, color: AppColors.textMuted),
                 ),
               ),
             ]),
@@ -207,7 +208,7 @@ class _DefectScreenState extends State<DefectScreen> {
           SectionCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               StepHeading(number: 2, title: s.t('rep2.details'), optional: true, done: _loc.text.trim().isNotEmpty || _desc.text.trim().isNotEmpty),
-              ReportField(label: s.t('rep2.where'), controller: _loc, hint: s.t('rep2.def.locHint'), icon: Icons.place_outlined, maxLength: 200),
+              ReportField(label: s.t('rep2.where'), controller: _loc, hint: s.t('rep2.def.locHint'), icon: AppIcons.mapPin, maxLength: 200),
               const SizedBox(height: 16),
               ReportField(label: s.t('common.description'), controller: _desc, hint: s.t('rep2.def.descHint'), minLines: 3, maxLines: 6, maxLength: 2000),
             ]),

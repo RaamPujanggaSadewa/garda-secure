@@ -14,6 +14,7 @@ import '../field_actions.dart';
 import 'patrol_widgets.dart';
 import 'progress.dart';
 import '../../core/services/clock.dart';
+import '../../theme/app_icons.dart';
 
 /// Manual check-in (FR-PAT-03) when a QR code is damaged: pick the checkpoint
 /// and take a required photo. Returns the recorded checkpoint, or null.
@@ -126,7 +127,7 @@ class _ManualCheckInSheetState extends State<ManualCheckInSheet> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.info_outline_rounded, color: Color(0xFFB45309)),
+                  const Icon(AppIcons.info, color: Color(0xFFB45309)),
                   const SizedBox(width: 10),
                   Expanded(child: Text(s.t('pat.manualHint'), style: const TextStyle(fontSize: 14.5, color: Color(0xFF78350F), height: 1.4))),
                 ],
@@ -163,7 +164,7 @@ class _ManualCheckInSheetState extends State<ManualCheckInSheet> {
                       Text(s.t('pat2.photoHint'), style: tt.bodySmall?.copyWith(fontSize: 14)),
                       if (_photo != null) ...[
                         const SizedBox(height: 10),
-                        TextButton.icon(onPressed: _busy ? null : _takePhoto, icon: const Icon(Icons.refresh_rounded), label: Text(s.t('common.retake'))),
+                        TextButton.icon(onPressed: _busy ? null : _takePhoto, icon: const Icon(AppIcons.refreshCw), label: Text(s.t('common.retake'))),
                       ],
                     ],
                   ),
@@ -181,7 +182,7 @@ class _ManualCheckInSheetState extends State<ManualCheckInSheet> {
                     onPressed: _cp != null && _photo != null && !_busy ? _submit : null,
                     icon: _busy
                         ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                        : const Icon(Icons.check_rounded),
+                        : const Icon(AppIcons.check),
                     label: Text(s.t('pat2.manualSubmit')),
                   ),
                 ),
@@ -237,7 +238,7 @@ class _CheckpointOption extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: selected ? AppColors.primary : AppColors.textSubtle, size: 26),
+                Icon(selected ? AppIcons.circleDot : AppIcons.circle, color: selected ? AppColors.primary : AppColors.textSubtle, size: 26),
               ],
             ),
           ),

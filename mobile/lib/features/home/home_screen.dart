@@ -22,6 +22,7 @@ import '../patrol/patrol_screen.dart';
 import '../patrol/progress.dart';
 import '../sos/sos_alerts_screen.dart';
 import '../sync/outbox_screen.dart';
+import '../../theme/app_icons.dart';
 
 /// `HH:mm` in the site's time zone (D-013, MOB-9).
 String hm(DateTime t) => DateFormat.Hm().format(AppClock.site(t));
@@ -44,17 +45,17 @@ class HomeScreen extends StatelessWidget {
 
     final tiles = <Widget>[
       ActionTile(
-        icon: Icons.route_rounded,
+        icon: AppIcons.route,
         color: AppColors.primary,
         title: actions.patrol != null ? s.t('home.patrolRunning') : s.t('home.patrol'),
         subtitle: actions.patrol != null ? actions.patrol!.route.name : s.t('home.patrolSub'),
         highlight: actions.patrol != null,
         onTap: () => _open(context, const PatrolScreen()),
       ),
-      ActionTile(icon: Icons.report_gmailerrorred_rounded, color: AppColors.overdue, title: s.t('home.incident'), subtitle: s.t('home.incidentSub'), onTap: () => _open(context, const IncidentScreen())),
-      ActionTile(icon: Icons.build_circle_outlined, color: AppColors.warn, title: s.t('home.defect'), subtitle: s.t('home.defectSub'), onTap: () => _open(context, const DefectScreen())),
+      ActionTile(icon: AppIcons.octagonAlert, color: AppColors.overdue, title: s.t('home.incident'), subtitle: s.t('home.incidentSub'), onTap: () => _open(context, const IncidentScreen())),
+      ActionTile(icon: AppIcons.wrench, color: AppColors.warn, title: s.t('home.defect'), subtitle: s.t('home.defectSub'), onTap: () => _open(context, const DefectScreen())),
       ActionTile(
-        icon: Icons.badge_outlined,
+        icon: AppIcons.idCard,
         color: const Color(0xFF8B5CF6),
         title: s.t('home.visitors'),
         subtitle: s.t('home.visitorsSub'),
@@ -74,7 +75,7 @@ class HomeScreen extends StatelessWidget {
         ],
         if (failed > 0) ...[
           _Notice(
-            icon: Icons.error_outline,
+            icon: AppIcons.circleAlert,
             color: AppColors.danger,
             title: s.t('sync.attention', {'n': failed}),
             body: s.t('sync.attentionSub'),
@@ -84,7 +85,7 @@ class HomeScreen extends StatelessWidget {
         ],
         if (AppClock.skewed) ...[
           _Notice(
-            icon: Icons.schedule_rounded,
+            icon: AppIcons.clock,
             color: AppColors.warn,
             title: s.t('home.clockSkew', {'min': AppClock.offset.inMinutes.abs()}),
           ),
@@ -147,7 +148,7 @@ class HomeScreen extends StatelessWidget {
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
               onPressed: session.lock,
-              icon: const Icon(Icons.lock_outline, size: 20),
+              icon: const Icon(AppIcons.lock, size: 20),
               label: Text(s.t('home.lock')),
             ),
           ),
@@ -218,7 +219,7 @@ class _ShiftCard extends StatelessWidget {
     return SectionCard(
       padding: const EdgeInsets.all(22),
       child: Row(children: [
-        IconTile(icon: Icons.schedule_rounded, color: tone, size: 56),
+        IconTile(icon: AppIcons.clock, color: tone, size: 56),
         const SizedBox(width: 18),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -231,13 +232,13 @@ class _ShiftCard extends StatelessWidget {
         if (clockedIn)
           OutlinedButton.icon(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ClockScreen(clockOut: true))),
-            icon: const Icon(Icons.logout_rounded),
+            icon: const Icon(AppIcons.logOut),
             label: Text(s.t('home.clockOut')),
           )
         else
           FilledButton.icon(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ClockScreen(clockOut: false))),
-            icon: const Icon(Icons.login_rounded),
+            icon: const Icon(AppIcons.logIn),
             label: Text(s.t('home.clockIn')),
           ),
       ]),
@@ -277,11 +278,11 @@ class _PatrolCardState extends State<_PatrolCard> {
       padding: const EdgeInsets.all(20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.route_rounded, color: AppColors.primary),
+          const Icon(AppIcons.route, color: AppColors.primary),
           const SizedBox(width: 10),
           Expanded(child: Text(widget.patrol.route.name, style: Theme.of(context).textTheme.titleMedium)),
           Text(s.t('pat.progress', {'a': p.scanned, 'n': p.total}), style: const TextStyle(fontWeight: FontWeight.w600)),
-          const Icon(Icons.chevron_right_rounded),
+          const Icon(AppIcons.chevronRight),
         ]),
         const SizedBox(height: 12),
         Row(children: [
@@ -326,7 +327,7 @@ class _VerifiedBadge extends StatelessWidget {
       child: Pill(
         text: s.t(verified ? 'sec.verified' : 'sec.unverified'),
         color: verified ? AppColors.ok : AppColors.warn,
-        icon: verified ? Icons.verified_user_outlined : Icons.cloud_off_outlined,
+        icon: verified ? AppIcons.shieldCheck : AppIcons.cloudOff,
       ),
     );
   }
@@ -356,7 +357,7 @@ class _Notice extends StatelessWidget {
               if (body != null) ...[const SizedBox(height: 2), Text(body!, style: Theme.of(context).textTheme.bodySmall)],
             ]),
           ),
-          if (onTap != null) const Icon(Icons.chevron_right_rounded, color: AppColors.textSubtle),
+          if (onTap != null) const Icon(AppIcons.chevronRight, color: AppColors.textSubtle),
         ]),
       );
 }
@@ -378,7 +379,7 @@ class _DuePatrolCard extends StatelessWidget {
       color: overdue ? AppColors.overdueBg : AppColors.primary50,
       borderColor: overdue ? AppColors.overdue : AppColors.primary100,
       child: Row(children: [
-        IconTile(icon: overdue ? Icons.alarm_rounded : Icons.event_repeat_rounded, color: color, size: 44),
+        IconTile(icon: overdue ? AppIcons.alarmClock : AppIcons.calendarSync, color: color, size: 44),
         const SizedBox(width: 14),
         Expanded(
           child: Text(
@@ -386,7 +387,7 @@ class _DuePatrolCard extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.w600, color: overdue ? const Color(0xFF9A3412) : AppColors.text),
           ),
         ),
-        const Icon(Icons.chevron_right_rounded, color: AppColors.textSubtle),
+        const Icon(AppIcons.chevronRight, color: AppColors.textSubtle),
       ]),
     );
   }
@@ -408,7 +409,7 @@ class _SosAlertsCard extends StatelessWidget {
       borderColor: AppColors.sos,
       onTap: onOpen,
       child: Row(children: [
-        const Icon(Icons.sos_rounded, color: Colors.white, size: 34),
+        const Icon(AppIcons.siren, color: Colors.white, size: 34),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

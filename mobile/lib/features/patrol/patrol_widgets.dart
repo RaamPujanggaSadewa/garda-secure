@@ -6,6 +6,7 @@ import '../../l10n/strings.dart';
 import '../../theme/app_theme.dart';
 import 'progress.dart';
 import '../../core/services/clock.dart';
+import '../../theme/app_icons.dart';
 
 /// Wall-clock time `HH:mm` in the site's time zone (MOB-9).
 String hhmm(DateTime t) {
@@ -102,7 +103,7 @@ class CheckpointMarker extends StatelessWidget {
         border: Border.all(color: color, width: 2),
       ),
       child: scanned
-          ? Icon(Icons.check_rounded, color: Colors.white, size: size * 0.6)
+          ? Icon(AppIcons.check, color: Colors.white, size: size * 0.6)
           : Text('${index + 1}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: size * 0.4, color: filled ? Colors.white : color)),
     );
   }
