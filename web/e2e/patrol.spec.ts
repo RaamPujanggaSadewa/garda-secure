@@ -79,7 +79,7 @@ test.describe('patrol & reports features (demo) @desktop', () => {
     const table = page.getByRole('region', { name: 'Rekap bulanan untuk penggajian' })
     await expect(table.getByRole('columnheader', { name: 'Hari', exact: true })).toBeVisible()
     await expect(table.getByRole('columnheader', { name: 'Hari pulang awal' })).toBeVisible()
-    await expect(table.getByRole('rowheader', { name: /^Total \(\d+ petugas\)$/ })).toBeVisible()
+    await expect(table.getByRole('rowheader', { name: /^Total \(\d+ satpam\)$/ })).toBeVisible()
     await expect(page.getByText(/^Dihitung per hari menurut zona waktu lokasi/)).toBeVisible()
     await expect(page.getByText('Hari terjadwal')).toBeVisible()
     expect(await seriousA11yViolations(page)).toEqual([])
