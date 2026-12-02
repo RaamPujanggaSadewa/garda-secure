@@ -12,6 +12,7 @@ import '../../shared/models/models.dart';
 import '../../theme/app_theme.dart';
 import '../field_actions.dart';
 import '../../core/services/clock.dart';
+import '../../theme/app_icons.dart';
 
 /// What the scanner returns to the patrol screen.
 class ScanResult {
@@ -156,7 +157,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _RoundButton(icon: Icons.close_rounded, tooltip: s.t('common.close'), onTap: () => Navigator.of(context).pop()),
+                      _RoundButton(icon: AppIcons.x, tooltip: s.t('common.close'), onTap: () => Navigator.of(context).pop()),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -193,7 +194,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                             decoration: BoxDecoration(color: _noticeError ? AppColors.danger : AppColors.ink700, borderRadius: BorderRadius.circular(14)),
                             child: Row(
                               children: [
-                                Icon(_noticeError ? Icons.error_outline_rounded : Icons.info_outline_rounded, color: Colors.white),
+                                Icon(_noticeError ? AppIcons.circleAlert : AppIcons.info, color: Colors.white),
                                 const SizedBox(width: 12),
                                 Expanded(child: Text(_notice!, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500))),
                               ],
@@ -210,7 +211,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                             final on = st.torchState == TorchState.on;
                             final available = st.torchState != TorchState.unavailable;
                             return _PillButton(
-                              icon: on ? Icons.flashlight_on_rounded : Icons.flashlight_off_rounded,
+                              icon: on ? AppIcons.flashlight : AppIcons.flashlightOff,
                               label: s.t('pat.torch'),
                               active: on,
                               onTap: available ? () => _controller.toggleTorch() : null,
@@ -218,7 +219,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                           },
                         ),
                         const SizedBox(width: 12),
-                        Expanded(child: _PillButton(icon: Icons.photo_camera_outlined, label: s.t('pat.manual'), onTap: _manual, expand: true)),
+                        Expanded(child: _PillButton(icon: AppIcons.camera, label: s.t('pat.manual'), onTap: _manual, expand: true)),
                       ],
                     ),
                   ),
@@ -248,7 +249,7 @@ class _CameraError extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.no_photography_outlined, color: Colors.white70, size: 64),
+                const Icon(AppIcons.cameraOff, color: Colors.white70, size: 64),
                 const SizedBox(height: 16),
                 Text(s.t('pat2.cameraError'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 17, height: 1.45)),
               ],

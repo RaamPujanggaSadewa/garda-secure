@@ -9,6 +9,7 @@ import '../../l10n/strings.dart';
 import '../../shared/models/models.dart';
 import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/app_icons.dart';
 
 /// Asks for a supervisor's approval before a protected action (MOB-2):
 /// signing the device out, changing the server, discarding queued items.
@@ -103,7 +104,7 @@ class _SupervisorGateDialogState extends State<SupervisorGateDialog> {
     final canSubmit = !_busy && (_password ? _user.text.trim().isNotEmpty && _pass.text.isNotEmpty : _sup != null && _pin.text.length >= 4);
     return AlertDialog(
       title: Row(children: [
-        const IconTile(icon: Icons.admin_panel_settings_outlined, color: AppColors.primary, size: 40),
+        const IconTile(icon: AppIcons.shieldUser, color: AppColors.primary, size: 40),
         const SizedBox(width: 12),
         Expanded(child: Text(s.t('gate.title'))),
       ]),
@@ -134,7 +135,7 @@ class _SupervisorGateDialogState extends State<SupervisorGateDialog> {
                 keyboardType: TextInputType.number,
                 maxLength: 6,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(labelText: 'PIN', prefixIcon: Icon(Icons.pin_outlined), counterText: ''),
+                decoration: const InputDecoration(labelText: 'PIN', prefixIcon: Icon(AppIcons.hash), counterText: ''),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => canSubmit ? _confirm() : null,
               ),
@@ -147,7 +148,7 @@ class _SupervisorGateDialogState extends State<SupervisorGateDialog> {
                 key: const ValueKey('gate-user'),
                 controller: _user,
                 autocorrect: false,
-                decoration: InputDecoration(labelText: s.t('gate.username'), prefixIcon: const Icon(Icons.person_outline)),
+                decoration: InputDecoration(labelText: s.t('gate.username'), prefixIcon: const Icon(AppIcons.user)),
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
@@ -155,7 +156,7 @@ class _SupervisorGateDialogState extends State<SupervisorGateDialog> {
                 key: const ValueKey('gate-pass'),
                 controller: _pass,
                 obscureText: true,
-                decoration: InputDecoration(labelText: s.t('gate.password'), prefixIcon: const Icon(Icons.lock_outline)),
+                decoration: InputDecoration(labelText: s.t('gate.password'), prefixIcon: const Icon(AppIcons.lock)),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => canSubmit ? _confirm() : null,
               ),

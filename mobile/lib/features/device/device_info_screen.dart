@@ -12,6 +12,7 @@ import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
 import '../auth/supervisor_gate.dart';
 import '../sync/outbox_screen.dart';
+import '../../theme/app_icons.dart';
 
 /// Signs the device out (MOB-2): refused while items are queued, then a
 /// supervisor PIN or the device password, then a confirmation. With
@@ -54,7 +55,7 @@ Future<void> showOutboxBlocked(BuildContext context, String text) async {
   final open = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      icon: const Icon(Icons.cloud_upload_outlined, color: AppColors.warn, size: 36),
+      icon: const Icon(AppIcons.cloudUpload, color: AppColors.warn, size: 36),
       content: Text(text, style: const TextStyle(height: 1.45)),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: Text(s.t('common.close'))),
@@ -115,7 +116,7 @@ class _PushRow extends StatelessWidget {
               TextButton.icon(
                 style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
                 onPressed: () => _fix(context),
-                icon: Icon(state == PushState.denied ? Icons.notifications_active_outlined : Icons.refresh, size: 18),
+                icon: Icon(state == PushState.denied ? AppIcons.bellRing : AppIcons.refreshCw, size: 18),
                 label: Text(action),
               ),
             ],
@@ -182,7 +183,7 @@ class DeviceInfoScreen extends StatelessWidget {
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger, side: const BorderSide(color: Color(0xFFFECACA))),
               onPressed: () => protectedSignOut(context),
-              icon: const Icon(Icons.logout),
+              icon: const Icon(AppIcons.logOut),
               label: Text(s.t('dev.signOut')),
             ),
           ]),

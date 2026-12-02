@@ -7,6 +7,7 @@ import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
 import '../field_actions.dart';
 import '../home/home_screen.dart' show hm;
+import '../../theme/app_icons.dart';
 
 /// Unacknowledged SOS alerts of the site (from any tablet). Supervisors can
 /// acknowledge them here; other guards see who needs help and where.
@@ -32,7 +33,7 @@ class SosAlertsScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 80),
                 child: Column(children: [
-                  const Icon(Icons.verified_user_outlined, size: 52, color: AppColors.ok),
+                  const Icon(AppIcons.shieldCheck, size: 52, color: AppColors.ok),
                   const SizedBox(height: 12),
                   Text(s.t('sos.none'), style: const TextStyle(color: AppColors.textMuted, fontSize: 16)),
                 ]),
@@ -45,7 +46,7 @@ class SosAlertsScreen extends StatelessWidget {
                     borderColor: AppColors.sos.withValues(alpha: 0.4),
                     padding: const EdgeInsets.all(20),
                     child: Row(children: [
-                      const IconTile(icon: Icons.sos_rounded, color: AppColors.sos, size: 52),
+                      const IconTile(icon: AppIcons.siren, color: AppColors.sos, size: 52),
                       const SizedBox(width: 16),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

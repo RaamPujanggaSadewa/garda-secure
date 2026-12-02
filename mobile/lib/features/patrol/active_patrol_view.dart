@@ -16,6 +16,7 @@ import 'patrol_widgets.dart';
 import 'progress.dart';
 import 'scanner_screen.dart';
 import '../../core/services/clock.dart';
+import '../../theme/app_icons.dart';
 
 const _finishGreen = Color(0xFF059669);
 
@@ -105,7 +106,7 @@ class _ActivePatrolViewState extends State<ActivePatrolView> {
     if (p == null || p.progress(AppClock.now()).next != null) return;
     // Last checkpoint: offer to finish right away.
     final finish = await _confirm(
-      icon: const Icon(Icons.task_alt_rounded, color: AppColors.ok, size: 44),
+      icon: const Icon(AppIcons.circleCheck, color: AppColors.ok, size: 44),
       title: s.t('pat2.allDone'),
       body: s.t('pat2.allDonePrompt'),
       no: s.t('pat2.later'),
@@ -121,7 +122,7 @@ class _ActivePatrolViewState extends State<ActivePatrolView> {
     if (left > 0) {
       final s = S.of(context);
       final ok = await _confirm(
-        icon: const Icon(Icons.flag_rounded, color: AppColors.overdue, size: 40),
+        icon: const Icon(AppIcons.flag, color: AppColors.overdue, size: 40),
         title: s.t('pat2.finishTitle'),
         body: s.t('pat2.finishLeft', {'n': left}),
         no: s.t('pat2.keepGoing'),
@@ -136,7 +137,7 @@ class _ActivePatrolViewState extends State<ActivePatrolView> {
     _touch();
     final s = S.of(context);
     final ok = await _confirm(
-      icon: const Icon(Icons.cancel_outlined, color: AppColors.danger, size: 40),
+      icon: const Icon(AppIcons.circleX, color: AppColors.danger, size: 40),
       title: s.t('pat2.abandonTitle'),
       body: s.t('pat2.abandonBody'),
       no: s.t('pat2.keepGoing'),
@@ -166,7 +167,7 @@ class _ActivePatrolViewState extends State<ActivePatrolView> {
           const Center(child: SyncIndicator()),
           PopupMenuButton<String>(
             tooltip: '',
-            icon: const Icon(Icons.more_vert_rounded),
+            icon: const Icon(AppIcons.ellipsisVertical),
             onOpened: _touch,
             onSelected: (v) {
               if (v == 'abandon') _abandon();
@@ -176,7 +177,7 @@ class _ActivePatrolViewState extends State<ActivePatrolView> {
                 value: 'abandon',
                 height: 52,
                 child: Row(children: [
-                  const Icon(Icons.cancel_outlined, color: AppColors.danger),
+                  const Icon(AppIcons.circleX, color: AppColors.danger),
                   const SizedBox(width: 12),
                   Text(s.t('pat.abandon'), style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
                 ]),
@@ -249,7 +250,7 @@ class _ProgressHeader extends StatelessWidget {
                   Text(s.t('pat2.startedAt', {'time': hhmm(patrol.startedAt)}), style: tt.bodySmall),
                   const SizedBox(height: 2),
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.timer_outlined, size: 18, color: AppColors.textMuted),
+                    const Icon(AppIcons.timer, size: 18, color: AppColors.textMuted),
                     const SizedBox(width: 4),
                     Text(s.t('pat2.elapsed', {'t': durationText(s, now.difference(patrol.startedAt))}), style: tt.titleMedium),
                   ]),
@@ -308,7 +309,7 @@ class _NextCard extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              Icon(overdue ? Icons.warning_amber_rounded : Icons.schedule_rounded, color: dueColor, size: 24),
+              Icon(overdue ? AppIcons.triangleAlert : AppIcons.clock, color: dueColor, size: 24),
               const SizedBox(width: 8),
               Flexible(child: Text(dueText, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: dueColor))),
               if (due != null) ...[
@@ -326,7 +327,7 @@ class _NextCard extends StatelessWidget {
                 textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
-              icon: const Icon(Icons.qr_code_scanner_rounded, size: 32),
+              icon: const Icon(AppIcons.scanQrCode, size: 32),
               label: Text(s.t('pat.scan')),
             ),
           ),
@@ -336,7 +337,7 @@ class _NextCard extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: onManual,
               style: OutlinedButton.styleFrom(backgroundColor: AppColors.surface),
-              icon: const Icon(Icons.photo_camera_outlined),
+              icon: const Icon(AppIcons.camera),
               label: Text(s.t('pat.manual')),
             ),
           ),
@@ -361,7 +362,7 @@ class _AllDoneCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.task_alt_rounded, color: AppColors.ok, size: 56),
+          const Icon(AppIcons.circleCheck, color: AppColors.ok, size: 56),
           const SizedBox(height: 12),
           Text(s.t('pat2.allDone'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.text)),
           const SizedBox(height: 6),
@@ -372,7 +373,7 @@ class _AllDoneCard extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: onFinish,
               style: FilledButton.styleFrom(backgroundColor: _finishGreen, textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-              icon: const Icon(Icons.flag_rounded, size: 26),
+              icon: const Icon(AppIcons.flag, size: 26),
               label: Text(s.t('pat.finish')),
             ),
           ),
@@ -442,7 +443,7 @@ class _CheckpointRow extends StatelessWidget {
     ];
     final color = state.status == CpStatus.pending ? AppColors.textMuted : statusColor(state.status);
     final pills = [
-      if (state.method == 'manual') Pill(text: s.t('pat2.manualBadge'), color: AppColors.textMuted, icon: Icons.photo_camera_outlined),
+      if (state.method == 'manual') Pill(text: s.t('pat2.manualBadge'), color: AppColors.textMuted, icon: AppIcons.camera),
       Pill(text: statusLabel(s, state.status), color: color),
     ];
     return LayoutBuilder(builder: (context, c) {
@@ -495,10 +496,10 @@ class _BottomBar extends StatelessWidget {
         ? FilledButton.icon(
             onPressed: onFinish,
             style: FilledButton.styleFrom(backgroundColor: _finishGreen),
-            icon: const Icon(Icons.flag_rounded),
+            icon: const Icon(AppIcons.flag),
             label: Text(s.t('pat.finish')),
           )
-        : OutlinedButton.icon(onPressed: onFinish, icon: const Icon(Icons.flag_outlined), label: Text(s.t('pat.finish')));
+        : OutlinedButton.icon(onPressed: onFinish, icon: const Icon(AppIcons.flag), label: Text(s.t('pat.finish')));
     return PatrolBottomBar(action: finish);
   }
 }

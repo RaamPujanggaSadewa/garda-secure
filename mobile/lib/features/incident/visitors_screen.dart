@@ -11,6 +11,7 @@ import '../../theme/app_theme.dart';
 import '../field_actions.dart';
 import 'report_kit.dart';
 import '../../core/services/clock.dart';
+import '../../theme/app_icons.dart';
 
 /// Visitor / vehicle log of this tablet (FR-INC-04): who is still inside,
 /// recording exits, and the "visitor in" form.
@@ -49,13 +50,13 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.logout_rounded, color: AppColors.primary, size: 32),
+        icon: const Icon(AppIcons.logOut, color: AppColors.primary, size: 32),
         title: Text(s.t('rep2.vis.exitTitle', {'name': v.name})),
         content: Text(s.t('rep2.vis.exitBody', {'time': hhmm(AppClock.now())}), textAlign: TextAlign.center),
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         actions: [
           OutlinedButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(s.t('common.cancel'))),
-          FilledButton.icon(onPressed: () => Navigator.of(ctx).pop(true), icon: const Icon(Icons.logout_rounded), label: Text(s.t('vis.exit'))),
+          FilledButton.icon(onPressed: () => Navigator.of(ctx).pop(true), icon: const Icon(AppIcons.logOut), label: Text(s.t('vis.exit'))),
         ],
       ),
     );
@@ -81,7 +82,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(s.t('vis.title'))),
-      bottomNavigationBar: narrow && all.isNotEmpty ? BottomActionBar(label: s.t('vis.new'), icon: Icons.person_add_alt_1_outlined, onPressed: _newVisitor) : null,
+      bottomNavigationBar: narrow && all.isNotEmpty ? BottomActionBar(label: s.t('vis.new'), icon: AppIcons.userPlus, onPressed: _newVisitor) : null,
       body: Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: (_) => context.read<DeviceSession>().touch(),
@@ -94,7 +95,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
               children: [
                 if (all.isNotEmpty) ...[
                   Row(children: [
-                    const IconTile(icon: Icons.badge_outlined, color: AppColors.primary, size: 48),
+                    const IconTile(icon: AppIcons.idCard, color: AppColors.primary, size: 48),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -108,7 +109,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
                         height: 56,
                         child: FilledButton.icon(
                           onPressed: _newVisitor,
-                          icon: const Icon(Icons.person_add_alt_1_outlined),
+                          icon: const Icon(AppIcons.userPlus),
                           label: Text(s.t('vis.new')),
                         ),
                       ),
@@ -173,7 +174,7 @@ class _Empty extends StatelessWidget {
     return SectionCard(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
       child: Column(children: [
-        const IconTile(icon: Icons.groups_outlined, color: AppColors.textMuted, size: 72),
+        const IconTile(icon: AppIcons.users, color: AppColors.textMuted, size: 72),
         const SizedBox(height: 16),
         Text(s.t('vis.empty'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 6),
@@ -181,7 +182,7 @@ class _Empty extends StatelessWidget {
         const SizedBox(height: 20),
         SizedBox(
           height: 56,
-          child: FilledButton.icon(onPressed: onNew, icon: const Icon(Icons.person_add_alt_1_outlined), label: Text(s.t('vis.new'))),
+          child: FilledButton.icon(onPressed: onNew, icon: const Icon(AppIcons.userPlus), label: Text(s.t('vis.new'))),
         ),
       ]),
     );
@@ -243,10 +244,10 @@ class _VisitorCard extends StatelessWidget {
           }),
           const SizedBox(height: 14),
           Wrap(spacing: 18, runSpacing: 8, children: [
-            _Meta(icon: Icons.login_rounded, text: s.t('rep2.vis.in', {'time': _when(v.entryAt)})),
-            _Meta(icon: Icons.timelapse_rounded, text: duration(s, stay), strong: v.inside),
-            if (v.plate != null) _Meta(icon: Icons.directions_car_outlined, text: v.plate!, strong: true),
-            if (v.host != null) _Meta(icon: Icons.person_outline, text: v.host!),
+            _Meta(icon: AppIcons.logIn, text: s.t('rep2.vis.in', {'time': _when(v.entryAt)})),
+            _Meta(icon: AppIcons.hourglass, text: duration(s, stay), strong: v.inside),
+            if (v.plate != null) _Meta(icon: AppIcons.car, text: v.plate!, strong: true),
+            if (v.host != null) _Meta(icon: AppIcons.user, text: v.host!),
           ]),
           if (onExit != null) ...[
             const SizedBox(height: 14),
@@ -255,7 +256,7 @@ class _VisitorCard extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: onExit,
                 style: OutlinedButton.styleFrom(foregroundColor: AppColors.primary700, side: const BorderSide(color: AppColors.primary100, width: 1.5)),
-                icon: const Icon(Icons.logout_rounded),
+                icon: const Icon(AppIcons.logOut),
                 label: Text(s.t('vis.exit')),
               ),
             ),
@@ -415,12 +416,12 @@ class _VisitorInScreenState extends State<VisitorInScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(icon: const Icon(Icons.close_rounded), tooltip: s.t('common.close'), onPressed: () => Navigator.of(context).maybePop()),
+          leading: IconButton(icon: const Icon(AppIcons.x), tooltip: s.t('common.close'), onPressed: () => Navigator.of(context).maybePop()),
           title: Text(s.t('vis.new')),
         ),
         bottomNavigationBar: BottomActionBar(
           label: s.t('rep2.vis.submit'),
-          icon: Icons.how_to_reg_outlined,
+          icon: AppIcons.userCheck,
           busy: _busy,
           hint: s.t('rep2.vis.need'),
           onPressed: _ready ? _submit : null,
@@ -433,7 +434,7 @@ class _VisitorInScreenState extends State<VisitorInScreen> {
           SectionCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               StepHeading(number: 1, title: s.t('rep2.vis.who'), done: _ready),
-              ReportField(label: s.t('vis.name'), controller: _name, hint: s.t('rep2.vis.nameHint'), icon: Icons.person_outline, caps: TextCapitalization.words, maxLength: 120),
+              ReportField(label: s.t('vis.name'), controller: _name, hint: s.t('rep2.vis.nameHint'), icon: AppIcons.user, caps: TextCapitalization.words, maxLength: 120),
               const SizedBox(height: 16),
               FieldLabel(s.t('vis.idType'), optional: s.t('common.optional')),
               Wrap(spacing: 10, runSpacing: 10, children: [
@@ -456,7 +457,7 @@ class _VisitorInScreenState extends State<VisitorInScreen> {
                 controller: _idNumber,
                 hint: s.t('rep2.vis.idHint'),
                 optional: true,
-                icon: Icons.badge_outlined,
+                icon: AppIcons.idCard,
                 caps: TextCapitalization.characters,
                 maxLength: 40,
               ),
@@ -469,11 +470,11 @@ class _VisitorInScreenState extends State<VisitorInScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               StepHeading(number: 2, title: s.t('rep2.vis.visit'), optional: true, done: _host.text.trim().isNotEmpty || _purpose.text.trim().isNotEmpty),
               pair(
-                ReportField(label: s.t('vis.host'), controller: _host, hint: s.t('rep2.vis.hostHint'), icon: Icons.apartment_outlined, caps: TextCapitalization.words, maxLength: 120),
-                ReportField(label: s.t('vis.plate'), controller: _plate, hint: s.t('rep2.vis.plateHint'), icon: Icons.directions_car_outlined, caps: TextCapitalization.characters, maxLength: 20),
+                ReportField(label: s.t('vis.host'), controller: _host, hint: s.t('rep2.vis.hostHint'), icon: AppIcons.building2, caps: TextCapitalization.words, maxLength: 120),
+                ReportField(label: s.t('vis.plate'), controller: _plate, hint: s.t('rep2.vis.plateHint'), icon: AppIcons.car, caps: TextCapitalization.characters, maxLength: 20),
               ),
               const SizedBox(height: 16),
-              ReportField(label: s.t('vis.purpose'), controller: _purpose, hint: s.t('rep2.vis.purposeHint'), icon: Icons.assignment_outlined, maxLength: 200, action: TextInputAction.done),
+              ReportField(label: s.t('vis.purpose'), controller: _purpose, hint: s.t('rep2.vis.purposeHint'), icon: AppIcons.clipboardList, maxLength: 200, action: TextInputAction.done),
             ]),
           ),
           const SizedBox(height: 16),

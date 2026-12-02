@@ -11,6 +11,7 @@ import '../../shared/widgets/brand.dart';
 import '../../theme/app_theme.dart';
 import '../auth/supervisor_gate.dart';
 import '../device/device_info_screen.dart';
+import '../../theme/app_icons.dart';
 
 /// Split layout of the onboarding screens: brand panel with the three
 /// onboarding steps on tablets, the form alone on phones.
@@ -49,7 +50,7 @@ class OnboardingFrame extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Row(children: [
-                        BrandMark(),
+                        BrandMark(onDark: true),
                         SizedBox(width: 14),
                         Text('GARDA', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600)),
                       ]),
@@ -99,7 +100,7 @@ class _StepRow extends StatelessWidget {
             border: Border.all(color: Colors.white.withValues(alpha: current || done ? 0 : 0.15)),
           ),
           child: done
-              ? const Icon(Icons.check, size: 18, color: Colors.white)
+              ? const Icon(AppIcons.check, size: 18, color: Colors.white)
               : Text('${index + 1}', style: TextStyle(color: current ? Colors.white : Colors.white60, fontWeight: FontWeight.w600)),
         ),
         const SizedBox(width: 14),
@@ -190,14 +191,14 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
               controller: _server,
               keyboardType: TextInputType.url,
               autocorrect: false,
-              decoration: InputDecoration(labelText: s.t('setup.server'), hintText: s.t('setup.serverHint'), prefixIcon: const Icon(Icons.dns_outlined)),
+              decoration: InputDecoration(labelText: s.t('setup.server'), hintText: s.t('setup.serverHint'), prefixIcon: const Icon(AppIcons.server)),
               validator: (v) => req(v) ?? _https(s, v),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _realm,
               autocorrect: false,
-              decoration: InputDecoration(labelText: s.t('setup.realm'), hintText: s.t('setup.realmHint'), prefixIcon: const Icon(Icons.apartment_outlined)),
+              decoration: InputDecoration(labelText: s.t('setup.realm'), hintText: s.t('setup.realmHint'), prefixIcon: const Icon(AppIcons.building2)),
               validator: req,
               onFieldSubmitted: (_) => _submit(),
             ),
@@ -206,7 +207,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: () => setState(() => _advanced = !_advanced),
-                icon: Icon(_advanced ? Icons.expand_less : Icons.expand_more),
+                icon: Icon(_advanced ? AppIcons.chevronUp : AppIcons.chevronDown),
                 label: Text(s.t('setup.advanced')),
               ),
             ),
@@ -297,7 +298,7 @@ class _DeviceLoginScreenState extends State<DeviceLoginScreen> {
               TextFormField(
                 controller: _name,
                 textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(labelText: s.t('login.deviceName'), hintText: s.t('login.deviceNameHint'), prefixIcon: const Icon(Icons.tablet_android_outlined)),
+                decoration: InputDecoration(labelText: s.t('login.deviceName'), hintText: s.t('login.deviceNameHint'), prefixIcon: const Icon(AppIcons.tablet)),
                 validator: req,
               ),
               const SizedBox(height: 16),
@@ -305,7 +306,7 @@ class _DeviceLoginScreenState extends State<DeviceLoginScreen> {
                 controller: _user,
                 autocorrect: false,
                 autofillHints: const [AutofillHints.username],
-                decoration: InputDecoration(labelText: s.t('login.username'), prefixIcon: const Icon(Icons.person_outline)),
+                decoration: InputDecoration(labelText: s.t('login.username'), prefixIcon: const Icon(AppIcons.user)),
                 validator: req,
               ),
               const SizedBox(height: 16),
@@ -315,8 +316,8 @@ class _DeviceLoginScreenState extends State<DeviceLoginScreen> {
                 autofillHints: const [AutofillHints.password],
                 decoration: InputDecoration(
                   labelText: s.t('login.password'),
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _hide = !_hide)),
+                  prefixIcon: const Icon(AppIcons.lock),
+                  suffixIcon: IconButton(icon: Icon(_hide ? AppIcons.eye : AppIcons.eyeOff), onPressed: () => setState(() => _hide = !_hide)),
                 ),
                 validator: req,
                 onFieldSubmitted: (_) => _submit(),
@@ -327,7 +328,7 @@ class _DeviceLoginScreenState extends State<DeviceLoginScreen> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(color: AppColors.dangerBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFECACA))),
                   child: Row(children: [
-                    const Icon(Icons.error_outline, color: AppColors.danger),
+                    const Icon(AppIcons.circleAlert, color: AppColors.danger),
                     const SizedBox(width: 10),
                     Expanded(child: Text(_error!, style: const TextStyle(color: Color(0xFF991B1B)))),
                   ]),
@@ -375,7 +376,7 @@ class _ServerChip extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
       decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
       child: Row(children: [
-        const Icon(Icons.dns_outlined, size: 20, color: AppColors.textMuted),
+        const Icon(AppIcons.server, size: 20, color: AppColors.textMuted),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

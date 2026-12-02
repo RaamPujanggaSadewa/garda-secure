@@ -6,6 +6,7 @@ import '../../l10n/strings.dart';
 import '../../theme/app_theme.dart';
 import '../device/device_info_screen.dart';
 import 'setup_screen.dart';
+import '../../theme/app_icons.dart';
 
 /// Registered but not (yet) approved — or revoked. Polls every 10 s
 /// (DeviceSession) and moves on by itself once an admin approves.
@@ -27,7 +28,7 @@ class PendingScreen extends StatelessWidget {
             height: 72,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: (revoked ? AppColors.danger : AppColors.warn).withValues(alpha: 0.12), shape: BoxShape.circle),
-            child: Icon(revoked ? Icons.block_rounded : Icons.hourglass_top_rounded, size: 34, color: revoked ? AppColors.danger : AppColors.warn),
+            child: Icon(revoked ? AppIcons.ban : AppIcons.hourglass, size: 34, color: revoked ? AppColors.danger : AppColors.warn),
           ),
           const SizedBox(height: 24),
           Text(s.t(revoked ? 'pending.revoked' : 'pending.title'), style: Theme.of(context).textTheme.headlineMedium),
@@ -48,7 +49,7 @@ class PendingScreen extends StatelessWidget {
           OutlinedButton.icon(
             // A revoked tablet that was in use needs a supervisor (MOB-2).
             onPressed: () => protectedSignOut(context, gate: revoked || session.roster.isNotEmpty),
-            icon: const Icon(Icons.logout),
+            icon: const Icon(AppIcons.logOut),
             label: Text(s.t('pending.signOut')),
           ),
         ],
