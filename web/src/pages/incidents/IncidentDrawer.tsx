@@ -70,7 +70,7 @@ function Changes({ inc }: { inc: Incident }) {
     return s
   }
   return (
-    <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50/50 p-3.5">
+    <div className="mt-4 rounded-xl border border-gray-200 bg-surface p-3.5">
       <p className="text-sm font-semibold text-gray-900">{t('p2.inc.changedTitle')}</p>
       <p className="mt-0.5 text-xs text-gray-600">{t('p2.inc.changedHint')}</p>
       <table className="mt-2 w-full text-sm">
@@ -90,7 +90,7 @@ function Changes({ inc }: { inc: Incident }) {
         </thead>
         <tbody className="align-top">
           {fields.map((f) => (
-            <tr key={f} className="border-t border-violet-100">
+            <tr key={f} className="border-t border-gray-200">
               <th scope="row" className="py-1.5 pr-3 text-left font-medium text-gray-600">
                 {t(AMENDABLE.find((a) => a.field === f)!.label)}
               </th>
