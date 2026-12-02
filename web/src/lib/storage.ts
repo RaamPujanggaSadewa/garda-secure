@@ -20,6 +20,8 @@ export function writeStored(key: string, value: string | null): void {
 export const STORAGE_KEYS = {
   realm: 'sp.realm',
   lang: 'sp.lang',
+  /** "light" | "dark"; absent = follow the system (also read by public/theme-init.js). */
+  theme: 'sp.theme',
   site: 'sp.site',
   demoRole: 'sp.demo.role',
   /** "1" = SOS alarm sound muted in this browser. */

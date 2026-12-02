@@ -72,11 +72,11 @@ logout dialog.
 Direction: **Buku Jaga** (the guard's logbook, TAQ-42): warm paper, ink-black
 actions, mono for evidence, **no gradients**, muted status colours. Tokens are
 CSS variables ("R G B" channels, so `/80` opacity works) in `src/index.css`:
-`:root` is light, `.dark` on `<html>` is dark (no toggle yet). Tailwind reads
+`:root` is light, `.dark` on `<html>` is dark. The header button (`ThemeToggle`) cycles system, light, dark and remembers it in `localStorage` (`sp.theme`); `public/theme-init.js` applies it before first paint (D-081). Tailwind reads
 them in `tailwind.config.ts`; `src/lib/tokens.test.ts` enforces the table below.
 
 - Neutral scale: `gray-*` (warm paper to ink; flips in dark). Page background
-  `gray-50` (paper), cards `bg-white` + `border-gray-200` + `shadow-card` (none:
+  `gray-50` (paper), cards `bg-surface` + `border-gray-200` + `shadow-card` (none:
   flat, 1px border; shadows only for `raised`/`overlay`). Semantic names also
   exist: `paper`, `surface`, `action-fg`, and status pairs `text-ok bg-ok-bg`
   (`ok`, `warn`, `overdue`, `danger`) plus `bg-sos text-sos-fg`. Keep dot + word:
@@ -106,9 +106,15 @@ them in `tailwind.config.ts`; `src/lib/tokens.test.ts` enforces the table below.
 | `border-strong` on `paper` (non-text, 3:1) | #8F8A7C on #F5F2EA | 3.1 | #7C828D on #0E1116 | 4.9 |
 | `focus` on `paper` (non-text, 3:1) | #1B2A4A on #F5F2EA | 12.7 | #ECE9E1 on #0E1116 | 15.6 |
 
-Known gaps for later revamp tasks: `bg-white` and `text-white` are not themed
-yet (dark mode needs components moved to `surface`/`action-fg`); fonts
-(IBM Plex) and the brand mark are separate tasks.
+**Dark mode rules (D-081).** Never write `bg-white`, `text-white`, `bg-black` or a hex colour in
+`components/`, `pages/` or `bootstrap/`: use `bg-surface`, `text-action-fg`, `bg-sos`, the status
+pairs or `gray-*` (`src/lib/surfaces.test.ts` fails otherwise; allowlist a file there only with a
+reason). Tailwind's `red`, `amber`, `emerald`, `orange`, `violet` and friends flip in dark (tints
+become deep, dark text becomes light), so `bg-amber-50 text-amber-800` is fine, but a solid fill
+at 600 or darker needs a token or the `keep-light` class (re-declares the light tokens for the
+always-dark ink shell, banners and map markers). At 360 px keep facts whole
+(`whitespace-nowrap` per fact, `flex-wrap` between them) instead of letting an icon row wrap.
+Fonts (IBM Plex) and the brand mark are separate tasks.
 - Brand: product name **GARDA** (all caps, `app.name`; no tagline).
 - App mark: `<BrandMark>` (`components/BrandMark.tsx`) renders `public/favicon.svg`, a copy of
   `branding/icon.svg` — never draw the logo by hand; replace the icon via `branding/generate.sh`.

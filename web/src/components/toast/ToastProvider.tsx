@@ -41,7 +41,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => dismiss(x.id)}
-          className="rounded p-0.5 hover:bg-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
+          className="rounded p-0.5 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
           aria-label={t('common.close')}
         >
           <X className="h-4 w-4" aria-hidden="true" />

@@ -50,7 +50,7 @@ function SiteCard({
     { label: t('adm.site.lock'), value: t('adm.site.minutes', { n: cfg.idle_lock_minutes }) },
   ]
   return (
-    <article className={`flex flex-col rounded-2xl border shadow-card ${inactive ? 'bg-gray-50 opacity-80' : 'bg-white'} ${current ? 'border-primary-200 ring-4 ring-primary-50' : 'border-gray-200/80'}`}>
+    <article className={`flex flex-col rounded-2xl border shadow-card ${inactive ? 'bg-gray-50 opacity-80' : 'bg-surface'} ${current ? 'border-primary-200 ring-4 ring-primary-50' : 'border-gray-200/80'}`}>
       <div className="flex items-start gap-3.5 p-5 pb-4">
         <IconTile icon={Building2} tone={current && !inactive ? 'blue' : 'gray'} />
         <div className="min-w-0 flex-1">
@@ -182,7 +182,7 @@ export function SitesTab() {
           <button
             type="button"
             onClick={() => setEditing('new')}
-            className="flex min-h-[8rem] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-gray-300 bg-white/50 p-5 text-sm font-medium text-gray-600 transition-colors hover:border-primary-300 hover:bg-primary-50/40 hover:text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            className="flex min-h-[8rem] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-gray-300 bg-surface/50 p-5 text-sm font-medium text-gray-600 transition-colors hover:border-primary-300 hover:bg-primary-50/40 hover:text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
           >
             <Plus className="h-5 w-5" aria-hidden="true" />
             {t('adm.site.addAnother')}

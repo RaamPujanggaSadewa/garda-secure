@@ -121,7 +121,7 @@ export function IncidentsTab({ site }: { site: Site }) {
         >
           <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
           {t('ops.inc.moreFilters')}
-          {activeCount > 0 && <span className="rounded-full bg-primary-600 px-1.5 text-[11px] font-semibold text-white">{activeCount}</span>}
+          {activeCount > 0 && <span className="rounded-full bg-primary-600 px-1.5 text-[11px] font-semibold text-action-fg">{activeCount}</span>}
         </Button>
         <div id="inc-more-filters" className={`${showFilters ? 'flex' : 'hidden'} w-full flex-col gap-3 sm:contents`}>
           <div>
@@ -180,7 +180,7 @@ export function IncidentsTab({ site }: { site: Site }) {
           <p className="mb-3 text-sm text-gray-600" aria-live="polite">
             {paged.total > list.length ? t('p2.page.showingIncidents', { n: list.length, total: paged.total }) : t('ops.inc.summary', { n: list.length, o: openCount })}
           </p>
-          <div className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-card">
+          <div className="overflow-hidden rounded-2xl border border-gray-200/80 bg-surface shadow-card">
             {groups.map(([day, items]) => (
               <section key={day} aria-label={dayLabel(day)} className="border-t border-gray-100 first:border-t-0">
                 <h3 className="border-b border-gray-100 bg-gray-50/80 px-5 py-2 text-xs font-semibold text-gray-500">

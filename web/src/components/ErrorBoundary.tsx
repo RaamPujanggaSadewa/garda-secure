@@ -52,7 +52,7 @@ export class ErrorBoundary extends Component<Props, State> {
         </div>
         <button
           type="button"
-          className="mt-5 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
+          className="mt-5 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-action-fg hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
           onClick={() => this.setState({ error: null, hasError: false })}
         >
           {t('app.retry')}

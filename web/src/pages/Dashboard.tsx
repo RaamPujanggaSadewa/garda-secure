@@ -394,10 +394,13 @@ function Today({ site }: { site: Site }) {
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-gray-900">{r.guard_name}</p>
-                      <p className="flex items-center gap-1 text-xs text-gray-500">
-                        <Clock4 className="h-3 w-3" aria-hidden="true" />
-                        {t('today.shift', { start: formatTime(r.shift_start, tz), end: formatTime(r.shift_end, tz) })}
-                        {r.clock_in_at && <span className="text-gray-600">{t('today.clockedInAt', { time: formatTime(r.clock_in_at, tz) })}</span>}
+                      {/* Each fact stays whole; at 360 px the clock-in time drops to its own line. */}
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-500">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          <Clock4 className="h-3 w-3" aria-hidden="true" />
+                          {t('today.shift', { start: formatTime(r.shift_start, tz), end: formatTime(r.shift_end, tz) })}
+                        </span>
+                        {r.clock_in_at && <span className="whitespace-nowrap text-gray-600">{t('today.clockedInAt', { time: formatTime(r.clock_in_at, tz) }).replace(/^·\s*/, '')}</span>}
                       </p>
                     </div>
                     {r.status === 'pending' ? <Badge tone="gray" dot>{t('today.notIn')}</Badge> : <StatusBadge status={r.status} />}

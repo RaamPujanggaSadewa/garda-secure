@@ -19,7 +19,7 @@ export function EmptyState({ message, title, icon: Icon = Inbox, children, bare 
   return (
     <div
       className={`flex flex-col items-center justify-center px-6 py-12 text-center ${
-        bare ? '' : 'rounded-xl border border-dashed border-gray-300 bg-white/60'
+        bare ? '' : 'rounded-xl border border-dashed border-gray-300 bg-surface/60'
       }`}
     >
       <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 ring-8 ring-gray-50">
@@ -67,7 +67,7 @@ interface CardProps {
 export function Card({ title, description, icon: Icon, actions, children, className = '', flush }: CardProps) {
   const hasHeader = title || actions
   return (
-    <section className={`rounded-xl border border-gray-200/80 bg-white ${className}`}>
+    <section className={`rounded-xl border border-gray-200/80 bg-surface ${className}`}>
       {hasHeader && (
         <div className={`flex flex-wrap items-start justify-between gap-3 ${flush ? 'border-b border-gray-100 px-5 py-4' : 'px-5 pt-5'}`}>
           <div className="flex min-w-0 items-start gap-3">
@@ -119,7 +119,7 @@ export function PageHeader({ title, actions, subtitle, eyebrow, icon: Icon }: Pa
 /** Filter bar wrapper. */
 export function Toolbar({ children }: { children: ReactNode }) {
   return (
-    <div className="no-print mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-gray-200/80 bg-white px-4 py-3">
+    <div className="no-print mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-gray-200/80 bg-surface px-4 py-3">
       {children}
     </div>
   )

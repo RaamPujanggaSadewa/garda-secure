@@ -16,7 +16,7 @@ function LangToggle({ dark = false }: { dark?: boolean }) {
           aria-label={l === 'id' ? t('lang.id') : t('lang.en')}
           onClick={() => setLang(l)}
           className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase transition-colors ${
-            lang === l ? (dark ? 'bg-white text-gray-900' : 'bg-white text-gray-900 shadow-card') : dark ? 'text-gray-200 hover:text-white' : 'text-gray-600 hover:text-gray-900'
+            lang === l ? (dark ? 'bg-white text-ink-900' : 'bg-surface text-gray-900 shadow-card') : dark ? 'text-white/75 hover:text-white' : 'text-gray-600 hover:text-gray-900'
           }`}
         >
           {l}
@@ -36,8 +36,8 @@ const FEATURES: { icon: typeof Route; label: Key }[] = [
 export function RealmPicker({ onChoose }: { onChoose: (realm: string) => void }) {
   const { t } = useI18n()
   return (
-    <main className="grid min-h-full bg-white lg:grid-cols-[1fr_minmax(28rem,36rem)]">
-      <section className="relative hidden overflow-hidden bg-ink-900 p-12 text-white lg:flex lg:flex-col">
+    <main className="grid min-h-full bg-surface lg:grid-cols-[1fr_minmax(28rem,36rem)]">
+      <section className="keep-light relative hidden overflow-hidden bg-ink-900 p-12 text-white lg:flex lg:flex-col">
         <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-primary-500/25 blur-3xl" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-40 right-0 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl" aria-hidden="true" />
         <div className="relative flex items-center gap-3">
@@ -78,7 +78,7 @@ export function RealmPicker({ onChoose }: { onChoose: (realm: string) => void })
                 <button
                   type="button"
                   onClick={() => onChoose(r.id)}
-                  className="group flex w-full items-center gap-3.5 rounded-xl border border-gray-200 bg-white px-4 py-3.5 text-left shadow-card transition-all hover:border-primary-300 hover:shadow-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                  className="group flex w-full items-center gap-3.5 rounded-xl border border-gray-200 bg-surface px-4 py-3.5 text-left shadow-card transition-all hover:border-primary-300 hover:shadow-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 >
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-600 ring-1 ring-primary-100">
                     <Building2 className="h-5 w-5" aria-hidden="true" />
@@ -130,7 +130,7 @@ export function FullScreenMessage({
               type="button"
               onClick={a.onClick}
               className={`h-9 rounded-lg px-4 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
-                i === 0 ? 'bg-primary-600 text-white hover:bg-primary-700' : 'bg-white text-gray-800 ring-1 ring-inset ring-gray-300 hover:bg-gray-50'
+                i === 0 ? 'bg-primary-600 text-action-fg hover:bg-primary-700' : 'bg-surface text-gray-800 ring-1 ring-inset ring-gray-300 hover:bg-gray-50'
               }`}
             >
               {a.label}

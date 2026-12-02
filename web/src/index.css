@@ -13,10 +13,12 @@
 /*
  * Buku Jaga design tokens (TAQ-42 / TAQ-43). Values are "R G B" channels so
  * Tailwind opacity modifiers (`border-gray-200/80`) keep working. Light is the
- * default; add class `dark` on <html> for dark (no toggle yet). Contrast table:
+ * default; class `dark` on <html> is dark (toggle: components/ThemeToggle.tsx). Contrast table:
  * web/DESIGN.md -> Visual tokens; enforced by src/lib/tokens.test.ts.
  */
 @layer base {
+  /* `.keep-light` pins the light tokens inside the always-dark ink shell (sidebar, banners). */
+  .keep-light,
   :root {
     /* Semantic */
     --paper: 245 242 234;

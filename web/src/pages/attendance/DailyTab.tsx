@@ -262,7 +262,7 @@ export function DailyTab({ site, date, today, onDateChange, totalReviewCount }: 
 
   return (
     <>
-      <div className="no-print mb-4 rounded-2xl border border-gray-200/80 bg-white shadow-card">
+      <div className="no-print mb-4 rounded-2xl border border-gray-200/80 bg-surface shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <PeriodStepper
             label={formatLongDay(date, lang)}

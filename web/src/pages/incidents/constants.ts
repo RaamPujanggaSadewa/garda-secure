@@ -11,5 +11,5 @@ export const sevBar: Record<Severity, string> = {
   low: 'bg-gray-300',
   medium: 'bg-amber-400',
   high: 'bg-orange-500',
-  critical: 'bg-red-600',
+  critical: 'bg-sos',
 }

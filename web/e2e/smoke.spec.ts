@@ -48,3 +48,15 @@ for (const [role, pages] of Object.entries(PAGES) as [DemoRole, string[]][]) {
     }
   })
 }
+
+// Dark theme (TAQ-59): the same axe scan on the admin pages with the dark palette forced.
+test.describe('dark theme', () => {
+  for (const path of PAGES.admin) {
+    test(`${path} passes axe in dark`, async ({ page, problems }) => {
+      await openAs(page, 'admin', path, 'id', 'dark')
+      await expect(page.locator('html')).toHaveClass(/dark/)
+      expect(await seriousA11yViolations(page)).toEqual([])
+      expect(problems).toEqual([])
+    })
+  }
+})

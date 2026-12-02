@@ -54,7 +54,7 @@ export function DateRangeFilter({
               aria-pressed={preset === p.value}
               onClick={() => onChange(presetRange(p.value, tz))}
               className={`h-8 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                preset === p.value ? 'bg-white text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'
+                preset === p.value ? 'bg-surface text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'
               }`}
             >
               {p.label}

@@ -66,7 +66,7 @@ export function Popover({ trigger, children, align = 'left', side = 'bottom', la
           id={panelId}
           role={label ? 'group' : undefined}
           aria-label={label}
-          className={`absolute z-50 ${pos} min-w-[14rem] animate-slide-up overflow-hidden rounded-xl border border-gray-200 bg-white py-1.5 shadow-overlay ${panelClassName}`}
+          className={`absolute z-50 ${pos} min-w-[14rem] animate-slide-up overflow-hidden rounded-xl border border-gray-200 bg-surface py-1.5 shadow-overlay ${panelClassName}`}
         >
           {children(() => setOpen(false))}
         </div>

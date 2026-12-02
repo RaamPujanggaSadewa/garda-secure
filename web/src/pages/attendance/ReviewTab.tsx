@@ -127,7 +127,7 @@ export function ReviewTab({ site, query, onOpenDay }: Props) {
   return (
     <>
       <div className="mb-4 flex items-start gap-3 rounded-2xl border border-violet-200 bg-violet-50/60 px-4 py-3.5 text-sm text-violet-950">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-violet-600 ring-1 ring-violet-200">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-violet-600 ring-1 ring-violet-200">
           <CloudOff className="h-4 w-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">

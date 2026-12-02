@@ -297,9 +297,9 @@ export function RouteEditor({
                     {rows.map((r, i) => {
                       const label = r.name || `#${i + 1}`
                       return (
-                        <li key={r.key} className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+                        <li key={r.key} className="rounded-xl border border-gray-200 bg-surface p-3 shadow-sm">
                           <div className="grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[2rem_minmax(0,1fr)_10rem_7.5rem_9.5rem] sm:items-center">
-                            <span className="mt-6 flex h-7 w-7 items-center justify-center rounded-full bg-primary-600 text-xs font-semibold text-white sm:mt-0" aria-hidden="true">
+                            <span className="mt-6 flex h-7 w-7 items-center justify-center rounded-full bg-primary-600 text-xs font-semibold text-action-fg sm:mt-0" aria-hidden="true">
                               {i + 1}
                             </span>
                             <div className="min-w-0">
