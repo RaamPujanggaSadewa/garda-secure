@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/securepatrol/backend/internal/db"
@@ -1085,5 +1086,56 @@ func TestSignerFlagsAWipedKeyring(t *testing.T) {
 	}
 	if p := signer.NewHealth(rep).Problems(); len(p) != 1 || !strings.Contains(p[0], "keyring") {
 		t.Fatalf("health: %v", p)
+	}
+}
+
+// countingDB counts the queries the signer sends.
+type countingDB struct {
+	signer.DB
+	queries int
+}
+
+func (c *countingDB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	c.queries++
+	return c.DB.Query(ctx, sql, args...)
+}
+
+func (c *countingDB) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	c.queries++
+	return c.DB.QueryRow(ctx, sql, args...)
+}
+
+// A writer of the volume adds many lines for the same site: the check costs the same few queries per tick.
+func TestCheckStateQueryCountDoesNotGrowWithForgedLines(t *testing.T) {
+	ctx := context.Background()
+	pool := chainPool(t)
+	s, key, state := newStateSigner(t)
+	site, _ := seedChain(t, pool, "sig many forged")
+	if _, err := s.SignSite(ctx, site.site, "hourly"); err != nil {
+		t.Fatal(err)
+	}
+	cdb := &countingDB{DB: rolePool(t, "sp_signer")}
+	cs, err := signer.New(cdb, key, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cs.Startup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	other := newKey(t) // a key the keyring lacks
+	f, _ := os.OpenFile(state, os.O_WRONLY|os.O_APPEND, 0o600)
+	for i := 0; i < 50; i++ {
+		line := `{"site_id":"` + site.site + `","seq":` + strconv.Itoa(1000+i) + `,"entry_hash":"` + strings.Repeat("ab", 32) + `","signed_at":"2026-12-01T00:00:00Z","reason":"hourly","key_id":"` +
+			pubID(other) + `","signature":"` + strings.Repeat("00", 64) + `"}` + "\n"
+		_, _ = f.WriteString(line)
+	}
+	_ = f.Close()
+	cdb.queries = 0
+	rep, err := cs.CheckState(ctx)
+	if err != nil || len(rep.Rejected) != 50 || rep.UnknownKeyAtKnownSite != 50 {
+		t.Fatalf("report: %d rejected, %d at a known site, %v", len(rep.Rejected), rep.UnknownKeyAtKnownSite, err)
+	}
+	if cdb.queries > 3 {
+		t.Fatalf("CheckState sent %d queries for 50 forged lines, want a constant few", cdb.queries)
 	}
 }

@@ -3,7 +3,10 @@ package signer
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
+
+	"github.com/google/uuid"
 )
 
 // StateReport is what a read-only look at the high-water file found.
@@ -30,16 +33,46 @@ func (s *Signer) CheckState(ctx context.Context) (StateReport, error) {
 		return rep, err
 	}
 	rep.Rejected = hw.RejectedDetail()
-	for _, r := range rep.Rejected {
-		if !r.UnknownKey {
-			continue
+	// One query for all the sites named by unknown-key lines, however many lines a writer of
+	// the volume adds.
+	sites := distinctUnknownKeySites(rep.Rejected)
+	known := map[string]bool{}
+	if len(sites) > 0 {
+		rows, err := s.DB.Query(ctx, `SELECT site_id::text FROM record_chain_heads WHERE site_id = ANY($1::uuid[])`, sites)
+		if err == nil {
+			for rows.Next() {
+				var id string
+				if rows.Scan(&id) == nil {
+					known[id] = true
+				}
+			}
+			rows.Close()
 		}
-		var known bool
-		if err := s.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM record_chain_heads WHERE site_id = $1::uuid)`, r.SiteID).Scan(&known); err == nil && known {
+	}
+	for _, r := range rep.Rejected {
+		if r.UnknownKey && known[strings.ToLower(r.SiteID)] {
 			rep.UnknownKeyAtKnownSite++
 		}
 	}
 	return rep, nil
+}
+
+// distinctUnknownKeySites are the valid, distinct site ids of the unknown-key lines (lower case).
+func distinctUnknownKeySites(rs []Rejection) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, r := range rs {
+		if !r.UnknownKey {
+			continue
+		}
+		u, err := uuid.Parse(r.SiteID)
+		if err != nil || seen[u.String()] {
+			continue
+		}
+		seen[u.String()] = true
+		out = append(out, u.String())
+	}
+	return out
 }
 
 // Health turns the reports of CheckState into the signer's health. The lines found

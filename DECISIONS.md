@@ -878,6 +878,7 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
 - **Limits kept.** The pack is made from the database as it is now; garda-verify on a fresh export is still the check that
   does not trust the server. Pinning needs the fingerprint from installation: the one printed in the pack is the server's
   claim, and the instructions say to compare it with the one the client holds.
+- **Added (TAQ-57).** The endpoint answers 400 `verify_too_large` for a month that is too large (or too slow) to check, while only the scheduled job writes a pack with status `not_proven` for it. A kept copy that is not the final signed one downloads as `proof-pack-<site>-<month>-<lang>.open.pdf` and the web shows the status that came with the file.
 
 ### D-075 - Verification usability: sign on export, amended records, online states, export audit (TAQ-58)
 - **Status.** Accepted 2026-11-27. Follows D-071 (signer), D-073 (verification), D-074 (proof pack). Migration 015. Does not change the
@@ -954,3 +955,12 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
 - **Date:** 2026-12-02 · **Status:** Accepted.
 - `components/ui/Evidence` shows a record's reference (mono, with copy), time, device, GPS and plausibility flags inline, open by default, in the incident, patrol session and attendance (history) drawers. `FlagBadges` stay in table rows.
 - The API has no per-record hash or verified state yet (hashes live in the chain, D-073), so the block shows the record ID and draws the "Verified" seal only when a caller passes `verified`. No drawer does today; wire it when the API exposes a per-record proof, never from the client.
+
+### D-079 - Retention batches, proof pack limits, export log page (TAQ-57, PR B)
+- Status: accepted 2026-12-02. No migration.
+- **Retention.** `ClearAttendanceGPS` and `ClearScanGPS` pick and chain records ordered by site and handle 200 per transaction (500 batches per run, the same ~100k rows), so a site's chain head lock, held until commit, is held for a fraction of a second and sites are locked one after the other in one order. Notification and push clearing (no chain) keep 5000.
+- **`record_chain.created_at` is not monotonic in `seq`.** `chain_append` takes the time before it waits for the head lock, so under concurrent writers a later `seq` can carry an earlier `created_at`. Left as is: the entry hash binds both, the verifier and the signer order by `seq`, and exports select by `created_at` range, which is why a bundle also runs on to the entries that amend its records (D-075). Do not use `created_at` order as chain order.
+- **Proof pack.** The whole read (bundle and figures) has a deadline (endpoint: the export timeout; job: 5 min) on top of the per-statement timeout, and the PDF is rendered after the snapshot is released. A deadline counts as a timeout (`verify_too_large` / `not_proven`). Write-once of the final copy is tested against a real MinIO-compatible server (CI starts the stack's pinned image; skipped without `MINIO_TEST_ENDPOINT`), versioned bucket and a race included. A signed final copy is not replaced or shadowed by a later unsigned run (tested).
+- **Export log page.** Reports > Export log (admin, supervisor; same capability as the proof pack) lists `GET /sites/:id/chain/exports`. Only `signed` is quiet; `reused` (a head signed a moment before) and `stored` (a read of the kept copy) are explained; `unreachable`, `refused`, `not_configured` and an empty value are warnings, with a notice above the table. The system's own rows are hidden unless asked for.
+- **Signer follow-ups (D-077).** `CheckState` sends one query for all sites named by unknown-key lines, so a writer of the volume cannot make the tick cost grow with the number of forged lines.
+- **Flaky `TestSignedQRCodes`.** Web responses carry a fresh windowed payload every time (`DecorateQR`); the test compared the text with the one from creation, which only matched inside the same second (about 10 percent of runs failed). It now checks the version and that the text verifies for the checkpoint, and counts only the audit rows it caused.

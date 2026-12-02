@@ -442,3 +442,12 @@ func TestKeyringWarningsNameAnUnpinnedNewEpoch(t *testing.T) {
 		t.Fatalf("no epoch, warnings = %v", w)
 	}
 }
+
+func TestDistinctUnknownKeySites(t *testing.T) {
+	rs := []Rejection{{SiteID: siteA, UnknownKey: true}, {SiteID: strings.ToUpper(siteA), UnknownKey: true}, {SiteID: "not-a-uuid", UnknownKey: true},
+		{SiteID: "6f1c0a52-0a8c-4a39-8f0e-0e8f2f3f0002"}, {SiteID: "6f1c0a52-0a8c-4a39-8f0e-0e8f2f3f0003", UnknownKey: true}}
+	got := distinctUnknownKeySites(rs)
+	if len(got) != 2 || got[0] != siteA || got[1] != "6f1c0a52-0a8c-4a39-8f0e-0e8f2f3f0003" {
+		t.Fatalf("sites = %v, want the two valid distinct unknown-key sites", got)
+	}
+}
