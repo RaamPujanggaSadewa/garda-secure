@@ -45,6 +45,9 @@ const (
 	// packMaxEntries bounds the chain read of one month, as the export endpoint does.
 	packMaxEntries  = 250_000
 	packReadTimeout = 2 * time.Minute
+	// packSnapshotTimeout bounds the whole read of one pack (the chain bundle and the figures
+	// together, which share one snapshot), where packReadTimeout bounds one statement.
+	packSnapshotTimeout = 5 * time.Minute
 )
 
 // ProofPacks keeps the proof pack of the previous month for every site
@@ -169,8 +172,11 @@ func (s *Scheduler) packSite(ctx context.Context, store PackStore, site *model.S
 	return nil
 }
 
-// snapshot runs fn in one read-only repeatable-read transaction with a statement timeout.
+// snapshot runs fn in one read-only repeatable-read transaction with a statement timeout and a
+// deadline on the whole of fn. The pack is rendered after it returns, outside the transaction.
 func (s *Scheduler) snapshot(ctx context.Context, fn func(pgx.Tx) error) error {
+	ctx, cancel := context.WithTimeout(ctx, packSnapshotTimeout)
+	defer cancel()
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return err

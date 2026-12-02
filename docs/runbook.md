@@ -1148,7 +1148,7 @@ appending a false change: that appears as a new chain entry with its origin. The
   * **A line that is not a head this signer wrote** (unknown key, bad signature) is set aside and logged at start (`high-water file: line set aside`); it does
     not stop signing. If such a line shows up *while the signer runs*, or lines of a real site are signed by a key the keyring lacks (the keyring was wiped), the
     signer's health (`/health`, `docker compose ps`) turns red and says so: someone wrote to the signer volume or to the database. Find out who, keep the file as
-    evidence, then restart the signer (that acknowledges the lines found at start).
+    evidence, then restart the signer (that acknowledges the lines found at start). Lines of a real site signed by a key the keyring lacks keep the health red even after a restart: once the cause is understood, move the file aside as in the hard-error steps below.
   * **A hard error** (a line removed, changed or reordered, links stripped, text that is not JSON) stops the signer from starting, and `restore-heads` and `export` read the
     same file and stop too. Recovery: stop the signer; move the file aside (`mv /keys/signed-heads.jsonl /keys/signed-heads.jsonl.damaged`, keep it, it is evidence);
     put the newest offline backup of the file in its place (or leave it absent: the signer then starts with an empty record); start the signer; run

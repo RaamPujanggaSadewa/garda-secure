@@ -543,3 +543,42 @@ func TestProofPackPrintedCommandRuns(t *testing.T) {
 		t.Errorf("wrong pin: exit %d, want 4 BROKEN\n%s", code, out)
 	}
 }
+
+// Once the signed final copy is kept, a later run that can only make an unsigned pack (new
+// entries after the signature, the signer gone) does not replace it, and does not write an
+// open copy next to it (TAQ-57).
+func TestProofPackSignedCopyIsNotReplacedByALateUnsignedRun(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	s, _ := newSigner(t)
+	site := packSite(t, e, "Pack Late Unsigned")
+	month := thisMonth()
+	final := "proof-packs/" + site.site + "/" + month + ".pdf"
+	open := "proof-packs/" + site.site + "/" + month + ".open.pdf"
+	first := nextMonthStart()
+	store := newMemStore()
+
+	signAt(t, s, site.site, first.Add(7*time.Hour+30*time.Minute))
+	if err := e.sched.RunProofPacks(ctx, store, first.Add(8*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if store.statusOf(final) != "signed" {
+		t.Fatalf("the signed pack was not kept: %v", store.keysOf(site.site))
+	}
+	kept := append([]byte(nil), store.objs[final]...)
+
+	// A late entry (the record chain moves on after the signed head), then runs at the hours
+	// where an open copy would be refreshed: the pack is now unsigned_tail.
+	site.scan(t, e.pool)
+	for _, d := range []time.Duration{9*time.Hour + 2*time.Minute, 10*time.Hour + 5*time.Minute, 30 * time.Hour} {
+		if err := e.sched.RunProofPacks(ctx, store, first.Add(d)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := store.statusOf(final); got != "signed" || !bytes.Equal(store.objs[final], kept) {
+		t.Fatalf("the signed final copy changed: status %q", got)
+	}
+	if store.statusOf(open) != "" {
+		t.Fatalf("an open copy %q was written next to the signed final copy", store.statusOf(open))
+	}
+}

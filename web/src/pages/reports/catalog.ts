@@ -1,9 +1,9 @@
-import { CalendarCheck, CalendarClock, CalendarRange, FileCheck2, Route as RouteIcon, ShieldAlert, Trophy, type LucideIcon } from 'lucide-react'
+import { CalendarCheck, CalendarClock, CalendarRange, FileCheck2, FileClock, Route as RouteIcon, ShieldAlert, Trophy, type LucideIcon } from 'lucide-react'
 import type { ExportFormat } from '../../components/exportFormat'
 import type { Key } from '../../i18n/context'
 import type { Capability } from '../../lib/roles'
 
-export type ReportKey = 'daily' | 'monthly' | 'patrol' | 'compliance' | 'incidents' | 'kpi' | 'proofpack'
+export type ReportKey = 'daily' | 'monthly' | 'patrol' | 'compliance' | 'incidents' | 'kpi' | 'proofpack' | 'exports'
 
 export type ReportTone = 'green' | 'blue' | 'violet' | 'orange' | 'amber' | 'teal'
 
@@ -31,6 +31,7 @@ export const REPORTS: ReportDef[] = [
   { key: 'incidents', cap: 'reportIncidents', icon: ShieldAlert, tone: 'orange', title: 'adm.rep.incidents.title', question: 'adm.rep.incidents.q', audience: 'adm.rep.incidents.who', formats: ['xlsx', 'csv', 'pdf'] },
   { key: 'kpi', cap: 'reportKpi', icon: Trophy, tone: 'amber', title: 'adm.rep.kpi.title', question: 'adm.rep.kpi.q', audience: 'adm.rep.kpi.who', formats: ['xlsx', 'csv'] },
   { key: 'proofpack', cap: 'exportProofPack', icon: FileCheck2, tone: 'teal', title: 'pp.title', question: 'pp.q', audience: 'pp.who', formats: ['pdf'] },
+  { key: 'exports', cap: 'exportProofPack', icon: FileClock, tone: 'amber', title: 'xl.title', question: 'xl.q', audience: 'xl.who', formats: [] },
 ]
 
 export const toneClass: Record<ReportTone, string> = {

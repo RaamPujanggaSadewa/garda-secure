@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/securepatrol/backend/internal/config"
+	"github.com/securepatrol/backend/internal/fieldauth"
 	"github.com/securepatrol/backend/internal/handler"
 	"github.com/securepatrol/backend/internal/middleware"
 )
@@ -232,6 +233,13 @@ func TestGuardVerificationFlags(t *testing.T) {
 	}
 }
 
+// validGatePayload reports whether v is a windowed code that verifies for the checkpoint at that version.
+func validGatePayload(v any, checkpointID string, version int, qr *fieldauth.QRSigner) bool {
+	text, _ := v.(string)
+	id, w, sig, ok := fieldauth.ParseWindowedQR(text)
+	return ok && id == checkpointID && qr.ValidWindowed(checkpointID, version, w, sig)
+}
+
 // D-035: signed checkpoint QR codes.
 func TestSignedQRCodes(t *testing.T) {
 	e := newEnv(t)
@@ -314,15 +322,19 @@ func TestSignedQRCodes(t *testing.T) {
 		t.Fatalf("flagged_scans = %v", s["flagged_scans"])
 	}
 
-	// Editing the route keeps signed codes stable (even if the client sends
-	// something else) and legacy ones as they are.
+	// Editing the route keeps signed codes valid (even if the client sends something else) and
+	// legacy ones as they are. Web responses carry a fresh time-bound payload every time
+	// (DecorateQR), so the text differs from the first one when the clock has moved on by a
+	// second: what must hold is the version and that the text verifies for this checkpoint.
 	gate["qr_code"] = "HACK"
 	upd := e.expect(e.do("PUT", "/api/v1/patrol/routes/"+routeID, admin, "", map[string]any{"name": "Signed", "checkpoints": cps}), 200, "update route").obj()
-	if c := upd["checkpoints"].([]any)[0].(map[string]any); c["qr_code"] != gatePayload || c["qr_version"].(float64) != 1 {
+	if c := upd["checkpoints"].([]any)[0].(map[string]any); !validGatePayload(c["qr_code"], gate["id"].(string), 1, qrSigner) || c["qr_version"].(float64) != 1 {
 		t.Fatalf("signed code changed on edit: %v", c)
 	}
 
 	// Regenerate: every code signed with a new version; old prints fail.
+	regenAudit := `SELECT COUNT(*) FROM audit_log WHERE route = '/api/v1/patrol/routes/:id/regenerate-qr' AND status_code = 200 AND before_state IS NOT NULL`
+	auditBefore := e.count(regenAudit) // the database is shared with other tests and earlier runs: count only this test's rows
 	e.expect(e.do("POST", "/api/v1/patrol/routes/"+routeID+"/regenerate-qr", sup, "", nil), 403, "supervisor regenerates")
 	reg := e.expect(e.do("POST", "/api/v1/patrol/routes/"+routeID+"/regenerate-qr", admin, "", nil), 200, "regenerate").obj()
 	rcps := reg["checkpoints"].([]any)
@@ -339,8 +351,8 @@ func TestSignedQRCodes(t *testing.T) {
 	if fl := flagsOf(e.expect(scan(map[string]any{"qr_payload": newDock["qr_code"], "method": "qr"}), 201, "new dock").obj()["flags"]); len(fl) != 0 {
 		t.Fatalf("new signed code flags = %v", fl)
 	}
-	if n := e.count(`SELECT COUNT(*) FROM audit_log WHERE route = '/api/v1/patrol/routes/:id/regenerate-qr' AND status_code = 200 AND before_state IS NOT NULL`); n != 1 {
-		t.Fatalf("regenerate audit rows = %d", n)
+	if n := e.count(regenAudit) - auditBefore; n != 1 {
+		t.Fatalf("regenerate audit rows added by this test = %d, want 1", n)
 	}
 }
 

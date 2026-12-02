@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -55,10 +56,8 @@ func (h *Handler) proofPack(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
-	name := fmt.Sprintf(`attachment; filename="proof-pack-%s-%s-%s.pdf"`, site.ID[:8], month, lang)
-
 	if c.Query("stored") == "true" {
-		return h.storedPack(c, site, from, to, month, name)
+		return h.storedPack(c, site, from, to, month, lang)
 	}
 
 	// The chain and the figures are read inside one slot and one snapshot, under the export's limits.
@@ -80,15 +79,20 @@ func (h *Handler) proofPack(c *fiber.Ctx) error {
 		h.auditFailure(c, site, repository.ExportProofPack, from, to, err)
 		return h.fail(c, err)
 	}
-	b, err := chainproof.Export(c.Context(), tx, site.ID, site.Timezone, from, to, now, ChainLimits.ExportMaxEntries)
+	// The statement timeout bounds each statement; this bounds the whole read (the bundle and
+	// the figures together), then the snapshot is released before the PDF is rendered.
+	rctx, cancel := context.WithTimeout(c.Context(), packReadDeadline(ChainLimits.ExportTimeout))
+	defer cancel()
+	b, err := chainproof.Export(rctx, tx, site.ID, site.Timezone, from, to, now, ChainLimits.ExportMaxEntries)
 	if err != nil {
 		return fail(err)
 	}
 	b.NoteSigning(signed)
-	data, err := proofpack.Collect(c.Context(), tx, site, month, b, now)
+	data, err := proofpack.Collect(rctx, tx, site, month, b, now)
 	if err != nil {
 		return fail(err)
 	}
+	_ = tx.Rollback(c.Context())
 	pdf, err := proofpack.Compose(data, lang).Render(now.In(site.Location()))
 	if err != nil {
 		return fail(err)
@@ -96,12 +100,13 @@ func (h *Handler) proofPack(c *fiber.Ctx) error {
 	if err := h.auditExport(c, site, repository.ExportProofPack, from, to, int64(len(pdf)), repository.ExportOK, signed.Status, "status "+string(data.Chain.Status)); err != nil {
 		return h.fail(c, err)
 	}
-	return sendPack(c, pdf, string(data.Chain.Status), name)
+	// An unsigned pack made now is an open copy too: it never downloads under the final's name.
+	return sendPack(c, pdf, string(data.Chain.Status), packDisposition(site.ID, month, lang, data.Chain.Status == proofpack.StatusSigned))
 }
 
 // storedPack returns the copy the scheduler kept, with the status it was kept with: the final
 // (signed) copy, else the open one. Reads take the user's turn and a slot like the other chain reads.
-func (h *Handler) storedPack(c *fiber.Ctx, site *model.Site, from, to time.Time, month, name string) error {
+func (h *Handler) storedPack(c *fiber.Ctx, site *model.Site, from, to time.Time, month, lang string) error {
 	siteID := site.ID
 	release, err := h.chainGate(c, "stored", storedSlots)
 	if err != nil {
@@ -122,9 +127,25 @@ func (h *Handler) storedPack(c *fiber.Ctx, site *model.Site, from, to time.Time,
 		if err := h.auditExport(c, site, repository.ExportProofPack, from, to, int64(len(data)), repository.ExportOK, "stored", "status "+status); err != nil {
 			return h.fail(c, err)
 		}
-		return sendPack(c, data, status, name)
+		// The copy kept before the month was proven carries ".open" in its name, so it is never
+		// mistaken for the final signed copy (or for a pack made now) once it is saved.
+		return sendPack(c, data, status, packDisposition(siteID, month, lang, status == "signed"))
 	}
 	return h.fail(c, &service.Error{Status: fiber.StatusNotFound, Code: "proof_pack_not_kept", Msg: "no proof pack was kept for that month"})
+}
+
+// packReadDeadline bounds the whole read of a pack (bundle and figures, two reads that each
+// may use the statement timeout): twice the statement timeout, as the job allows 5 min for 2.
+func packReadDeadline(statement time.Duration) time.Duration { return 2 * statement }
+
+// packDisposition is the download name of a proof pack: proof-pack-<site>-<month>-<lang>.pdf, and
+// ...-<lang>.open.pdf for a kept copy that is not the final signed one.
+func packDisposition(siteID, month, lang string, final bool) string {
+	suffix := ".pdf"
+	if !final {
+		suffix = ".open.pdf"
+	}
+	return fmt.Sprintf(`attachment; filename="proof-pack-%s-%s-%s%s"`, siteID[:8], month, lang, suffix)
 }
 
 // storedSlots bounds the stored-pack reads (up to 32 MB each) at the same time.
