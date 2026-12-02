@@ -16,9 +16,11 @@ import '../../theme/app_icons.dart';
 
 /// What the scanner returns to the patrol screen.
 class ScanResult {
-  const ScanResult.scanned(Checkpoint this.checkpoint) : manual = false;
+  const ScanResult.scanned(Checkpoint this.checkpoint, {this.fix, this.code}) : manual = false;
   const ScanResult.manual()
       : checkpoint = null,
+        fix = null,
+        code = null,
         manual = true;
 
   /// The checkpoint that was recorded.
@@ -26,6 +28,10 @@ class ScanResult {
 
   /// The guard asked for the manual (photo) check-in instead.
   final bool manual;
+
+  /// GPS fix and scanned text at the time of the scan, for the success panel.
+  final Fix? fix;
+  final String? code;
 }
 
 /// Full-screen QR scanner for checkpoints. Unknown codes and repeats keep the
@@ -119,7 +125,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
         return;
       }
       await HapticFeedback.mediumImpact();
-      if (mounted) Navigator.of(context).pop(ScanResult.scanned(res));
+      if (mounted) Navigator.of(context).pop(ScanResult.scanned(res, fix: _fix, code: code));
     } finally {
       _busy = false;
     }
