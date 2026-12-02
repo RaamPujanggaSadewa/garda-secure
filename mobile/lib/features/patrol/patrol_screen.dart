@@ -130,7 +130,7 @@ class _RoutePickerState extends State<_RoutePicker> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ScreenIntro(icon: AppIcons.route, color: AppColors.primary, title: s.t('pat.chooseRoute'), subtitle: s.t('pat.chooseRouteSub')),
+                    ScreenIntro(icon: AppIcons.route, color: context.buku.action, title: s.t('pat.chooseRoute'), subtitle: s.t('pat.chooseRouteSub')),
                     const SizedBox(height: 24),
                     if (routes.isEmpty)
                       _EmptyRoutes(text: s.t('pat.noRoutes'))
@@ -142,7 +142,12 @@ class _RoutePickerState extends State<_RoutePicker> {
                           for (final r in routes)
                             SizedBox(
                               width: cardWidth,
-                              child: _RouteCard(route: r, due: nextDuePatrol(dueList, routeId: r.id), busy: _starting == r.id, disabled: _starting != null, onStart: () => _start(r)),
+                              child: _RouteCard(
+                                  route: r,
+                                  due: nextDuePatrol(dueList, routeId: r.id),
+                                  busy: _starting == r.id,
+                                  disabled: _starting != null,
+                                  onStart: () => _start(r)),
                             ),
                         ],
                       ),
@@ -181,7 +186,7 @@ class _RouteCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const IconTile(icon: AppIcons.route, color: AppColors.primary, size: 48),
+              IconTile(icon: AppIcons.route, color: context.buku.action, size: 48),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -190,12 +195,12 @@ class _RouteCard extends StatelessWidget {
                     Text(route.name, style: tt.titleLarge),
                     const SizedBox(height: 6),
                     Wrap(spacing: 8, runSpacing: 6, children: [
-                      Pill(text: s.t('pat.points', {'n': cps.length}), color: AppColors.primary, icon: AppIcons.mapPin),
-                      if (minutes > 0) Pill(text: s.t('pat.roundTime', {'n': minutes}), color: AppColors.textMuted, icon: AppIcons.clock),
+                      Pill(text: s.t('pat.points', {'n': cps.length}), color: context.buku.action, icon: AppIcons.mapPin),
+                      if (minutes > 0) Pill(text: s.t('pat.roundTime', {'n': minutes}), color: context.buku.muted, icon: AppIcons.clock),
                       if (due != null)
                         due!.overdue(AppClock.now())
-                            ? Pill(text: s.t('pat.overdueSince', {'time': hhmm(due!.dueAt)}), color: AppColors.overdue, icon: AppIcons.alarmClock)
-                            : Pill(text: s.t('pat.dueAt', {'time': hhmm(due!.dueAt)}), color: AppColors.primary, icon: AppIcons.calendarSync),
+                            ? Pill(text: s.t('pat.overdueSince', {'time': hhmm(due!.dueAt)}), color: context.buku.overdue, icon: AppIcons.alarmClock)
+                            : Pill(text: s.t('pat.dueAt', {'time': hhmm(due!.dueAt)}), color: context.buku.action, icon: AppIcons.calendarSync),
                     ]),
                   ],
                 ),
@@ -212,11 +217,11 @@ class _RouteCard extends StatelessWidget {
                     width: 26,
                     height: 26,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.border, width: 1.5)),
-                    child: Text('${i + 1}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
+                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: context.buku.border, width: 1.5)),
+                    child: Text('${i + 1}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.buku.muted)),
                   ),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(cps[i].name, style: const TextStyle(fontSize: 15, color: AppColors.text), overflow: TextOverflow.ellipsis)),
+                  Expanded(child: Text(cps[i].name, style: TextStyle(fontSize: 15, color: context.buku.text), overflow: TextOverflow.ellipsis)),
                   if (cps[i].slaMinutes != null) Text(s.t('common.minutes', {'n': cps[i].slaMinutes}), style: tt.bodySmall),
                 ],
               ),
@@ -233,7 +238,7 @@ class _RouteCard extends StatelessWidget {
               onPressed: disabled ? null : onStart,
               style: FilledButton.styleFrom(textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               icon: busy
-                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                  ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: context.buku.actionFg))
                   : const Icon(AppIcons.play, size: 28),
               label: Text(s.t('pat.start')),
             ),
@@ -254,11 +259,11 @@ class _EmptyRoutes extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
         child: Column(
           children: [
-            const IconTile(icon: AppIcons.mapPinOff, color: AppColors.textMuted, size: 64),
+            IconTile(icon: AppIcons.mapPinOff, color: context.buku.muted, size: 64),
             const SizedBox(height: 16),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
-              child: Text(text, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted)),
+              child: Text(text, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.buku.muted)),
             ),
           ],
         ),
@@ -329,24 +334,24 @@ class _CompletedViewState extends State<_CompletedView> {
                     child: Container(
                       width: 96,
                       height: 96,
-                      decoration: const BoxDecoration(color: AppColors.okBg, shape: BoxShape.circle),
-                      child: const Icon(AppIcons.badgeCheck, color: AppColors.ok, size: 60),
+                      decoration: BoxDecoration(color: context.buku.okBg, shape: BoxShape.circle),
+                      child: Icon(AppIcons.badgeCheck, color: context.buku.ok, size: 60),
                     ),
                   ),
                   const SizedBox(height: 18),
                   Text(s.t('pat.completed'), textAlign: TextAlign.center, style: tt.headlineMedium),
                   const SizedBox(height: 6),
-                  Text(widget.summary.route.name, textAlign: TextAlign.center, style: tt.bodyMedium?.copyWith(color: AppColors.textMuted)),
+                  Text(widget.summary.route.name, textAlign: TextAlign.center, style: tt.bodyMedium?.copyWith(color: context.buku.muted)),
                   const SizedBox(height: 18),
                   Wrap(
                     alignment: WrapAlignment.center,
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      Pill(text: s.t('pat2.sumOnTime', {'n': onTime}), color: AppColors.ok, dot: true),
-                      if (late > 0) Pill(text: s.t('pat2.sumLate', {'n': late}), color: AppColors.warn, dot: true),
-                      if (missed > 0) Pill(text: s.t('pat2.sumMissed', {'n': missed}), color: AppColors.danger, dot: true),
-                      Pill(text: s.t('pat2.duration', {'t': durationText(s, widget.summary.duration)}), color: AppColors.textMuted, icon: AppIcons.timer),
+                      Pill(text: s.t('pat2.sumOnTime', {'n': onTime}), color: context.buku.ok, dot: true),
+                      if (late > 0) Pill(text: s.t('pat2.sumLate', {'n': late}), color: context.buku.warn, dot: true),
+                      if (missed > 0) Pill(text: s.t('pat2.sumMissed', {'n': missed}), color: context.buku.danger, dot: true),
+                      Pill(text: s.t('pat2.duration', {'t': durationText(s, widget.summary.duration)}), color: context.buku.muted, icon: AppIcons.timer),
                     ],
                   ),
                   const SizedBox(height: 26),

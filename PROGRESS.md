@@ -9,6 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
+| TAQ-53 UI revamp T11: guard home, patrol and scan-success screens | mokhataq/taq-53-mobile-screens | 2026-12-02 | mobile home, patrol, scanner result, PIN; stacked on TAQ-52 (#92); D-085 |
 | TAQ-52 UI revamp T10: mobile shared widgets and icons | mokhataq/taq-52-mobile-widgets | 2026-12-02 | mobile/lib/shared/widgets, theme/app_icons.dart; stacked on TAQ-51 (#78); D-084 |
 | TAQ-51 UI revamp T9: mobile theme foundation (Buku Jaga light+dark, IBM Plex) | mokhataq/taq-51-mobile-theme | 2026-12-01 | mobile/lib/theme, pubspec, fonts; TAQ-52/53 follow |
 | TAQ-43 UI revamp T1: design tokens and theme foundation (web) | mokhataq/taq-43-tokens | 2026-11-23 | tailwind.config.ts, index.css, web/DESIGN.md only |
