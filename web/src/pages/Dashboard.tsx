@@ -267,8 +267,8 @@ function Today({ site }: { site: Site }) {
               <li key={a.id} className="flex items-center gap-4 px-5 py-3.5">
                 <a.icon className={`h-5 w-5 shrink-0 ${actionInk[a.tone]}`} strokeWidth={1.5} aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-gray-900">{a.title}</p>
-                  {a.hint && <p className="truncate text-xs text-gray-500">{a.hint}</p>}
+                  <p className="text-sm font-medium text-gray-900">{a.title}</p>
+                  {a.hint && <p className="text-xs text-gray-500">{a.hint}</p>}
                 </div>
                 <Link to={a.to} className={buttonClass('secondary', 'sm')}>
                   {a.cta}

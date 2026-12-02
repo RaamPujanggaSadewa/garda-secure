@@ -13,7 +13,7 @@ export function AmendedBadge({ incident }: { incident: Pick<Incident, 'original_
   const fields = amendedFields(incident).map((f) => t(AMENDABLE.find((a) => a.field === f)!.label))
   const title = fields.length ? t('p2.inc.amendedFields', { fields: fields.join(', ') }) : t('p2.inc.amendedHint')
   return (
-    <span title={title} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-200">
+    <span title={title} className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-900 ring-1 ring-inset ring-gray-300">
       <FilePen className="h-3 w-3" aria-hidden="true" />
       {t('p2.inc.amended')}
       <span className="sr-only">: {title}</span>

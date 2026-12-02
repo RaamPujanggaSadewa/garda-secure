@@ -103,9 +103,7 @@ export function PageHeader({ title, actions, subtitle, eyebrow, icon: Icon }: Pa
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="flex min-w-0 flex-1 items-center gap-3.5">
         {Icon && (
-          <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-primary-600 ring-1 ring-gray-200/80 sm:flex">
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </div>
+          <Icon className="hidden h-6 w-6 shrink-0 text-gray-900 sm:block" strokeWidth={1.5} aria-hidden="true" />
         )}
         <div className="min-w-0">
           {eyebrow && <p className="text-xs font-semibold uppercase tracking-wider text-primary-600">{eyebrow}</p>}

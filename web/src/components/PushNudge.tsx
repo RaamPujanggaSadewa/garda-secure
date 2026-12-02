@@ -15,12 +15,10 @@ function Hint({ onDismiss }: { onDismiss: () => void }) {
   return (
     <aside
       aria-labelledby="push-nudge-title"
-      className="mb-6 flex flex-col gap-4 rounded-2xl border border-gray-200/80 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:pr-5"
+      className="mb-6 flex flex-col gap-4 rounded-xl border border-gray-200 bg-surface p-4 sm:flex-row sm:items-center sm:pr-5"
     >
       <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 ring-1 ring-red-100">
-          <BellRing className="h-5 w-5" aria-hidden="true" />
-        </span>
+        <BellRing className="h-6 w-6 shrink-0 text-danger" strokeWidth={1.5} aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <h2 id="push-nudge-title" className="text-sm font-semibold text-gray-900">
             {t('push.nudge.title')}
