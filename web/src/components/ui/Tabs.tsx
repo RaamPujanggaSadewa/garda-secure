@@ -67,7 +67,7 @@ export function Tabs<K extends string>({ tabs, active, onChange, label, idBase }
             {tab.badge ? (
               <span
                 className={`ml-2 min-w-[1.25rem] rounded px-1.5 py-px text-center text-[11px] font-semibold ${
-                  tab.badgeTone === 'neutral' ? 'bg-gray-200 text-gray-700' : 'bg-red-600 text-sos-fg'
+                  tab.badgeTone === 'neutral' ? 'bg-gray-200 text-gray-700' : 'bg-sos text-sos-fg'
                 }`}
               >
                 {tab.badge}

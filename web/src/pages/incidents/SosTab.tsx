@@ -95,7 +95,7 @@ export function SosTab({ site }: { site: Site }) {
               <li key={s.id} className={`flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 ${open ? 'bg-red-50/60' : ''}`}>
                 <span
                   className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${
-                    open ? 'bg-red-600 text-sos-fg ring-red-600' : 'bg-emerald-50 text-emerald-600 ring-emerald-100'
+                    open ? 'bg-sos text-sos-fg ring-sos' : 'bg-emerald-50 text-emerald-600 ring-emerald-100'
                   }`}
                   aria-hidden="true"
                 >

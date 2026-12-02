@@ -1,4 +1,6 @@
 import type { Config } from 'tailwindcss'
+import colors from 'tailwindcss/colors'
+import plugin from 'tailwindcss/plugin'
 
 /**
  * GARDA design tokens (Buku Jaga, TAQ-42): warm paper, ink actions, flat cards.
@@ -9,6 +11,17 @@ import type { Config } from 'tailwindcss'
  */
 const rgb = (name: string) => `rgb(var(--${name}) / <alpha-value>)`
 
+const SHADES = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950'] as const
+/** Palettes the app still uses for status tints and dots; they flip in dark mode (below). */
+const FLIP = ['red', 'amber', 'emerald', 'orange', 'violet', 'indigo', 'sky', 'teal', 'cyan', 'rose', 'green'] as const
+/** Dark mode shade for a light-mode shade: tints become deep, dark text becomes light; 400/500 (dots, bars) stay. */
+const MIRROR: Record<string, string> = { '50': '950', '100': '900', '200': '800', '300': '700', '400': '400', '500': '500', '600': '400', '700': '300', '800': '200', '900': '100', '950': '50' }
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(' ')
+const palette = (p: (typeof FLIP)[number]) => colors[p] as Record<string, string>
+const flipColors = Object.fromEntries(FLIP.map((p) => [p, Object.fromEntries(SHADES.map((n) => [n, rgb(`c-${p}-${n}`)]))]))
+const flipVars = (dark: boolean) =>
+  Object.fromEntries(FLIP.flatMap((p) => SHADES.map((n) => [`--c-${p}-${n}`, channels(palette(p)[dark ? MIRROR[n] : n])])))
+
 const config: Config = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
@@ -18,6 +31,7 @@ const config: Config = {
         mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
       },
       colors: {
+        ...flipColors,
         gray: {
           50: rgb('gray-50'),
           100: rgb('gray-100'),
@@ -89,7 +103,13 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Tailwind's own status palettes read variables so they flip with the theme.
+    // `.keep-light` restores the light values for fixed solid fills (map markers, ink shell).
+    plugin(({ addBase }) => {
+      addBase({ ':root, .keep-light': flipVars(false), ':root.dark': flipVars(true) })
+    }),
+  ],
 }
 
 export default config

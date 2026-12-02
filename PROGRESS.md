@@ -11,6 +11,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 |---|---|---|---|
 | TAQ-43 UI revamp T1: design tokens and theme foundation (web) | mokhataq/taq-43-tokens | 2026-11-23 | tailwind.config.ts, index.css, web/DESIGN.md only |
 | TAQ-44 UI revamp T2: IBM Plex Sans + Mono (web) | mokhataq/taq-44-plex-fonts | 2026-12-01 | index.css, tailwind.config.ts, web/DESIGN.md, package.json |
+| TAQ-59 UI revamp T14: dark mode toggle, token surfaces, 360px checks (web) | mokhataq/taq-59 | 2026-12-02 | web only; D-081; PR #90 |
 | TAQ-57 signer and chain hardening follow-ups, PR B (retention, proof pack, export log page) | mokhataq/taq-57 | 2026-12-01 | PR A merged (#80); no migration |
 
 ## Migration numbers
