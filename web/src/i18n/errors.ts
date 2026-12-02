@@ -18,26 +18,26 @@ type Pair = { en: string; id: string }
 /** Codes of /users and /device-accounts (docs/api.md, D-041). */
 const USER_ERROR_CODES: Record<string, Pair> = {
   kc_unavailable: {
-    en: 'User management is unavailable right now: the login server (Keycloak) cannot be reached or is not set up for this organisation. Try again later or ask the operator.',
-    id: 'Manajemen pengguna sedang tidak tersedia: server login (Keycloak) tidak dapat dihubungi atau belum disiapkan untuk organisasi ini. Coba lagi nanti atau hubungi operator.',
+    en: 'User management is unavailable right now. Try again later or ask the operator. Technical detail: the login server (Keycloak) cannot be reached or is not set up for this organisation.',
+    id: 'Manajemen pengguna sedang tidak tersedia. Coba lagi nanti atau hubungi operator. Detail teknis: server login (Keycloak) tidak dapat dihubungi atau belum disiapkan untuk organisasi ini.',
   },
   user_not_found: { en: 'User not found.', id: 'Pengguna tidak ditemukan.' },
   username_taken: { en: 'This username is already used.', id: 'Nama pengguna ini sudah dipakai.' },
-  email_taken: { en: 'This e-mail address is already used by another user.', id: 'Alamat e-mail ini sudah dipakai pengguna lain.' },
+  email_taken: { en: 'This email address is already used by another user.', id: 'Alamat email ini sudah dipakai pengguna lain.' },
   invalid_username: {
     en: 'Username: 3–64 characters, only a–z, 0–9 and . _ @ - (not starting with "device-").',
     id: 'Nama pengguna: 3–64 karakter, hanya a–z, 0–9 dan . _ @ - (tidak diawali "device-").',
   },
-  invalid_email: { en: 'The e-mail address is not valid.', id: 'Alamat e-mail tidak valid.' },
-  email_required: { en: 'An e-mail address is needed to send an e-mail.', id: 'Alamat e-mail diperlukan untuk mengirim e-mail.' },
+  invalid_email: { en: 'The email address is not valid.', id: 'Alamat email tidak valid.' },
+  email_required: { en: 'An email address is needed to send an email.', id: 'Alamat email diperlukan untuk mengirim email.' },
   roles_required: { en: 'Choose at least one role.', id: 'Pilih minimal satu peran.' },
   role_not_allowed: {
     en: 'You may not assign this role, or change a platform operator account.',
     id: 'Anda tidak boleh memberikan peran ini, atau mengubah akun operator platform.',
   },
   cannot_modify_self: {
-    en: 'You cannot do this to your own account (remove your admin role, disable it, change your locations, or reset your own password/authenticator here).',
-    id: 'Anda tidak dapat melakukan ini pada akun sendiri (mencabut peran admin, menonaktifkan, mengubah lokasi, atau mereset kata sandi/autentikator sendiri di sini).',
+    en: 'You cannot change your own account here (role, status, locations or password).',
+    id: 'Anda tidak dapat mengubah akun sendiri di sini (peran, status, lokasi, atau kata sandi).',
   },
   sites_required: {
     en: 'You can only manage users limited to your own locations — choose at least one.',
@@ -50,8 +50,8 @@ const USER_ERROR_CODES: Record<string, Pair> = {
   },
   invalid_user: { en: 'The login server rejected the change.', id: 'Server login menolak perubahan ini.' },
   invite_failed: {
-    en: 'The invitation e-mail could not be sent. Set a temporary password instead.',
-    id: 'E-mail undangan tidak dapat dikirim. Atur kata sandi sementara sebagai gantinya.',
+    en: 'The invitation email could not be sent. Set a temporary password instead.',
+    id: 'Email undangan tidak dapat dikirim. Atur kata sandi sementara sebagai gantinya.',
   },
   invalid_first: { en: 'Invalid page.', id: 'Halaman tidak valid.' },
   invalid_max: { en: 'Invalid page size.', id: 'Ukuran halaman tidak valid.' },
@@ -65,7 +65,7 @@ const USER_ERROR_CODES: Record<string, Pair> = {
  */
 export const ERROR_CODES: Record<string, Pair> = {
   // ── generic ──────────────────────────────────────────────────────────────
-  unauthorized: { en: 'Your session has expired. Please sign in again.', id: 'Sesi Anda sudah berakhir. Silakan masuk lagi.' },
+  unauthorized: { en: 'Your session has expired. Sign in again.', id: 'Sesi Anda sudah berakhir. Masuk lagi.' },
   forbidden: { en: 'You are not allowed to do this.', id: 'Anda tidak diizinkan melakukan ini.' },
   not_found: { en: 'Not found.', id: 'Data tidak ditemukan.' },
   duplicate: { en: 'This already exists.', id: 'Data ini sudah ada.' },
@@ -87,7 +87,7 @@ export const ERROR_CODES: Record<string, Pair> = {
   },
   internal: {
     en: 'Something went wrong on the server. Please try again.',
-    id: 'Terjadi kesalahan di server. Silakan coba lagi.',
+    id: 'Terjadi kesalahan di server. Coba lagi.',
   },
   other_site: { en: 'This record belongs to another site.', id: 'Data ini milik lokasi lain.' },
   timestamp_out_of_range: { en: 'The time is outside the allowed window.', id: 'Waktunya di luar rentang yang diizinkan.' },
@@ -104,10 +104,10 @@ export const ERROR_CODES: Record<string, Pair> = {
   // ── guards & devices ─────────────────────────────────────────────────────
   employee_id_taken: {
     en: 'This employee ID is already used by another guard in your organisation.',
-    id: 'NIK/ID karyawan ini sudah dipakai petugas lain di organisasi Anda.',
+    id: 'ID karyawan ini sudah dipakai satpam lain di organisasi Anda.',
   },
-  guard_not_found: { en: 'Guard not found.', id: 'Petugas tidak ditemukan.' },
-  guard_other_site: { en: 'The guard is not assigned to this site.', id: 'Petugas tidak ditugaskan di lokasi ini.' },
+  guard_not_found: { en: 'Guard not found.', id: 'Satpam tidak ditemukan.' },
+  guard_other_site: { en: 'The guard is not assigned to this site.', id: 'Satpam tidak ditugaskan di lokasi ini.' },
   invalid_role: { en: 'Unknown role.', id: 'Peran tidak dikenal.' },
   invalid_status: { en: 'Unknown status.', id: 'Status tidak dikenal.' },
   weak_pin: { en: 'PIN is too easy to guess.', id: 'PIN terlalu mudah ditebak.' },
@@ -116,9 +116,9 @@ export const ERROR_CODES: Record<string, Pair> = {
   device_unregistered: { en: 'This tablet is not registered.', id: 'Tablet ini belum terdaftar.' },
   device_pending: { en: 'This tablet is waiting for approval.', id: 'Tablet ini menunggu persetujuan.' },
   device_revoked: { en: 'Access for this tablet was revoked.', id: 'Akses tablet ini sudah dicabut.' },
-  guard_unknown: { en: 'Unknown guard.', id: 'Petugas tidak dikenal.' },
-  guard_not_allowed: { en: 'This guard may not use this tablet.', id: 'Petugas ini tidak boleh memakai tablet ini.' },
-  guard_required: { en: 'A guard must be signed in on the tablet.', id: 'Petugas harus masuk di tablet.' },
+  guard_unknown: { en: 'Unknown guard.', id: 'Satpam tidak dikenal.' },
+  guard_not_allowed: { en: 'This guard may not use this tablet.', id: 'Satpam ini tidak boleh memakai tablet ini.' },
+  guard_required: { en: 'A guard must be signed in on the tablet.', id: 'Satpam harus masuk di tablet.' },
   supervisor_only: { en: 'Only a supervisor can do this.', id: 'Hanya supervisor yang dapat melakukan ini.' },
   // ── schedules ────────────────────────────────────────────────────────────
   invalid_start_time: { en: 'The start time is not valid.', id: 'Jam mulai tidak valid.' },
@@ -201,13 +201,13 @@ export const ERROR_CODES: Record<string, Pair> = {
     en: 'You changed where messages are sent — re-enter the password / token to confirm.',
     id: 'Tujuan pengiriman diubah — masukkan ulang kata sandi / token untuk konfirmasi.',
   },
-  invalid_smtp_port: { en: 'SMTP port must be 25, 465, 587 or 2525.', id: 'Port SMTP harus 25, 465, 587, atau 2525.' },
-  invalid_smtp_host: { en: 'The SMTP server name is not valid.', id: 'Nama server SMTP tidak valid.' },
+  invalid_smtp_port: { en: 'The email server port must be 25, 465, 587 or 2525.', id: 'Port server email harus 25, 465, 587, atau 2525.' },
+  invalid_smtp_host: { en: 'The email server name is not valid.', id: 'Nama server email tidak valid.' },
   smtp_host_not_allowed: {
-    en: 'This SMTP server points to an internal address and is not allowed.',
-    id: 'Server SMTP ini mengarah ke alamat internal dan tidak diizinkan.',
+    en: 'This email server points to an internal address and is not allowed.',
+    id: 'Server email ini mengarah ke alamat internal dan tidak diizinkan.',
   },
-  smtp_host_unresolvable: { en: 'The SMTP server name could not be found (DNS).', id: 'Nama server SMTP tidak ditemukan (DNS).' },
+  smtp_host_unresolvable: { en: 'The email server name could not be found. Technical detail: DNS did not find that SMTP name.', id: 'Nama server email tidak ditemukan. Detail teknis: DNS tidak menemukan nama SMTP itu.' },
   whatsapp_url_not_allowed: {
     en: 'This WhatsApp API URL is not allowed (default: https://graph.facebook.com/).',
     id: 'URL API WhatsApp ini tidak diizinkan (bawaan: https://graph.facebook.com/).',
@@ -262,7 +262,7 @@ const FIELD_NAMES: Record<string, Pair> = {
   username: { en: 'Username', id: 'Nama pengguna' },
   first_name: { en: 'First name', id: 'Nama depan' },
   last_name: { en: 'Last name', id: 'Nama belakang' },
-  email: { en: 'E-mail', id: 'E-mail' },
+  email: { en: 'Email', id: 'Email' },
   temporary_password: { en: 'Temporary password', id: 'Kata sandi sementara' },
 }
 

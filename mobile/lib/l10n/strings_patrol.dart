@@ -4,7 +4,7 @@ const patrolStringsId = <String, String>{
   'pat2.more': '+{n} titik lainnya',
   'pat2.startedAt': 'Mulai {time}',
   'pat2.elapsed': '{t} berjalan',
-  'pat2.hm': '{h} j {m} mnt',
+  'pat2.hm': '{h} j {m} menit',
   'pat2.progressLabel': 'Progres patroli',
   'pat2.nextOf': 'Titik {i} dari {n}',
   'pat2.noSla': 'Tanpa batas waktu',

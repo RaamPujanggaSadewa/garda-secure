@@ -30,7 +30,7 @@ test.describe('patrol & reports features (demo) @desktop', () => {
     await expect(dialog.getByRole('button', { name: /^Titik 1, Gerbang Utama, di X 18 %/ })).toBeVisible()
 
     await dialog.getByRole('tab', { name: /Jadwal/ }).click()
-    await expect(dialog.getByText('Setiap 2 jam dari 22:00 sampai 06:00, setiap hari, toleransi 15 mnt → 4 patroli/malam')).toBeVisible()
+    await expect(dialog.getByText('Setiap 2 jam dari 22:00 sampai 06:00, setiap hari, toleransi 15 menit → 4 patroli/malam')).toBeVisible()
     await expect(dialog.getByText('Patroli terencana berikutnya')).toBeVisible()
     expect(await seriousA11yViolations(page)).toEqual([])
 

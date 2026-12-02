@@ -46,7 +46,7 @@ describe('patrol schedule windows (D-038)', () => {
     expect(describeSchedule(win({}), t, 'en')).toBe('Every 2 h from 22:00 to 06:00, Mon–Fri, 15 min grace → 4 patrols/night')
     expect(describeSchedule(win({ every_minutes: null, start_time: '14:00', weekdays: [1, 2, 3, 4, 5, 6, 7] }), t, 'en')).toBe('Once at 14:00, every day, 15 min grace')
     const ti = (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate('id', k, v)
-    expect(describeSchedule(win({ start_time: '08:00', end_time: '17:00', every_minutes: 180 }), ti, 'id')).toBe('Setiap 3 jam dari 08:00 sampai 17:00, Sen–Jum, toleransi 15 mnt → 3 patroli/hari')
+    expect(describeSchedule(win({ start_time: '08:00', end_time: '17:00', every_minutes: 180 }), ti, 'id')).toBe('Setiap 3 jam dari 08:00 sampai 17:00, Sen–Jum, toleransi 15 menit → 3 patroli/hari')
   })
 
   it('lists the next planned patrols in the site time zone', () => {

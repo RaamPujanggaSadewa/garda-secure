@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 // TAQ-54: terminology rules of docs/glossary.md over every tablet UI string.
-// New violations fail. Today's violations are in [allowed] until TAQ-55 fixes
-// the copy; each entry is "<file>::<key>::<rule>" and the list may only shrink.
+// Any violation fails; [allowed] is only for a justified exception
+// ("<file>::<key>::<rule>"). TAQ-55 emptied it.
 
 class Rule {
   const Rule(this.name, this.lang, this.pattern);
@@ -16,7 +16,7 @@ class Rule {
 final rules = <Rule>[
   const Rule('galat', 'id', r'\bgalat\b'),
   const Rule('sinkron', 'id', r'sinkron'),
-  const Rule('mnt', 'id', r'\bmnt\b'),
+  const Rule('menit', 'id', r'\bmnt\b'),
   const Rule('petugas', 'id', r'\bpetugas\b'),
   const Rule('silakan', 'id', r'\bsilakan\b'),
   const Rule('e-mail', 'both', r'\be-mail\b'),
@@ -56,27 +56,7 @@ List<String> violations() {
   return out;
 }
 
-// TODO(TAQ-55): remove entries as the copy is fixed.
-const allowed = <String>[
-  'strings.dart::common.minutes::mnt',
-  'strings.dart::dev.signOutConfirm::petugas',
-  'strings.dart::lock.empty::petugas',
-  'strings.dart::pat.completed::exclamation',
-  'strings.dart::pat.dueIn::mnt',
-  'strings.dart::pat.overdue::mnt',
-  'strings.dart::pat.roundTime::mnt',
-  'strings.dart::pending.revokedBody::petugas',
-  'strings.dart::sync.lastSync::sinkron',
-  'strings.dart::sync.never::sinkron',
-  'strings_patrol.dart::pat2.hm::mnt',
-  'strings_push.dart::push.channelSystem::sinkron',
-  'strings_reports.dart::rep2.dur.hm::mnt',
-  'strings_security.dart::err.guard_not_allowed::petugas',
-  'strings_security.dart::err.guard_required::petugas',
-  'strings_security.dart::err.guard_unknown::petugas',
-  'strings_security.dart::err.not_your_record::petugas',
-  'strings_security.dart::sec.rosterStale::petugas',
-];
+const allowed = <String>[];
 
 void main() {
   test('scans the dictionaries', () {
@@ -92,5 +72,15 @@ void main() {
   test('the allowlist holds no entry that is already fixed', () {
     final now = violations().toSet();
     expect(allowed.where((a) => !now.contains(a)).toList(), isEmpty);
+  });
+
+  test('no tablet string is longer than 140 characters', () {
+    final long = <String>[];
+    for (final f in Directory('lib/l10n').listSync().whereType<File>()) {
+      for (final m in entry.allMatches(f.readAsStringSync())) {
+        if (m.group(2)!.length > 140) long.add('${f.uri.pathSegments.last}::${m.group(1)}');
+      }
+    }
+    expect(long, isEmpty);
   });
 }

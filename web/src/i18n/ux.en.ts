@@ -24,7 +24,7 @@ export const uxEn = {
   'setup.title': 'Setup guide',
   'setup.subtitle': 'Follow these steps to get {site} fully running. The order matters — each step prepares the next one.',
   'setup.progress': '{done} of {total} steps done',
-  'setup.allDone': 'All set! This location is fully operational.',
+  'setup.allDone': 'This location is fully operational.',
   'setup.allDoneHint': 'You can always come back here to check the setup of another location.',
   'setup.continue': 'Continue setup',
   'setup.next': 'Next step',
@@ -55,7 +55,7 @@ export const uxEn = {
   'setup.step.device.cta': 'Approve tablets',
   'setup.step.device.status': '{n} active · {m} waiting for approval',
   'setup.step.notif.title': 'Set up alerts',
-  'setup.step.notif.body': 'Choose who receives SOS, absence and incident alerts by e-mail or WhatsApp.',
+  'setup.step.notif.body': 'Choose who receives SOS, absence and incident alerts by email or WhatsApp.',
   'setup.step.notif.cta': 'Set up alerts',
   'setup.step.notif.status': '{n} alert rules',
 

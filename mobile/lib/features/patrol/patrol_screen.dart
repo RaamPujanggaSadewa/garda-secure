@@ -333,7 +333,7 @@ class _CompletedViewState extends State<_CompletedView> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text(s.t('pat.completed'), textAlign: TextAlign.center, style: tt.headlineMedium),
+                  Text(s.t('pat.completed', {'n': onTime + late, 'm': items.length}), textAlign: TextAlign.center, style: tt.headlineMedium),
                   const SizedBox(height: 6),
                   Text(widget.summary.route.name, textAlign: TextAlign.center, style: tt.bodyMedium?.copyWith(color: AppColors.textMuted)),
                   const SizedBox(height: 18),

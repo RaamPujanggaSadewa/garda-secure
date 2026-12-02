@@ -15,7 +15,7 @@ const pushStringsId = <String, String>{
   // Android notification channels (names are fixed: SOS, Patroli, Sistem)
   'push.channelSos': 'Peringatan SOS dari pos lain di lokasi ini',
   'push.channelPatrol': 'Patroli terjadwal yang belum dimulai',
-  'push.channelSystem': 'Status tablet dan sinkronisasi',
+  'push.channelSystem': 'Status tablet dan pengiriman data',
   'push.patrolTitle': 'Patroli belum dimulai',
 };
 

@@ -15,7 +15,7 @@ export function useNow(intervalMs = 1000): number {
 
 type T = (key: Key, vars?: Vars) => string
 
-/** Human duration: "8 mnt", "1 j 25 mnt", "2 hr 3 j". */
+/** Human duration: "8 menit", "1 j 25 menit", "2 hr 3 j". */
 export function fmtDuration(ms: number, t: T): string {
   const totalMin = Math.max(0, Math.round(ms / 60_000))
   if (totalMin < 60) return t('ops.dur.m', { m: totalMin })
