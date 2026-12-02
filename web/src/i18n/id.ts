@@ -5,6 +5,7 @@ import { adminId } from './admin.id'
 import { platformId } from './platform.id'
 import { flagsId } from './flags.id'
 import { proofpackId } from './proofpack.id'
+import { exportsId } from './exports.id'
 import { usersId } from './users.id'
 import { patrol2Id } from './patrol2.id'
 import { pushId } from './push.id'
@@ -84,6 +85,10 @@ export const id: Dict = {
   'common.openFull': 'Buka ukuran penuh',
 
   'lang.label': 'Bahasa',
+  'theme.label': 'Tema: {mode} (klik untuk ganti)',
+  'theme.system': 'Ikuti sistem',
+  'theme.light': 'Terang',
+  'theme.dark': 'Gelap',
   'lang.id': 'Bahasa Indonesia',
   'lang.en': 'English',
   'org.choose': 'Pilih organisasi',
@@ -426,6 +431,7 @@ export const id: Dict = {
   ...platformId,
   ...flagsId,
   ...proofpackId,
+  ...exportsId,
   ...usersId,
   ...patrol2Id,
   ...pushId,

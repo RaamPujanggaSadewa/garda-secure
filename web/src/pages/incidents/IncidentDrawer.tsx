@@ -5,7 +5,7 @@ import apiClient, { apiGet, downloadFile } from '../../api/client'
 import { AmendedBadge } from '../../components/AmendedBadge'
 import { AMENDABLE, amendedFields, gpsText } from '../../lib/incidents'
 import { TableSkeleton } from '../../components/LoadingSkeleton'
-import { FlagBadges } from '../../components/FlagBadges'
+import { Evidence } from '../../components/ui/Evidence'
 import { canOpenInTab, mediaUrl } from '../../lib/media'
 import { SeverityBadge, StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -70,7 +70,7 @@ function Changes({ inc }: { inc: Incident }) {
     return s
   }
   return (
-    <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50/50 p-3.5">
+    <div className="mt-4 rounded-xl border border-gray-200 bg-surface p-3.5">
       <p className="text-sm font-semibold text-gray-900">{t('p2.inc.changedTitle')}</p>
       <p className="mt-0.5 text-xs text-gray-600">{t('p2.inc.changedHint')}</p>
       <table className="mt-2 w-full text-sm">
@@ -90,7 +90,7 @@ function Changes({ inc }: { inc: Incident }) {
         </thead>
         <tbody className="align-top">
           {fields.map((f) => (
-            <tr key={f} className="border-t border-violet-100">
+            <tr key={f} className="border-t border-gray-200">
               <th scope="row" className="py-1.5 pr-3 text-left font-medium text-gray-600">
                 {t(AMENDABLE.find((a) => a.field === f)!.label)}
               </th>
@@ -276,13 +276,12 @@ export function IncidentDrawer({ site, id, onClose }: { site: Site; id: string; 
       ) : inc && data ? (
         <div className="space-y-7">
           {/* Header */}
-          <div className="relative overflow-hidden rounded-2xl border border-gray-200/80 bg-white p-4 pl-5 shadow-card">
+          <div className="relative overflow-hidden rounded-2xl border border-gray-200/80 bg-surface p-4 pl-5 shadow-card">
             <span className={`absolute inset-y-0 left-0 w-1.5 ${sevBar[inc.severity] ?? sevBar.low}`} aria-hidden="true" />
             <div className="flex flex-wrap items-center gap-2">
               <SeverityBadge severity={inc.severity} />
               <StatusBadge status={inc.status} />
               {inc.amended && <AmendedBadge incident={inc} />}
-              <FlagBadges flags={inc.flags} />
               <div className="ml-auto">
                 <PdfButton id={inc.id} />
               </div>
@@ -292,6 +291,13 @@ export function IncidentDrawer({ site, id, onClose }: { site: Site; id: string; 
               {formatDateTime(inc.occurred_at, tz, lang)} · {relTime(inc.occurred_at, lang, now)}
             </p>
           </div>
+
+          <Evidence
+            id={inc.id}
+            at={formatDateTime(inc.created_at, tz, lang)}
+            device={inc.device_id}
+            flags={inc.flags}
+          />
 
           {manage && (
             <section aria-labelledby="inc-status">
@@ -394,7 +400,7 @@ export function IncidentDrawer({ site, id, onClose }: { site: Site; id: string; 
                   </span>
                   <p className="pt-1 text-sm font-medium text-gray-900">{t('ops.inc.amendedBy', { who: a.amended_by })}</p>
                   <p className="text-xs text-gray-500">{formatDateTime(a.created_at, tz, lang)}</p>
-                  <dl className="mt-2 space-y-1 rounded-xl border border-gray-200/80 bg-white p-3 text-sm">
+                  <dl className="mt-2 space-y-1 rounded-xl border border-gray-200/80 bg-surface p-3 text-sm">
                     {Object.entries(a.changes ?? {}).map(([k, v]) => (
                       <div key={k} className="flex gap-2">
                         <dt className="w-32 shrink-0 text-gray-500">{fieldLabel(k)}</dt>

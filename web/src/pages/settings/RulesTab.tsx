@@ -77,7 +77,7 @@ export function ChannelPicker<C extends string = Channel>({ value, onChange, cha
             aria-checked={on}
             onClick={() => onChange(c)}
             className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-              on ? 'bg-white text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'
+              on ? 'bg-surface text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'
             }`}
           >
             <Icon className={`h-4 w-4 ${on ? channelTone(c) : ''}`} aria-hidden="true" />
@@ -224,7 +224,7 @@ export function RecipientChip({ rule, onToggle, onRemove, busy }: { rule: ChipRu
   return (
     <li
       className={`relative inline-flex max-w-full items-center gap-2 rounded-full border py-1 pl-2.5 pr-1 text-sm transition-colors ${
-        rule.enabled ? 'border-gray-200 bg-white text-gray-800 shadow-sm' : 'border-dashed border-gray-300 bg-gray-50 text-gray-600'
+        rule.enabled ? 'border-gray-200 bg-surface text-gray-800 shadow-sm' : 'border-dashed border-gray-300 bg-gray-50 text-gray-600'
       }`}
     >
       <Icon className={`h-4 w-4 shrink-0 ${rule.enabled ? channelTone(rule.channel) : 'text-gray-500'}`} aria-hidden="true" />
@@ -327,7 +327,7 @@ function RulesForSite({ site }: { site: Site }) {
           {channelsQ.data.map((c) => {
             const Icon = channelIcon(c.name)
             return (
-              <li key={c.name} className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-gray-700 ring-1 ring-inset ring-gray-200">
+              <li key={c.name} className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-gray-700 ring-1 ring-inset ring-gray-200">
                 <Icon className={`h-3.5 w-3.5 ${channelTone(c.name)}`} aria-hidden="true" />
                 <span className="font-medium">{translateMaybe(lang, `channel.${c.name}`, c.name.replace(/[_-]+/g, ' '))}</span>
                 {c.configured ? (
@@ -354,8 +354,8 @@ function RulesForSite({ site }: { site: Site }) {
       ) : (
         <>
           {rules.length === 0 ? (
-            <div className="mb-4 flex flex-wrap items-center gap-4 rounded-2xl border border-primary-100 bg-gradient-to-r from-primary-50 via-white to-white p-4 pr-5 shadow-card">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600 text-white shadow-lg shadow-primary-600/25">
+            <div className="mb-4 flex flex-wrap items-center gap-4 rounded-2xl border border-primary-100 bg-surface p-4 pr-5 shadow-card">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-600 text-action-fg shadow-lg shadow-primary-600/25">
                 <BellRing className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
@@ -378,7 +378,7 @@ function RulesForSite({ site }: { site: Site }) {
               const active = list.filter((r) => r.enabled).length
               const title = meta ? t(meta.title) : translateMaybe(lang, `event.${ev}`, ev)
               return (
-                <li key={ev} className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-card sm:p-5">
+                <li key={ev} className="rounded-2xl border border-gray-200/80 bg-surface p-4 shadow-card sm:p-5">
                   <div className="flex gap-3.5">
                     {meta && <IconTile icon={meta.icon} tone={meta.tone} />}
                     <div className="min-w-0 flex-1">

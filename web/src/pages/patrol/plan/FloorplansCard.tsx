@@ -206,7 +206,7 @@ export function FloorplansCard({ site, routes, canEdit }: { site: Site; routes: 
             {plans.map((p) => {
               const n = usage.get(p.id) ?? 0
               return (
-                <li key={p.id} className="flex flex-col gap-2 rounded-xl border border-gray-200/80 bg-white p-2.5">
+                <li key={p.id} className="flex flex-col gap-2 rounded-xl border border-gray-200/80 bg-surface p-2.5">
                   <Thumb plan={p} />
                   <div className="flex min-w-0 items-start gap-1">
                     <div className="min-w-0 flex-1">

@@ -128,7 +128,7 @@ export function MonthlyReport({ site, title }: { site: Site; title: string }) {
       ) : (
         <>
           {comp && comp.expected > 0 && (
-            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200/80 bg-white px-4 py-3 text-sm shadow-card print:shadow-none">
+            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200/80 bg-surface px-4 py-3 text-sm shadow-card print:shadow-none">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-600 ring-1 ring-teal-100 print:hidden">
                 <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
               </span>

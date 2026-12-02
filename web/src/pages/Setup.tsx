@@ -38,14 +38,14 @@ function StepRow({ step, index, isNext }: { step: SetupStep; index: number; isNe
   const done = step.state === 'done'
   return (
     <li
-      className={`relative flex gap-4 rounded-2xl border bg-white p-5 transition-shadow ${
+      className={`relative flex gap-4 rounded-2xl border bg-surface p-5 transition-shadow ${
         isNext ? 'border-primary-200 shadow-raised ring-4 ring-primary-50' : 'border-gray-200/80 shadow-card'
       }`}
     >
       <div className="flex flex-col items-center">
         <div
           className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-            done ? 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100' : isNext ? 'bg-primary-600 text-white shadow-lg shadow-primary-600/30' : 'bg-gray-100 text-gray-500'
+            done ? 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100' : isNext ? 'bg-primary-600 text-action-fg shadow-lg shadow-primary-600/30' : 'bg-gray-100 text-gray-500'
           }`}
         >
           {done ? <Check className="h-5 w-5" aria-hidden="true" /> : <Icon className="h-5 w-5" aria-hidden="true" />}
@@ -85,7 +85,7 @@ export default function Setup() {
     <div className="mx-auto max-w-4xl">
       <PageHeader icon={ListChecks} title={t('setup.title')} subtitle={t('setup.subtitle', { site: siteName })} />
 
-      <div className="mb-6 flex items-center gap-5 rounded-2xl border border-gray-200/80 bg-white p-5 shadow-card">
+      <div className="mb-6 flex items-center gap-5 rounded-2xl border border-gray-200/80 bg-surface p-5 shadow-card">
         <ProgressRing done={s.done} total={s.total} />
         <div className="min-w-0 flex-1">
           {s.complete ? (
@@ -109,7 +109,7 @@ export default function Setup() {
           )}
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-primary-500 to-emerald-500 transition-[width] duration-700"
+              className="h-full rounded-full bg-primary-600 transition-[width] duration-700"
               style={{ width: `${Math.round((s.done / s.total) * 100)}%` }}
             />
           </div>

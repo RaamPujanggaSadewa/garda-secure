@@ -43,7 +43,7 @@ const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every(
 const chipBase =
   'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500'
 const chipOn = 'bg-primary-50 text-primary-800 ring-primary-300'
-const chipOff = 'bg-white text-gray-700 ring-gray-200 hover:bg-gray-50'
+const chipOff = 'bg-surface text-gray-700 ring-gray-200 hover:bg-gray-50'
 
 export function TemplateModal({ site, template, onClose }: Props) {
   const { t, lang } = useI18n()
@@ -187,7 +187,7 @@ export function TemplateModal({ site, template, onClose }: Props) {
                   aria-pressed={on}
                   onClick={() => toggleDay(d)}
                   className={`h-9 min-w-[3.25rem] rounded-lg px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1 ${
-                    on ? 'bg-primary-600 text-white shadow-sm hover:bg-primary-700' : 'bg-white text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50'
+                    on ? 'bg-primary-600 text-action-fg shadow-sm hover:bg-primary-700' : 'bg-surface text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50'
                   }`}
                 >
                   {weekdayName(d, lang)}

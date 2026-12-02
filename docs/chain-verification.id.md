@@ -126,3 +126,5 @@ pemeriksaan yang sama dengan `garda-verify` dan menyatakannya terus terang: **UN
 setelah akhir bulan yang mencakup catatan terakhir, **PEMERIKSAAN RANTAI GAGAL** bila ada yang tidak cocok, **TIDAK ADA
 AKTIVITAS** untuk bulan tanpa catatan. Paket yang "lolos" adalah server yang memeriksa dirinya sendiri: jalankan `garda-verify`
 pada berkas ekspor dengan sidik jari yang Anda pegang. Lihat D-074.
+
+> **Celah yang diketahui (D-077, D-079).** Setelah kunci bocor, operator memulai epoch baru. Selama Anda belum mem-pin sidik jari kunci baru, pemeriksaan ini tidak menganggap kunci lama sudah dicabut dan tidak memperingatkan Anda (hanya `signer verify` di server yang menulis `WARNING: untrusted new_epoch present`). Tanyakan ke vendor apakah ada epoch baru, lalu pin sidik jari baru yang mereka berikan.

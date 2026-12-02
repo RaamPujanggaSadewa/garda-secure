@@ -618,6 +618,32 @@ export interface AuditPage {
   has_more: boolean
 }
 
+export type ExportKind = 'bundle' | 'proof_pack' | 'scheduled'
+
+/** One row of the export audit (GET /sites/:id/chain/exports, D-075): who took what out, never the content. */
+export interface ExportAuditRow {
+  id: number
+  created_at: string
+  site_id: string
+  actor: string
+  kind: ExportKind
+  range_from: string
+  /** Exclusive. */
+  range_to: string
+  bytes: number
+  result: 'ok' | 'too_large' | 'failed'
+  /** signed, reused, stored, unreachable, refused, not_configured (or empty). */
+  signing: string
+  detail: string
+}
+
+export interface ExportAuditPage {
+  rows: ExportAuditRow[]
+  limit: number
+  offset: number
+  has_more: boolean
+}
+
 export * from './patrol'
 
 /** Kinds of records that carry plausibility flags (GET /flags). */

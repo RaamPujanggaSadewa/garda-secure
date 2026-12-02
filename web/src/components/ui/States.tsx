@@ -19,7 +19,7 @@ export function EmptyState({ message, title, icon: Icon = Inbox, children, bare 
   return (
     <div
       className={`flex flex-col items-center justify-center px-6 py-12 text-center ${
-        bare ? '' : 'rounded-2xl border border-dashed border-gray-300 bg-white/60'
+        bare ? '' : 'rounded-xl border border-dashed border-gray-300 bg-surface/60'
       }`}
     >
       <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 ring-8 ring-gray-50">
@@ -35,7 +35,7 @@ export function EmptyState({ message, title, icon: Icon = Inbox, children, bare 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const { t, lang } = useI18n()
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-red-200 bg-red-50/70 px-6 py-10 text-center">
+    <div className="flex flex-col items-center rounded-xl border border-red-200 bg-red-50/70 px-6 py-10 text-center">
       <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-red-100">
         <AlertCircle className="h-5 w-5 text-red-700" aria-hidden="true" />
       </div>
@@ -67,7 +67,7 @@ interface CardProps {
 export function Card({ title, description, icon: Icon, actions, children, className = '', flush }: CardProps) {
   const hasHeader = title || actions
   return (
-    <section className={`rounded-2xl border border-gray-200/80 bg-white shadow-card ${className}`}>
+    <section className={`rounded-xl border border-gray-200/80 bg-surface ${className}`}>
       {hasHeader && (
         <div className={`flex flex-wrap items-start justify-between gap-3 ${flush ? 'border-b border-gray-100 px-5 py-4' : 'px-5 pt-5'}`}>
           <div className="flex min-w-0 items-start gap-3">
@@ -103,9 +103,7 @@ export function PageHeader({ title, actions, subtitle, eyebrow, icon: Icon }: Pa
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="flex min-w-0 flex-1 items-center gap-3.5">
         {Icon && (
-          <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-primary-600 shadow-card ring-1 ring-gray-200/80 sm:flex">
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </div>
+          <Icon className="hidden h-6 w-6 shrink-0 text-gray-900 sm:block" strokeWidth={1.5} aria-hidden="true" />
         )}
         <div className="min-w-0">
           {eyebrow && <p className="text-xs font-semibold uppercase tracking-wider text-primary-600">{eyebrow}</p>}
@@ -121,7 +119,7 @@ export function PageHeader({ title, actions, subtitle, eyebrow, icon: Icon }: Pa
 /** Filter bar wrapper. */
 export function Toolbar({ children }: { children: ReactNode }) {
   return (
-    <div className="no-print mb-4 flex flex-wrap items-end gap-3 rounded-2xl border border-gray-200/80 bg-white px-4 py-3 shadow-card">
+    <div className="no-print mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-gray-200/80 bg-surface px-4 py-3">
       {children}
     </div>
   )

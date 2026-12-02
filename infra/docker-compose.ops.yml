@@ -26,7 +26,7 @@ x-exporter: &exporter
 
 services:
   prometheus:
-    image: prom/prometheus:v3.15.0
+    image: prom/prometheus:v3.16.0
     restart: always
     <<: *hardening
     logging: *logging
@@ -61,7 +61,7 @@ services:
       - securepatrol
 
   alertmanager:
-    image: prom/alertmanager:v0.34.1
+    image: prom/alertmanager:v0.35.1
     restart: always
     <<: *hardening
     logging: *logging
@@ -91,7 +91,7 @@ services:
       - securepatrol
 
   grafana:
-    image: grafana/grafana:12.4.12
+    image: grafana/grafana:12.4.16
     restart: always
     <<: *hardening
     logging: *logging
@@ -121,7 +121,7 @@ services:
 
   node-exporter:
     <<: *exporter
-    image: prom/node-exporter:v1.12.1
+    image: prom/node-exporter:v1.13.1
     logging: *logging
     pid: host
     command:
@@ -159,7 +159,7 @@ services:
 
   postgres-exporter:
     <<: *exporter
-    image: quay.io/prometheuscommunity/postgres-exporter:v0.20.1
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
     logging: *logging
     environment:
       # Separate fields: no password escaping problems, nothing in argv.
@@ -172,7 +172,7 @@ services:
 
   redis-exporter:
     <<: *exporter
-    image: oliver006/redis_exporter:v1.93.0
+    image: oliver006/redis_exporter:v1.99.0
     logging: *logging
     environment:
       REDIS_ADDR: redis://redis:6379
@@ -183,7 +183,7 @@ services:
 
   blackbox-exporter:
     <<: *exporter
-    image: prom/blackbox-exporter:v0.29.0
+    image: prom/blackbox-exporter:v0.29.1
     logging: *logging
     command: ["--config.file=/etc/blackbox/blackbox.yml"]
     volumes:

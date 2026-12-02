@@ -30,7 +30,7 @@ function LiveCard({ patrol, tz, now, onOpen }: { patrol: LivePatrol; tz: string;
       <button
         type="button"
         onClick={onOpen}
-        className={`group flex h-full w-full flex-col rounded-2xl border bg-white p-5 text-left shadow-card transition-shadow hover:shadow-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+        className={`group flex h-full w-full flex-col rounded-2xl border bg-surface p-5 text-left shadow-card transition-shadow hover:shadow-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
           overdue.length ? 'border-orange-200' : 'border-gray-200/80'
         }`}
       >
@@ -105,7 +105,7 @@ function PlanView({ site, list, onOpen }: { site: Site; list: LivePatrol[]; onOp
   const p = current.progress
   const placed = hasPlanPositions(p)
   return (
-    <div className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-card sm:p-5">
+    <div className="rounded-2xl border border-gray-200/80 bg-surface p-4 shadow-card sm:p-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <label htmlFor="live-plan-patrol" className="mb-1.5 block text-sm font-medium text-gray-700">

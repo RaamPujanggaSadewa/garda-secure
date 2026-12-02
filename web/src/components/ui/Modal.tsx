@@ -78,8 +78,8 @@ export function Modal({ open, onClose, title, children, footer, variant = 'cente
 
   const panelClass =
     variant === 'drawer'
-      ? 'ml-auto h-full w-full max-w-2xl flex flex-col bg-white shadow-overlay animate-slide-in-right sm:rounded-2xl'
-      : `m-auto w-full ${widths[size]} max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-overlay animate-slide-up`
+      ? 'ml-auto h-full w-full max-w-2xl flex flex-col bg-surface shadow-overlay animate-slide-in-right sm:rounded-xl'
+      : `m-auto w-full ${widths[size]} max-h-[90vh] flex flex-col rounded-xl bg-surface shadow-overlay animate-slide-up`
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex animate-fade-in bg-gray-950/40 p-0 backdrop-blur-[2px] sm:p-4 no-print" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

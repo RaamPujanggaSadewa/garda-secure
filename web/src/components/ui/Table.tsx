@@ -46,7 +46,7 @@ export function Table<T>({ columns, rows, rowKey, isLoading, error, empty, capti
       tabIndex={0}
       role="region"
       aria-label={caption}
-      className="scroll-thin relative overflow-x-auto rounded-2xl border border-gray-200/80 bg-white shadow-card print-plain focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+      className="scroll-thin relative overflow-x-auto rounded-xl border border-gray-200/80 bg-surface print-plain focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
     >
       <table className="min-w-full text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
@@ -76,7 +76,7 @@ export function Table<T>({ columns, rows, rowKey, isLoading, error, empty, capti
                 <td
                   key={c.key}
                   className={`px-4 py-3 align-middle text-gray-800 ${c.numeric ? 'text-right tabular-nums' : ''} ${
-                    c.stickyEnd ? `${STICKY_END} bg-white transition-colors group-hover/row:bg-gray-50` : ''
+                    c.stickyEnd ? `${STICKY_END} bg-surface transition-colors group-hover/row:bg-gray-50` : ''
                   } ${c.className ?? ''}`}
                 >
                   {c.cell(row)}

@@ -22,20 +22,21 @@ export const test = base.extend<{ problems: string[] }>({
 
 export { expect }
 
-/** Opens the demo app as `role` (Indonesian UI unless `lang` is given). */
-export async function openAs(page: Page, role: DemoRole, path = '/', lang: 'id' | 'en' = 'id') {
+/** Opens the demo app as `role` (Indonesian UI and light theme unless given). */
+export async function openAs(page: Page, role: DemoRole, path = '/', lang: 'id' | 'en' = 'id', theme: 'light' | 'dark' = 'light') {
   await page.addInitScript(
-    ([r, l]) => {
+    ([r, l, th]) => {
       try {
         localStorage.setItem('sp.demo.role', r)
         localStorage.setItem('sp.lang', l)
+        localStorage.setItem('sp.theme', th)
         // Keep the SOS alarm quiet in tests.
         localStorage.setItem('sp.sos.muted', '1')
       } catch {
         /* ignore */
       }
     },
-    [role, lang] as const
+    [role, lang, theme] as const
   )
   await page.goto(path)
   await settle(page)

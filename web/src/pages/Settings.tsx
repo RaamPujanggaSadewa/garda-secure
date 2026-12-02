@@ -93,7 +93,7 @@ function SettingsNav({
                 aria-current={selected ? 'page' : undefined}
                 onClick={() => onChange(s.key)}
                 className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                  selected ? 'bg-ink-900 text-white shadow-sm' : 'bg-white text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50'
+                  selected ? 'bg-action text-action-fg shadow-sm' : 'bg-surface text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50'
                 }`}
               >
                 <s.icon className="h-4 w-4" aria-hidden="true" />
@@ -121,7 +121,7 @@ function SettingsNav({
                       aria-current={selected ? 'page' : undefined}
                       onClick={() => onChange(s.key)}
                       className={`group flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                        selected ? 'bg-white shadow-card ring-1 ring-gray-200/80' : 'hover:bg-white/70'
+                        selected ? 'bg-surface shadow-card ring-1 ring-gray-200/80' : 'hover:bg-surface/70'
                       }`}
                     >
                       <span

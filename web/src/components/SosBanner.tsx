@@ -129,7 +129,7 @@ export function SosBanner() {
       {alerts.length > 0 && (
         <section
           aria-label={t('sos.bannerTitle')}
-          className="relative overflow-hidden bg-gradient-to-r from-red-700 via-red-700 to-rose-700 px-4 py-3 text-white shadow-[inset_0_-1px_0_rgba(0,0,0,0.15)] sm:px-6"
+          className="keep-light relative overflow-hidden bg-sos text-sos-fg px-4 py-3 sm:px-6"
         >
           <div className="mx-auto flex max-w-[1400px] flex-col gap-2 lg:px-2">
             <div className="flex flex-wrap items-center gap-2.5 text-sm font-semibold">
@@ -190,7 +190,7 @@ export function SosBanner() {
                   <Button
                     size="sm"
                     variant="secondary"
-                    className="ml-auto !text-red-800 !ring-white"
+                    className="ml-auto !bg-white !text-red-800 !ring-white"
                     loading={ack.isPending && ack.variables === a.id}
                     onClick={() => ack.mutate(a.id)}
                     aria-label={`${t('sos.acknowledge')} — ${a.guard_name || '—'}${multiSite ? `, ${siteOf(a)?.name ?? ''}` : ''}`}

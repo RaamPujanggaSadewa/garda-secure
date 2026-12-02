@@ -28,7 +28,7 @@ export function Switch({
         checked ? 'bg-emerald-500' : 'bg-gray-300'
       }`}
     >
-      <span className={`${knob} rounded-full bg-white shadow-sm transition-transform ${checked ? shift : 'translate-x-0'}`} />
+      <span className={`${knob} rounded-full bg-surface transition-transform ${checked ? shift : 'translate-x-0'}`} />
     </button>
   )
 }

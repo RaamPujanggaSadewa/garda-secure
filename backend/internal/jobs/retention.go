@@ -17,6 +17,12 @@ import (
 const (
 	retentionBatch   = 500
 	retentionBatches = 20
+	// Chained clearings (attendance and scan GPS) append one chain entry per row
+	// and keep each site's head lock until the batch commits: small batches, so
+	// the app's own writes wait for a fraction of a second at most. The same
+	// ~100k rows per run as before: retentionChainBatch * retentionChainBatches.
+	retentionChainBatch   = 200
+	retentionChainBatches = 500
 	// pushDeliveryDays keeps finished push deliveries (webpush/fcm rows of
 	// notification_log) for a month of troubleshooting.
 	pushDeliveryDays = 30
@@ -63,19 +69,19 @@ func (s *Scheduler) Retention(ctx context.Context) error {
 	}
 	if r.GPSDays > 0 {
 		step("attendance gps", func() error {
-			return s.clearBatches("attendance_gps", func() (int64, error) {
-				return repository.ClearAttendanceGPS(ctx, s.pool, cut(r.GPSDays), retentionBatch*10)
+			return s.clearBatches(ctx, "attendance_gps", retentionChainBatch, retentionChainBatches, func() (int64, error) {
+				return repository.ClearAttendanceGPS(ctx, s.pool, cut(r.GPSDays), retentionChainBatch)
 			})
 		})
 		step("scan gps", func() error {
-			return s.clearBatches("scan_gps", func() (int64, error) {
-				return repository.ClearScanGPS(ctx, s.pool, cut(r.GPSDays), retentionBatch*10)
+			return s.clearBatches(ctx, "scan_gps", retentionChainBatch, retentionChainBatches, func() (int64, error) {
+				return repository.ClearScanGPS(ctx, s.pool, cut(r.GPSDays), retentionChainBatch)
 			})
 		})
 	}
 	if r.NotificationDays > 0 {
 		step("notification log", func() error {
-			return s.clearBatches("notification_log", func() (int64, error) {
+			return s.clearBatches(ctx, "notification_log", retentionBatch*10, retentionBatches, func() (int64, error) {
 				return repository.PurgeNotificationLog(ctx, s.pool, cut(r.NotificationDays), retentionBatch*10)
 			})
 		})
@@ -83,7 +89,7 @@ func (s *Scheduler) Retention(ctx context.Context) error {
 	// Push deliveries are transient (no recipient anyone reads later): rows
 	// finished more than pushDeliveryDays ago are deleted outright.
 	step("push deliveries", func() error {
-		return s.clearBatches("push_delivery", func() (int64, error) {
+		return s.clearBatches(ctx, "push_delivery", retentionBatch*10, retentionBatches, func() (int64, error) {
 			return repository.DeletePushDeliveries(ctx, s.pool, cut(pushDeliveryDays), retentionBatch*10)
 		})
 	})
@@ -160,15 +166,15 @@ func (s *Scheduler) purgeKeyed(ctx context.Context, rowKind, objKind string, lis
 }
 
 // clearBatches runs an UPDATE batch until it touches fewer rows than a batch.
-func (s *Scheduler) clearBatches(kind string, batch func() (int64, error)) error {
-	for b := 0; b < retentionBatches; b++ {
+func (s *Scheduler) clearBatches(ctx context.Context, kind string, size, batches int, batch func() (int64, error)) error {
+	for b := 0; b < batches && ctx.Err() == nil; b++ {
 		n, err := batch()
 		if err != nil {
 			count(kind, "failed", 1)
 			return err
 		}
 		count(kind, "done", int(n))
-		if n < retentionBatch*10 {
+		if n < int64(size) {
 			return nil
 		}
 	}

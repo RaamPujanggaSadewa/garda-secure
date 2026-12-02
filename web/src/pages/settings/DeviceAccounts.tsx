@@ -32,7 +32,7 @@ export function TabletSignInHint({ username }: { username: string }) {
         <li>{t('acc.dev.howStep2')}</li>
         <li>{t('acc.dev.howStep3')}</li>
       </ol>
-      <dl className="mt-3 divide-y divide-primary-100 overflow-hidden rounded-lg bg-white ring-1 ring-inset ring-primary-100">
+      <dl className="mt-3 divide-y divide-primary-100 overflow-hidden rounded-lg bg-surface ring-1 ring-inset ring-primary-100">
         <div className={item}>
           <dt className="text-gray-600">{t('acc.dev.serverAddress')}</dt>
           <dd className="break-all font-mono text-gray-900">{host}</dd>

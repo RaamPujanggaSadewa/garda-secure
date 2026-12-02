@@ -125,4 +125,18 @@ export const uxEn = {
   'demo.reset': 'Reset data',
   'demo.empty': 'Start empty',
   'demo.sample': 'Use sample data',
+  'today.totals': 'Totals today',
+
+  // evidence block (TAQ-48)
+  'ev.title': 'Evidence',
+  'ev.hash': 'Hash',
+  'ev.id': 'Record ID',
+  'ev.time': 'Recorded',
+  'ev.device': 'Device',
+  'ev.gps': 'GPS',
+  'ev.flags': 'Checks',
+  'ev.copy': 'Copy {what}',
+  'ev.copyShort': 'Copy',
+  'ev.copied': 'Copied',
+  'ev.verified': 'Verified',
 } as const

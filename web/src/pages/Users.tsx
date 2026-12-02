@@ -172,7 +172,7 @@ export default function Users() {
           tabIndex={0}
           role="region"
           aria-label={t('acc.usr.title')}
-          className="scroll-thin relative hidden overflow-x-auto rounded-2xl border border-gray-200/80 bg-white shadow-card focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:block"
+          className="scroll-thin relative hidden overflow-x-auto rounded-2xl border border-gray-200/80 bg-surface shadow-card focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:block"
         >
           <table className="min-w-full text-sm" aria-busy={isFetching || undefined}>
             <caption className="sr-only">{t('acc.usr.title')}</caption>
@@ -208,7 +208,7 @@ export default function Users() {
         </div>
         <ul className="space-y-3 md:hidden" aria-label={t('acc.usr.title')}>
           {rows.map((u) => (
-            <li key={u.id} className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-card">
+            <li key={u.id} className="rounded-2xl border border-gray-200/80 bg-surface p-4 shadow-card">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">{person(u)}</div>
                 {manage(u)}
@@ -258,7 +258,7 @@ export default function Users() {
       />
       {restricted && <Notice>{t('acc.usr.restrictedNotice', { n: me.data?.sites?.length ?? 0 })}</Notice>}
 
-      <div className="no-print mb-4 flex flex-col gap-3 rounded-2xl border border-gray-200/80 bg-white px-4 py-3 shadow-card lg:flex-row lg:items-center">
+      <div className="no-print mb-4 flex flex-col gap-3 rounded-2xl border border-gray-200/80 bg-surface px-4 py-3 shadow-card lg:flex-row lg:items-center">
         <div className="relative lg:w-72">
           <label htmlFor="user-search" className="sr-only">
             {t('acc.usr.searchLabel')}

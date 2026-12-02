@@ -88,14 +88,14 @@ export function SosTab({ site }: { site: Site }) {
       {rows.length === 0 ? (
         <EmptyState icon={CheckCircle2} message={t('ops.sos.allHandled')} />
       ) : (
-        <ul className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-card">
+        <ul className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200/80 bg-surface shadow-card">
           {rows.map((s) => {
             const open = !s.acknowledged_at
             return (
               <li key={s.id} className={`flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 ${open ? 'bg-red-50/60' : ''}`}>
                 <span
                   className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${
-                    open ? 'bg-red-600 text-white ring-red-600' : 'bg-emerald-50 text-emerald-600 ring-emerald-100'
+                    open ? 'bg-sos text-sos-fg ring-sos' : 'bg-emerald-50 text-emerald-600 ring-emerald-100'
                   }`}
                   aria-hidden="true"
                 >

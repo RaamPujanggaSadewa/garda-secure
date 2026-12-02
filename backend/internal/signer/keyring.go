@@ -196,8 +196,13 @@ func verifyKeyring(ring []KeyringEntry, pins []string) map[string]*keyTrust {
 			maxEpoch = e.Epoch
 		}
 	}
-	// A key stops being valid for new heads when its successor appears.
+	// A key stops being valid for new heads when its successor appears. Only a
+	// successor the verifier trusts counts: a junk or backdated self-signed
+	// entry must not be able to retire a real key (TAQ-57).
 	for _, e := range ring {
+		if kt := out[e.KeyID]; kt == nil || !kt.trusted {
+			continue
+		}
 		for _, k := range out {
 			if k.entry.KeyID == e.KeyID || !k.retiredAt.IsZero() {
 				continue
@@ -208,4 +213,32 @@ func verifyKeyring(ring []KeyringEntry, pins []string) map[string]*keyTrust {
 		}
 	}
 	return out
+}
+
+// KeyringWarnings are things a verifier should be told even though the check passes:
+// a new_epoch entry the client has not pinned. Until it is pinned the previous key
+// is not treated as retired for that client, so heads it signs after the new epoch
+// began still verify (D-077).
+func KeyringWarnings(ring []KeyringEntry, pins []string) []string {
+	trust := verifyKeyring(ring, pins)
+	var out []string
+	for _, e := range ring {
+		if e.Kind != KindNewEpoch {
+			continue
+		}
+		if kt := trust[e.KeyID]; kt != nil && !kt.trusted {
+			out = append(out, fmt.Sprintf("untrusted new_epoch present: epoch %d key %s started %s (%q); pin it with --pin %s once checked out of band. Until then key %s is not treated as retired and its newer heads still verify",
+				e.Epoch, e.KeyID, e.CreatedAt.UTC().Format(time.RFC3339), e.Reason, e.KeyID, e.PrevKeyID))
+		}
+	}
+	return out
+}
+
+// KeyringWarningsFor loads the keyring and returns KeyringWarnings.
+func KeyringWarningsFor(ctx context.Context, db querier, pins []string) ([]string, error) {
+	ring, err := loadKeyring(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	return KeyringWarnings(ring, pins), nil
 }

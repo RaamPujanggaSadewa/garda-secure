@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { BrandMark } from './BrandMark'
+import { ThemeToggle } from './ThemeToggle'
 import { useAuth } from '../hooks/useAuth'
 import { useSetupProgress } from '../hooks/useSetupProgress'
 import { useMe } from '../hooks/useMe'
@@ -126,7 +127,7 @@ function SetupMiniCard() {
         </span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full bg-gradient-to-r from-primary-400 to-emerald-400" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-primary-400" style={{ width: `${pct}%` }} />
       </div>
       <p className="mt-2 line-clamp-2 [@media(max-height:52rem)]:hidden text-xs leading-snug text-gray-300">{t('setup.cardBody', { step: t(s.next.title) })}</p>
     </Link>
@@ -170,7 +171,7 @@ function UserPanel() {
           {...aria}
           className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-gray-600 to-gray-700 text-xs font-semibold text-white ring-1 ring-white/10">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-700 text-xs font-semibold text-white ring-1 ring-white/10">
             {initials(user.username)}
           </span>
           <span className="min-w-0 flex-1">
@@ -201,7 +202,7 @@ function UserPanel() {
                   aria-pressed={lang === l}
                   onClick={() => setLang(l)}
                   className={`rounded-md py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                    lang === l ? 'bg-white text-gray-900 shadow-card' : 'text-gray-700 hover:text-gray-900'
+                    lang === l ? 'bg-surface text-gray-900 shadow-card' : 'text-gray-700 hover:text-gray-900'
                   }`}
                 >
                   {l === 'id' ? t('lang.id') : t('lang.en')}
@@ -237,7 +238,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
   const { can } = useAuth()
   const { t } = useI18n()
   return (
-    <div className="flex h-full flex-col bg-ink-900 bg-[radial-gradient(120%_60%_at_0%_0%,rgba(61,104,243,0.18),transparent_60%)]">
+    <div className="keep-light flex h-full flex-col bg-ink-900">
       <div className="flex items-start">
         <Brand />
         <button
@@ -382,7 +383,7 @@ function LangToggle() {
           aria-label={l === 'id' ? t('lang.id') : t('lang.en')}
           onClick={() => setLang(l)}
           className={`rounded-md px-2 py-1 text-xs font-semibold uppercase transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-            lang === l ? 'bg-white text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'
+            lang === l ? 'bg-surface text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'
           }`}
         >
           {l}
@@ -479,7 +480,7 @@ export function Layout() {
     <div className="flex h-screen bg-gray-50">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-primary-700 focus:shadow-raised"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-primary-700 focus:shadow-raised"
       >
         {t('app.skipToContent')}
       </a>
@@ -505,7 +506,7 @@ export function Layout() {
             its own z-index the later, positioned <main> (and the SOS banner) painted over the
             site picker's dropdown and swallowed its clicks. Stays below the off-canvas
             overlay (z-30), the sidebar (z-40) and modals (z-50). */}
-        <header className="no-print relative z-20 flex h-16 shrink-0 items-center gap-3 border-b border-gray-200/80 bg-white/80 px-4 backdrop-blur sm:px-6">
+        <header className="no-print relative z-20 flex h-16 shrink-0 items-center gap-3 border-b border-gray-200/80 bg-surface/80 px-4 backdrop-blur sm:px-6">
           <button
             ref={openerRef}
             type="button"
@@ -520,6 +521,7 @@ export function Layout() {
           <SitePicker />
           <div className="ml-auto flex items-center gap-3">
             <LangToggle />
+            <ThemeToggle />
           </div>
         </header>
         <SosBanner />

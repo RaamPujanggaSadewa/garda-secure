@@ -167,3 +167,5 @@ above. The scheduler also keeps the pack of the previous month from the first da
 checks as `garda-verify` and says so plainly: **UNSIGNED TAIL** when no signature made after the month ended covers the last
 records, **CHAIN CHECK FAILED** when something does not hold, **NO ACTIVITY** for a month without records. A "passed" pack is
 the server checking itself: run `garda-verify` on the export bundle with the fingerprint you hold. See D-074.
+
+> **Known gap (D-077, D-079).** After a key compromise the operator starts a new epoch. Until you pin the new key's fingerprint, this check does not treat the old key as retired and does not warn you about it (only `signer verify` on the server prints `WARNING: untrusted new_epoch present`). Ask the vendor whether a new epoch exists and pin the new fingerprint they give you.

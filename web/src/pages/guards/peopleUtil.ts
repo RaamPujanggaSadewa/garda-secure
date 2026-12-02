@@ -23,9 +23,9 @@ export const periodChip: Record<DayPeriod, string> = {
 
 /** One-off (non-pattern) shift chips: white with a dashed border. */
 export const periodDashed: Record<DayPeriod, string> = {
-  morning: 'border border-dashed border-amber-400 bg-white text-amber-900 hover:bg-amber-50',
-  afternoon: 'border border-dashed border-sky-400 bg-white text-sky-900 hover:bg-sky-50',
-  night: 'border border-dashed border-indigo-400 bg-white text-indigo-900 hover:bg-indigo-50',
+  morning: 'border border-dashed border-amber-400 bg-surface text-amber-900 hover:bg-amber-50',
+  afternoon: 'border border-dashed border-sky-400 bg-surface text-sky-900 hover:bg-sky-50',
+  night: 'border border-dashed border-indigo-400 bg-surface text-indigo-900 hover:bg-indigo-50',
 }
 
 export const periodDot: Record<DayPeriod, string> = {

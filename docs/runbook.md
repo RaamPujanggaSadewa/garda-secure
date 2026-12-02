@@ -1136,16 +1136,30 @@ appending a false change: that appears as a new chain entry with its origin. The
   and need no new pin. Heads signed with the old key *after* the rotation are refused.
 * **Loss or compromise.** The old key cannot vouch for a successor. Start a new epoch:
   `signer new-epoch --new-key NEW --reason "key leaked"` , install NEW, restart. Epoch n+1
-  keys are **not** trusted until each client re-pins the new fingerprint out of band;
+  keys are **not** trusted until each client re-pins the new fingerprint out of band, **and the old key is not treated as retired by a client until it has pinned the new key**: until then the
+  old (leaked) key still verifies heads signed after the new epoch began. Tell every client to pin the new fingerprint first; `signer verify` shows `WARNING: untrusted new_epoch present` while a client has not;
   heads signed in epoch n stay verifiable under the old pin but a compromise means nothing
   signed by that key after the leak is evidence: note the date in the incident log. If the
   key is merely lost the same procedure applies (there is no recovery of a lost key).
 * **The signer's own record.** `/keys/signed-heads.jsonl` (same volume, 0600) lists every head it signed, written
   before the database insert. If `signed_heads` loses rows (wiped, restored from an old dump) the signer logs `SIGNED
   HEADS LOST FROM THE DATABASE`, refuses to sign the affected sites and goes unhealthy: look at who changed the
-  database, then `docker compose exec signer /app/signer restore-heads`. A crash in the middle of a write leaves a torn last line; the signer drops it at start (nothing was
-  signed from it), any other damage stops the signer from starting. Back this file up with the key (offline); it is
-  small. Losing it removes the signer's memory, not the evidence already in the database.
+  database, then `docker compose exec signer /app/signer restore-heads`. Each line links to the previous one (hash) and carries a signature.
+  * **A line that is not a head this signer wrote** (unknown key, bad signature) is set aside and logged at start (`high-water file: line set aside`); it does
+    not stop signing. If such a line shows up *while the signer runs*, or lines of a real site are signed by a key the keyring lacks (the keyring was wiped), the
+    signer's health (`/health`, `docker compose ps`) turns red and says so: someone wrote to the signer volume or to the database. Find out who, keep the file as
+    evidence, then restart the signer (that acknowledges the lines found at start). Lines of a real site signed by a key the keyring lacks keep the health red even after a restart: once the cause is understood, move the file aside as in the hard-error steps below.
+  * **A hard error** (a line removed, changed or reordered, links stripped, text that is not JSON) stops the signer from starting, and `restore-heads` and `export` read the
+    same file and stop too. Recovery: stop the signer; move the file aside (`mv /keys/signed-heads.jsonl /keys/signed-heads.jsonl.damaged`, keep it, it is evidence);
+    put the newest offline backup of the file in its place (or leave it absent: the signer then starts with an empty record); start the signer; run
+    `restore-heads` if the database lacks heads the backup has. What is lost without a backup is only the signer's memory beyond the database: the database still
+    refuses a lower or a different head. Compare the moved-aside file with `signer export` copies taken off the box to see what was changed.
+  * A crash in the middle of a write leaves a torn last line; only `signer run` cuts it at start (nothing was signed from it; `verify`, `export` and `restore-heads`
+    never write the file).
+  * **Limits of the file, plainly.** The link and the signatures do not detect: deleting the newest lines, replacing the file with an older valid copy, or any
+    change by someone who also has the key or can write `signed_heads` and `keyring`. Host root plus the signer volume can wedge the signer (a hard error at start),
+    replay an old file or rewrite the tail. Heads already copied off the box (`signer export`) cannot be changed by them; that is what the offline copy is for.
+  Back this file up with the key (offline); it is small. Losing it removes the signer's memory, not the evidence already in the database.
 * **Export for offline anchoring.** `docker compose exec -T signer /app/signer export > heads.json` (all sites, or
   `--site`): heads from the signer's own record plus the keyring, JSON, verifiable with the public key and the
   `garda-head:v1|site|seq|entry_hash|signed_at|key_id` payload. Copy it off the box (daily delivery is TAQ-22).

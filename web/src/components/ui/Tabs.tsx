@@ -60,14 +60,14 @@ export function Tabs<K extends string>({ tabs, active, onChange, label, idBase }
             onClick={() => onChange(tab.key)}
             onKeyDown={(e) => onKey(e, i)}
             className={`inline-flex items-center rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-              selected ? 'bg-white text-gray-900 shadow-card' : 'text-gray-700 hover:bg-white/60 hover:text-gray-900'
+              selected ? 'bg-surface text-gray-900' : 'text-gray-700 hover:bg-surface/60 hover:text-gray-900'
             }`}
           >
             {tab.label}
             {tab.badge ? (
               <span
-                className={`ml-2 min-w-[1.25rem] rounded-full px-1.5 py-px text-center text-[11px] font-semibold ${
-                  tab.badgeTone === 'neutral' ? 'bg-gray-200 text-gray-700' : 'bg-red-600 text-white'
+                className={`ml-2 min-w-[1.25rem] rounded px-1.5 py-px text-center text-[11px] font-semibold ${
+                  tab.badgeTone === 'neutral' ? 'bg-gray-200 text-gray-700' : 'bg-sos text-sos-fg'
                 }`}
               >
                 {tab.badge}

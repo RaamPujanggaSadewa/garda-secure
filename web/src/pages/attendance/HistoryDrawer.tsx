@@ -4,6 +4,7 @@ import { apiGet } from '../../api/client'
 import { TableSkeleton } from '../../components/LoadingSkeleton'
 import { Badge, StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { Evidence } from '../../components/ui/Evidence'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, ErrorState } from '../../components/ui/States'
 import { useI18n } from '../../i18n/context'
@@ -42,7 +43,7 @@ function Entry({ o, tz, shiftDay, index }: { o: AttendanceOverride; tz: string; 
       <span className="absolute left-0 top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary-50 text-xs font-semibold text-primary-700 ring-1 ring-primary-100">
         {index + 1}
       </span>
-      <div className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-card">
+      <div className="rounded-xl border border-gray-200 bg-surface p-3.5 shadow-card">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
           <time dateTime={o.created_at} className="font-medium text-gray-800">
             {formatDateTime(o.created_at, tz, lang)}
@@ -101,6 +102,11 @@ export function HistoryDrawer({ site, row, onClose }: { site: Site; row: DailyAt
       <p className="mb-4 text-sm text-gray-600">
         {formatLongDay(shiftDay, lang)} · {formatTime(row.shift_start, tz)}–{formatTime(row.shift_end, tz)} · {t('ppl.att.tzNote', { tz })}
       </p>
+      {row.attendance_id && (
+        <div className="mb-4">
+          <Evidence id={row.attendance_id} at={row.clock_in_at ? formatDateTime(row.clock_in_at, tz, lang) : undefined} flags={row.flags} />
+        </div>
+      )}
       {isLoading ? (
         <TableSkeleton />
       ) : error ? (

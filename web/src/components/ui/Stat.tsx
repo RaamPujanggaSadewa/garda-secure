@@ -36,7 +36,7 @@ export interface StatProps {
 /** Summary stat tile with icon, label, value, optional progress bar and sub-line. */
 export function Stat({ icon: Icon, label, value, sub, tone = 'gray', progress }: StatProps) {
   return (
-    <div className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-card print:break-inside-avoid print:p-2 print:shadow-none">
+    <div className="rounded-xl border border-gray-200/80 bg-surface p-4 print:break-inside-avoid print:p-2">
       <div className="flex items-center gap-2.5">
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 print:hidden ${statTone[tone]}`}>
           <Icon className="h-4 w-4" aria-hidden="true" />
@@ -60,7 +60,7 @@ export function StatRow({ children, loading }: { children: ReactNode; loading?: 
     return (
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden="true">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-[118px] animate-pulse rounded-2xl border border-gray-200/80 bg-white shadow-card" />
+          <div key={i} className="h-[118px] animate-pulse rounded-xl border border-gray-200/80 bg-surface" />
         ))}
       </div>
     )

@@ -65,20 +65,33 @@ func ClearSelfie(ctx context.Context, db DBTX, id string) error {
 }
 
 // ClearAttendanceGPS nulls the clock-in/out positions of up to limit records
-// created before cutoff; it returns how many were cleared.
+// created before cutoff; it returns how many were cleared. The records are
+// picked and chained site by site (see clearChained).
 func ClearAttendanceGPS(ctx context.Context, db DBTX, cutoff time.Time, limit int) (int64, error) {
 	return clearChained(ctx, db, "ClearAttendanceGPS", chainAttendance, `
-		UPDATE attendance_records
-		SET gps_lat = NULL, gps_lng = NULL, clock_out_gps_lat = NULL, clock_out_gps_lng = NULL
-		WHERE id IN (SELECT id FROM attendance_records
-		             WHERE created_at < $1 AND (gps_lat IS NOT NULL OR clock_out_gps_lat IS NOT NULL
-		                                        OR gps_lng IS NOT NULL OR clock_out_gps_lng IS NOT NULL)
-		             LIMIT $2)
-		RETURNING id`, cutoff, limit)
+		WITH picked AS (
+		    SELECT id, site_id FROM attendance_records
+		    WHERE created_at < $1 AND (gps_lat IS NOT NULL OR clock_out_gps_lat IS NOT NULL
+		                               OR gps_lng IS NOT NULL OR clock_out_gps_lng IS NOT NULL)
+		    ORDER BY site_id, id LIMIT $2),
+		upd AS (
+		    UPDATE attendance_records a
+		    SET gps_lat = NULL, gps_lng = NULL, clock_out_gps_lat = NULL, clock_out_gps_lng = NULL
+		    FROM picked WHERE a.id = picked.id
+		      AND (a.gps_lat IS NOT NULL OR a.clock_out_gps_lat IS NOT NULL OR a.gps_lng IS NOT NULL OR a.clock_out_gps_lng IS NOT NULL)
+		    RETURNING a.id)
+		SELECT picked.id FROM picked JOIN upd ON upd.id = picked.id ORDER BY picked.site_id, picked.id`, cutoff, limit)
 }
 
-// clearChained runs a retention UPDATE ... RETURNING id and chains every
-// changed record in the same transaction.
+// clearChained runs a retention UPDATE and chains every changed record in the
+// same transaction. The SQL returns the changed ids ordered by site: chain_append
+// holds a site's head lock until the transaction commits, so the records of one
+// site are appended together and the sites are locked one after the other in the
+// same order, and callers keep the batch small (jobs.retentionChainBatch) so a
+// lock is not held for long. Entries of one batch share a transaction, so their
+// created_at (clock_timestamp at the call, before the head lock is taken) is not
+// monotonic in seq across concurrent writers; the entry hash binds it and the
+// verifier orders by seq (D-073).
 func clearChained(ctx context.Context, db DBTX, op, kind, sql string, args ...any) (int64, error) {
 	var n int64
 	err := inTx(ctx, db, func(db DBTX) error {
@@ -105,13 +118,18 @@ func clearChained(ctx context.Context, db DBTX, op, kind, sql string, args ...an
 }
 
 // ClearScanGPS nulls the positions of up to limit checkpoint scans made
-// before cutoff.
+// before cutoff, site by site.
 func ClearScanGPS(ctx context.Context, db DBTX, cutoff time.Time, limit int) (int64, error) {
 	return clearChained(ctx, db, "ClearScanGPS", chainScan, `
-		UPDATE checkpoint_scans SET gps_lat = NULL, gps_lng = NULL
-		WHERE id IN (SELECT id FROM checkpoint_scans
-		             WHERE scanned_at < $1 AND (gps_lat IS NOT NULL OR gps_lng IS NOT NULL) LIMIT $2)
-		RETURNING id`, cutoff, limit)
+		WITH picked AS (
+		    SELECT s.id, r.site_id FROM checkpoint_scans s JOIN routes r ON r.id = s.route_id
+		    WHERE s.scanned_at < $1 AND (s.gps_lat IS NOT NULL OR s.gps_lng IS NOT NULL)
+		    ORDER BY r.site_id, s.id LIMIT $2),
+		upd AS (
+		    UPDATE checkpoint_scans s SET gps_lat = NULL, gps_lng = NULL
+		    FROM picked WHERE s.id = picked.id AND (s.gps_lat IS NOT NULL OR s.gps_lng IS NOT NULL)
+		    RETURNING s.id)
+		SELECT picked.id FROM picked JOIN upd ON upd.id = picked.id ORDER BY picked.site_id, picked.id`, cutoff, limit)
 }
 
 // PurgedRecipient replaces recipients of expired deliveries.

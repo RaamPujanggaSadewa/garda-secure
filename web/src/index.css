@@ -1,4 +1,10 @@
-@import '@fontsource-variable/inter';
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-sans/latin-700.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
 
 @tailwind base;
 @tailwind components;
@@ -7,10 +13,12 @@
 /*
  * Buku Jaga design tokens (TAQ-42 / TAQ-43). Values are "R G B" channels so
  * Tailwind opacity modifiers (`border-gray-200/80`) keep working. Light is the
- * default; add class `dark` on <html> for dark (no toggle yet). Contrast table:
+ * default; class `dark` on <html> is dark (toggle: components/ThemeToggle.tsx). Contrast table:
  * web/DESIGN.md -> Visual tokens; enforced by src/lib/tokens.test.ts.
  */
 @layer base {
+  /* `.keep-light` pins the light tokens inside the always-dark ink shell (sidebar, banners). */
+  .keep-light,
   :root {
     /* Semantic */
     --paper: 245 242 234;
@@ -118,7 +126,10 @@ body,
   }
   body {
     @apply bg-gray-50 text-gray-900;
-    font-feature-settings: 'cv11', 'ss01';
+  }
+  td,
+  th {
+    font-variant-numeric: tabular-nums;
   }
   ::selection {
     @apply bg-primary-200 text-gray-900;
@@ -202,4 +213,11 @@ body,
 
 .print-sheet {
   display: none;
+}
+
+@layer components {
+  /* Figures, IDs, timestamps: monospaced, columns line up (TAQ-44). */
+  .num {
+    @apply font-mono tabular-nums;
+  }
 }

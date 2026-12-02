@@ -45,10 +45,10 @@ function PrefRow({ event, checked, onChange }: { event: string; checked: boolean
         data-event={event}
         onClick={() => onChange(!checked)}
         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
-          checked ? 'bg-emerald-600' : 'bg-gray-300'
+          checked ? 'bg-ok' : 'bg-gray-300'
         }`}
       >
-        <span className={`h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-5' : 'translate-x-0'}`} aria-hidden="true" />
+        <span className={`h-5 w-5 rounded-full bg-surface shadow-sm transition-transform ${checked ? 'translate-x-5' : 'translate-x-0'}`} aria-hidden="true" />
       </button>
     </li>
   )

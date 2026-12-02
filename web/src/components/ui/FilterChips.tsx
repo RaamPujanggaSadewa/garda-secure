@@ -47,18 +47,18 @@ export function FilterChips<K extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(it.key)}
-            className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1 ${
+            className={`inline-flex h-8 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1 ${
               on
-                ? 'bg-ink-900 text-white shadow-sm'
-                : 'bg-white text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50 hover:ring-gray-300'
+                ? 'bg-action text-action-fg'
+                : 'bg-surface text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50 hover:ring-gray-300'
             }`}
           >
             {it.dot && <span className={`h-2 w-2 rounded-full ${it.dot}`} aria-hidden="true" />}
             {it.label}
             {it.count !== undefined && (
               <span
-                className={`min-w-[1.25rem] rounded-full px-1.5 text-center text-xs tabular-nums ${
-                  on ? 'bg-white/15 text-white' : 'bg-gray-100 text-gray-600'
+                className={`min-w-[1.25rem] rounded px-1.5 text-center text-xs tabular-nums ${
+                  on ? 'bg-action-fg/15 text-action-fg' : 'bg-gray-100 text-gray-600'
                 }`}
               >
                 {it.count}
@@ -100,8 +100,8 @@ export function ChipGroup<V extends string>({
               type="button"
               aria-pressed={on}
               onClick={() => onChange(o.value)}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium ring-1 ring-inset transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                on ? 'bg-gray-900 text-white ring-gray-900' : 'bg-white text-gray-700 ring-gray-300 hover:bg-gray-50'
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium ring-1 ring-inset transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                on ? 'bg-action text-action-fg ring-action' : 'bg-surface text-gray-700 ring-gray-300 hover:bg-gray-50'
               }`}
             >
               {o.tone && <Dot tone={o.tone} />}
@@ -154,12 +154,12 @@ export function Segmented<V extends string>({
               onClick={() => onChange(o.value)}
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-wait disabled:opacity-60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                 size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-sm'
-              } ${on ? 'bg-white text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'}`}
+              } ${on ? 'bg-surface text-gray-900' : 'text-gray-600 hover:text-gray-900'}`}
             >
               {o.tone && <Dot tone={o.tone} />}
               {o.label}
               {o.count !== undefined && (
-                <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${on ? 'bg-gray-100 text-gray-700' : 'bg-gray-200/70 text-gray-500'}`}>{o.count}</span>
+                <span className={`rounded px-1.5 text-[11px] tabular-nums ${on ? 'bg-gray-100 text-gray-700' : 'bg-gray-200/70 text-gray-500'}`}>{o.count}</span>
               )}
             </button>
           )

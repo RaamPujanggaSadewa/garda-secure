@@ -186,7 +186,7 @@ export function RangePicker({ value, onChange, today }: { value: Range; onChange
                 aria-pressed={active}
                 onClick={() => onChange(p.range)}
                 className={`h-8 rounded-md px-2.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                  active ? 'bg-white text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'
+                  active ? 'bg-surface text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'
                 }`}
               >
                 {p.label}

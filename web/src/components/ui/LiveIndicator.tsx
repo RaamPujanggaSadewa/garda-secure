@@ -30,7 +30,7 @@ export function LiveIndicator({ updatedAt, fetching }: { updatedAt: number; fetc
   const { t, lang } = useI18n()
   const now = useNow(1000)
   return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-gray-600 shadow-card ring-1 ring-gray-200/80">
+    <span className="inline-flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs font-medium text-gray-600 ring-1 ring-gray-200/80">
       <Dot tone="green" pulse />
       <span aria-live="off">
         {updatedAt ? t('ops.live.updated', { when: relTime(updatedAt, lang, Math.max(now, updatedAt)) }) : t('ops.live.connecting')}

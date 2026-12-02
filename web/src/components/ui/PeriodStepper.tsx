@@ -30,7 +30,7 @@ export function PeriodStepper({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div className="inline-flex items-center rounded-lg bg-white shadow-sm ring-1 ring-inset ring-gray-300">
+      <div className="inline-flex items-center rounded-lg bg-surface ring-1 ring-inset ring-gray-300">
         <button
           type="button"
           onClick={onPrev}

@@ -7,22 +7,22 @@ export type { Tone }
 
 const tones: Record<Tone, string> = {
   gray: 'bg-gray-100 text-gray-700 ring-gray-200',
-  green: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  yellow: 'bg-amber-50 text-amber-800 ring-amber-200',
-  red: 'bg-red-50 text-red-700 ring-red-200',
-  blue: 'bg-primary-50 text-primary-700 ring-primary-200',
-  orange: 'bg-orange-50 text-orange-700 ring-orange-200',
-  purple: 'bg-violet-50 text-violet-700 ring-violet-200',
+  green: 'bg-ok-bg text-ok ring-ok/25',
+  yellow: 'bg-warn-bg text-warn ring-warn/25',
+  red: 'bg-danger-bg text-danger ring-danger/25',
+  blue: 'bg-gray-100 text-gray-900 ring-gray-300',
+  orange: 'bg-overdue-bg text-overdue ring-overdue/25',
+  purple: 'bg-gray-100 text-gray-900 ring-gray-300',
 }
 
 const dots: Record<Tone, string> = {
   gray: 'bg-gray-400',
-  green: 'bg-emerald-500',
-  yellow: 'bg-amber-500',
-  red: 'bg-red-500',
-  blue: 'bg-primary-500',
-  orange: 'bg-orange-500',
-  purple: 'bg-violet-500',
+  green: 'bg-ok',
+  yellow: 'bg-warn',
+  red: 'bg-danger',
+  blue: 'bg-gray-900',
+  orange: 'bg-overdue',
+  purple: 'bg-gray-500',
 }
 
 /** Small coloured status dot (optionally pulsing for "live" states). */
@@ -38,7 +38,7 @@ export function Dot({ tone = 'gray', pulse = false }: { tone?: Tone; pulse?: boo
 export function Badge({ tone = 'gray', children, dot = false }: { tone?: Tone; children: ReactNode; dot?: boolean }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${tones[tone]}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${tones[tone]}`}
     >
       {dot && <Dot tone={tone} />}
       {children}
@@ -58,5 +58,5 @@ export function StatusBadge({ status }: { status: string }) {
 
 export function SeverityBadge({ severity }: { severity: string }) {
   const { lang } = useI18n()
-  return <Badge tone={severityTone[severity] ?? 'gray'}>{translateMaybe(lang, `severity.${severity}`, severity)}</Badge>
+  return <Badge tone={severityTone[severity] ?? 'gray'} dot>{translateMaybe(lang, `severity.${severity}`, severity)}</Badge>
 }

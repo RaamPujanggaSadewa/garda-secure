@@ -38,7 +38,7 @@ function WindowCard({
   const label = t('p2.sch.window', { n: index + 1 })
 
   return (
-    <li className={`rounded-xl border bg-white p-3.5 shadow-sm ${err ? 'border-red-300' : 'border-gray-200'} ${d.active ? '' : 'opacity-80'}`}>
+    <li className={`rounded-xl border bg-surface p-3.5 shadow-sm ${err ? 'border-red-300' : 'border-gray-200'} ${d.active ? '' : 'opacity-80'}`}>
       <fieldset>
         <legend className="sr-only">{label}</legend>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -68,7 +68,7 @@ function WindowCard({
                     aria-pressed={on}
                     onClick={() => toggle(day)}
                     className={`h-8 min-w-[2.75rem] rounded-lg px-2 text-xs font-semibold ring-1 ring-inset transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                      on ? 'bg-primary-600 text-white ring-primary-600' : 'bg-white text-gray-700 ring-gray-300 hover:bg-gray-50'
+                      on ? 'bg-primary-600 text-action-fg ring-primary-600' : 'bg-surface text-gray-700 ring-gray-300 hover:bg-gray-50'
                     } ${bad('weekdays') ? '!ring-red-500' : ''}`}
                   >
                     {weekdayName(day, lang)}
@@ -233,7 +233,7 @@ export function ScheduleSection({
               ) : (
                 <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label={t('p2.sch.upcoming')}>
                   {upcoming.map((p) => (
-                    <li key={p.due_at} className="rounded-full bg-white px-2.5 py-1 text-xs tabular-nums text-gray-700 ring-1 ring-inset ring-gray-200">
+                    <li key={p.due_at} className="rounded-full bg-surface px-2.5 py-1 text-xs tabular-nums text-gray-700 ring-1 ring-inset ring-gray-200">
                       {dayText(p.due_at)} {formatTime(p.due_at, tz)}
                     </li>
                   ))}

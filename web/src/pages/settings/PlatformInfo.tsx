@@ -17,7 +17,7 @@ export function PlatformInfo() {
   return (
     <>
       <SectionHeader title={t('plat.infoTitle')} description={t('plat.infoIntro')} />
-      <div className="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-card">
+      <div className="rounded-2xl border border-gray-200/80 bg-surface p-5 shadow-card">
         <div className="flex items-start gap-3.5">
           <IconTile icon={ServerCog} tone="gray" />
           <div className="min-w-0">

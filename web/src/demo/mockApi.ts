@@ -495,6 +495,14 @@ on('GET', '/sites/:id/proof-pack', ({ params, query }) => {
   const lines = [`Site: ${site.name}`, `Month: ${query.month}`, 'Demo data: the real pack is made by the server (D-074).', '', 'UNSIGNED TAIL: the demo has no signer.']
   return Object.assign(pdfBlob(`Proof pack ${query.month}`, lines), { __file: `proof-pack-${query.month}.pdf` })
 })
+on('GET', '/sites/:id/chain/exports', ({ params }) => ({
+  rows: [
+    { id: 3, created_at: '2026-11-27T08:10:00Z', site_id: params.id, actor: 'Admin Demo', kind: 'proof_pack', range_from: '2026-10-31T17:00:00Z', range_to: '2026-11-30T17:00:00Z', bytes: 184320, result: 'ok', signing: 'unreachable', detail: 'status unsigned_tail' },
+    { id: 2, created_at: '2026-11-26T03:00:00Z', site_id: params.id, actor: 'Supervisor Demo', kind: 'bundle', range_from: '2026-11-01T00:00:00Z', range_to: '2026-11-08T00:00:00Z', bytes: 90112, result: 'ok', signing: 'signed', detail: '' },
+    { id: 1, created_at: '2026-11-20T03:00:00Z', site_id: params.id, actor: 'Admin Demo', kind: 'bundle', range_from: '2026-11-01T00:00:00Z', range_to: '2026-12-01T00:00:00Z', bytes: 0, result: 'too_large', signing: '', detail: 'verify_too_large' },
+  ],
+  limit: 50, offset: 0, has_more: false,
+}))
 on('GET', '/sites/:id/chain/export', ({ params, query }) =>
   Object.assign(new Blob([`demo bundle ${params.id} ${query.from}..${query.to}`], { type: 'application/zip' }), { __file: `garda-chain-demo-${query.from}_${query.to}.zip` }),
 )

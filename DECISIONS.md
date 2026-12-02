@@ -878,6 +878,7 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
 - **Limits kept.** The pack is made from the database as it is now; garda-verify on a fresh export is still the check that
   does not trust the server. Pinning needs the fingerprint from installation: the one printed in the pack is the server's
   claim, and the instructions say to compare it with the one the client holds.
+- **Added (TAQ-57).** The endpoint answers 400 `verify_too_large` for a month that is too large (or too slow) to check, while only the scheduled job writes a pack with status `not_proven` for it. A kept copy that is not the final signed one downloads as `proof-pack-<site>-<month>-<lang>.open.pdf` and the web shows the status that came with the file.
 
 ### D-075 - Verification usability: sign on export, amended records, online states, export audit (TAQ-58)
 - **Status.** Accepted 2026-11-27. Follows D-071 (signer), D-073 (verification), D-074 (proof pack). Migration 015. Does not change the
@@ -916,7 +917,72 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
   for its timeout once, not on every export. (6) Tests of the amended record and the forged label also run with `--expect-from/--expect-to` and with an anchor, and the extension stopping at the entry limit is tested.
 - **Known, later.** A site-limited admin (`sites` claim) reads the audit of the sites they may see only (via `siteFor`); a web page for the audit; Prometheus alert on `signing != signed` rates; the reuse window is per process, not shared between API replicas; 
 
-### D-076 - Mobile theme: Buku Jaga tokens as a ThemeExtension, light and dark (TAQ-51)
+### D-076 - Web typography: IBM Plex Sans + Mono (TAQ-44)
+- **Date:** 2026-12-01 · **Status:** Accepted. Supersedes the Inter choice in the design-system entry (2026-10-09), web only (the tablet app keeps its own font).
+- Body text is IBM Plex Sans (400/500/600/700), figures, IDs and timestamps use IBM Plex Mono (400/500/600) through the `.num` class. Both are self-hosted
+  from `@fontsource/ibm-plex-*`, latin subset only, so they load offline from the bundle. Table cells use `tabular-nums` so columns align. Inter and the `cv11`/`ss01` features are gone.
+
+### D-077 - Signer and chain hardening (TAQ-57, PR A)
+- Status: accepted 2026-12-01. Follows D-071 (signer, roles) and D-075. Migration 016. No change to the verifier, the exit codes or the signer's refusal rules (one new warning line in `signer verify`, below).
+- **High-water file.** Every line after the first carries `prev`, the sha256 of the previous accepted line; the first carries none. There is no "unlinked prefix": a file whose links were stripped, or a line
+  that was removed, changed or reordered, is a hard error at load (the signer will not start). Files from before this change (no links) are refused the same way: recover as in the runbook (the signer was
+  not yet in service when this was written; the database still holds every head). Every head is also checked against the keyring on load (`signer.Authenticate`): a line whose key is unknown or whose
+  signature does not verify is **set aside** (logged, left in the file, not counted as a signed head, not exported, not restored) and does not stop the signer, so a writer of the volume cannot inject a high fake
+  head to block signing. The next real line links to the last accepted line, so honest lines before and after a set-aside line keep loading across restarts. Garbage that is not JSON is a hard error (loud
+  damage, not a plausible head).
+- **Not detectable by the link, stated plainly:** deleting the newest lines (tail truncation), replacing the file with an older valid copy (replay), and any change by someone who also holds the key or writes
+  `signed_heads` and `keyring`. Host root plus the signer volume still wins: it can edit the file to wedge the signer (a hard error at start), replay an old file, or rewrite the tail. What stays: the database
+  still refuses a lower or different head (`signed_heads` and the trigger), and a copy taken off the box (`signer export`, TAQ-22) cannot be changed afterwards. This raises the bar, it does not remove the host.
+- **Set-aside lines are an alert, not a log line.** `signer run` re-reads the file every tick (`CheckState`, read-only). `/health` (and so the container health) turns red when a line appears that this signer did
+  not write while it runs (restarting acknowledges the lines found at start, which are logged then), when the file can no longer be read, or when set-aside lines of a site that has a chain are signed by a key the
+  keyring lacks (an owner who wiped `signed_heads` and the keyring: `ErrHeadsLost` cannot fire then). The body names the problem. No Prometheus metric: the signer has no metrics endpoint.
+- **Read-only means read-only.** `signer verify`, `export` and `restore-heads` never write the file. A half-written last line is ignored in memory and `Append` refuses until `signer run`
+  starts (`Signer.Startup`: authenticate, cut the torn tail, check the key against the keyring). `New` no longer reads the file; first use loads it (read-only). `signer verify` now fails
+  when the file cannot be read (before, it silently verified without it) and, as before, when the file holds a line that is not a head the keyring knows (forged: non-zero exit with the line named).
+- **Keyring retirement.** A key is retired only by a successor the verifier trusts (a valid rotation from a trusted key, or a pinned new epoch). A junk or backdated self-signed `new_epoch`
+  row can no longer retire real keys and stop every head from verifying. **Consequence, plainly: an unpinned `new_epoch` no longer retires the old key for that client.** After a key compromise the old key
+  keeps verifying NEW heads (anyone holding it can sign them) until the client pins the new epoch's key; only then is the old key retired for that client. So the compromise steps are: new epoch, then every
+  client pins the new fingerprint (runbook), and until they have, treat nothing signed after the leak as evidence. `signer verify` prints `WARNING: untrusted new_epoch present ...` (stderr, exit code unchanged) while
+  an unpinned epoch exists; the online endpoint and `garda-verify` do not show it yet (follow-up).
+- **Roles (migration 016).** `sp_runtime` loses UPDATE, DELETE and TRUNCATE on `flag_reviews` and `export_audit`; the app only inserts (`ON CONFLICT DO NOTHING`) and reads them.
+  The triggers stay (they bind the owner). `garda_apply_role_grants()` is replaced, so `make db-roles` applies the same. `audit_log` is left as is (not in scope here).
+- **Not done / known.** A volume restored from an older snapshot has no memory of the newest heads (the database still has them and still refuses lower or different heads); the signer does
+  not backfill the file from the database. Tests: forged high head, junk keyring row, link stripping, torn line, older snapshot, two sites with one lost, quiet-site repair after a restart, hard error then recovery,
+  a set-aside line in the middle across restarts, a line forged while running, a wiped keyring.
+
+
+### D-078 - Web: Evidence block in record detail (TAQ-48)
+- **Date:** 2026-12-02 · **Status:** Accepted.
+- `components/ui/Evidence` shows a record's reference (mono, with copy), time, device, GPS and plausibility flags inline, open by default, in the incident, patrol session and attendance (history) drawers. `FlagBadges` stay in table rows.
+- The API has no per-record hash or verified state yet (hashes live in the chain, D-073), so the block shows the record ID and draws the "Verified" seal only when a caller passes `verified`. No drawer does today; wire it when the API exposes a per-record proof, never from the client.
+
+### D-079 - Retention batches, proof pack limits, export log page (TAQ-57, PR B)
+- Status: accepted 2026-12-02. No migration.
+- **Retention.** `ClearAttendanceGPS` and `ClearScanGPS` pick and chain records ordered by site and handle 200 per transaction (500 batches per run, the same ~100k rows), so a site's chain head lock, held until commit, is held for a fraction of a second and sites are locked one after the other in one order. Notification and push clearing (no chain) keep 5000.
+- **`record_chain.created_at` is not monotonic in `seq`.** `chain_append` takes the time before it waits for the head lock, so under concurrent writers a later `seq` can carry an earlier `created_at`. Left as is: the entry hash binds both, the verifier and the signer order by `seq`, and exports select by `created_at` range, which is why a bundle also runs on to the entries that amend its records (D-075). Do not use `created_at` order as chain order.
+- **Proof pack.** The whole read (bundle and figures) has a deadline (endpoint: the export timeout; job: 5 min) on top of the per-statement timeout, and the PDF is rendered after the snapshot is released. A deadline counts as a timeout (`verify_too_large` / `not_proven`). Write-once of the final copy is tested against a real MinIO-compatible server (CI starts the stack's pinned image; skipped without `MINIO_TEST_ENDPOINT`), versioned bucket and a race included. A signed final copy is not replaced or shadowed by a later unsigned run (tested).
+- **Export log page.** Reports > Export log (admin, supervisor; same capability as the proof pack) lists `GET /sites/:id/chain/exports`. Only `signed` is quiet; `reused` (a head signed a moment before) and `stored` (a read of the kept copy) are explained; `unreachable`, `refused`, `not_configured` and an empty value are warnings, with a notice above the table. The system's own rows are hidden unless asked for.
+- **Signer follow-ups (D-077).** `CheckState` sends one query for all sites named by unknown-key lines, so a writer of the volume cannot make the tick cost grow with the number of forged lines.
+- **Flaky `TestSignedQRCodes`.** Web responses carry a fresh windowed payload every time (`DecorateQR`); the test compared the text with the one from creation, which only matched inside the same second (about 10 percent of runs failed). It now checks the version and that the text verifies for the checkpoint, and counts only the audit rows it caused.
+- **Review fixes (#87).** The whole-read deadline of the endpoint is twice the export timeout (bundle and figures can each use the statement timeout); the job keeps 5 min against 2. A pack made now with a status other than `signed` also downloads as `.open.pdf`. The export log's warning counts the rows of the page shown (the newest 50). A database error while `CheckState` looks up the sites of set-aside lines is returned and turns the health red (it no longer counts as "no known site"). The retention UPDATEs re-check that GPS is still to be cleared, so two overlapping runs chain each record once (tested); a row-lock conflict between two overlapping runs can still make Postgres abort one of them, and the next tick retries.
+- **Untrusted `new_epoch` is shown only by `signer verify`.** The online check (`/chain/verify`) and `garda-verify` do not yet warn that an unpinned new epoch is present, so until a client pins the new key they do not tell it that the old key is not treated as retired (D-077). Follow-up.
+
+### D-080 - UI terminology glossary with enforced banned words (TAQ-54)
+- **Date:** 2026-12-02 · **Status:** Accepted.
+- `docs/glossary.md` fixes one word per thing (Satpam, Lokasi vs Posisi GPS, Tablet vs Perangkat, kesalahan, Kirim/Perbarui, menit, email; no Silakan, no exclamation marks). A vitest over `web/src/i18n/*.id.ts|*.en.ts` and a Dart test over `mobile/lib/l10n/*.dart` fail on the banned words.
+- Existing violations (199 web, 18 mobile) are in a shrinking allowlist in each test so CI stays green; new ones fail, and so does an allowlist entry that is already fixed. TAQ-55 fixes the copy and removes the allowlists. Keys are never renamed. (D-079 was left free for PR #87.)
+
+### D-081 - Web: theme toggle, token surfaces, flipping status palettes (TAQ-59)
+- Status: accepted 2026-12-02. Web only, no API change.
+- **Toggle.** `components/ThemeToggle.tsx` in the header (one icon button, visible at 360 px) cycles system, light, dark. The choice is `localStorage` `sp.theme` (`light` | `dark`; absent = follow the system), read and written through `lib/storage.ts` (try/catch, so a blocked storage just means "not remembered"). `lib/theme.ts` sets `.dark` and `color-scheme` on `<html>`, and follows the OS while the choice is "system".
+- **No flash.** `public/theme-init.js` is loaded synchronously in `<head>` (a file, not an inline script, so the production CSP stays `script-src 'self'`) and sets the class before first paint. Keep it in sync with `lib/theme.ts`.
+- **Surfaces are tokens.** `bg-white` became `bg-surface`; `text-white` on an ink button became `text-action-fg`; selected chips are `bg-action text-action-fg`; the danger button and critical marks use `bg-sos`. `lib/surfaces.test.ts` fails on a hard-coded white/black utility or a hex colour in `components/`, `pages/` and `bootstrap/`, except for an explicit allowlist with a reason per file (the always-dark ink shell, the red SOS banner, floor-plan markers, chart fallbacks).
+- **Always-dark areas.** `.keep-light` re-declares the light tokens for an element, so the ink sidebar, demo bar, hero cards and floor-plan markers keep their light-on-ink colours in dark mode.
+- **Status palettes flip.** Tailwind's own `red`, `amber`, `emerald`, `orange`, `violet`, `indigo`, `sky`, `teal`, `cyan`, `rose` and `green` now read variables (`tailwind.config.ts`): in dark, 50/100/200/300 become 950/900/800/700 and 600/700/800/900/950 become 400/300/200/100/50; 400 and 500 (dots, bars) stay. Solid fills at 600 or darker must use a token (`bg-sos`, `bg-ok`) or `keep-light`.
+- **Checks.** The contrast table in `web/DESIGN.md` (enforced by `tokens.test.ts`) covers both palettes; the e2e smoke now runs axe on the admin pages with the dark theme forced (`openAs(..., 'dark')`).
+- **Not done.** The status palette flip is checked by axe on the demo pages only; colours that appear only in states the demo does not reach (rare error banners, print views) were not seen in dark. Print and PDF output are unaffected (they do not use the app palette).
+
+### D-082 - Mobile theme: Buku Jaga tokens as a ThemeExtension, light and dark (TAQ-51)
 - **Tokens.** `mobile/lib/theme/app_theme.dart` holds the TAQ-42 palette (same values as the web tokens) as `BukuColors`, a `ThemeExtension` registered on both `AppTheme.light()` and `AppTheme.dark()`; widgets read it with `context.buku`. No `ColorScheme.fromSeed`. `MaterialApp` gets `darkTheme` and `themeMode: system`; there is no in-app toggle.
 - **Type and shape.** IBM Plex Sans (UI) and IBM Plex Mono (`BukuText.mono`: hash, time, GPS, counts, tabular figures) replace Inter (OFL text in `assets/fonts/OFL-IBMPlex.txt`). Body 16, captions 14; radius 6 (inputs, buttons, chips) and 10 (cards, dialogs); flat cards, 1 px border, no shadow; ink filled buttons (paper in dark); buttons and icon buttons at least 56 dp high.
 - **Legacy `AppColors`.** Kept as light-only constants with the new values so screens not yet migrated compile and look right in the light theme. They do not follow dark mode: until a screen moves to `context.buku` (TAQ-52 shared widgets, TAQ-53 home/patrol/scan/PIN, the rest in a follow-up), it can show light-on-dark mismatches when the tablet is in dark mode.

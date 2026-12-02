@@ -209,7 +209,7 @@ export function PlanPlacement({ site, rows, onPlace }: { site: Site; rows: Place
               onFocus={() => setActiveChoice(r.key)}
               onKeyDown={(e) => onMarkerKey(e, r)}
               className={`absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 cursor-grab items-center justify-center rounded-full text-xs font-bold tabular-nums shadow-md ring-2 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-400 active:cursor-grabbing ${
-                on ? 'bg-primary-600 text-white ring-white' : 'bg-white text-gray-900 ring-primary-600'
+                on ? 'bg-primary-600 text-action-fg ring-surface' : 'bg-surface text-gray-900 ring-primary-600'
               }`}
               style={{ left: `${r.pos!.plan_x * 100}%`, top: `${r.pos!.plan_y * 100}%` }}
             >
