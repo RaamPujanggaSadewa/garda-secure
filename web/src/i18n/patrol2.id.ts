@@ -52,7 +52,7 @@ export const patrol2Id: Record<keyof typeof patrol2En, string> = {
   'p2.ed.sections': 'Bagian rute',
   'p2.ed.plan': 'Denah',
   'p2.place.intro': 'Tunjukkan letak setiap titik kepada supervisor. Posisi disimpan relatif terhadap gambar, jadi tetap tepat di ukuran layar apa pun.',
-  'p2.place.help': 'Pilih titik, lalu klik letaknya di denah. Seret penanda untuk memindahkannya. Dengan keyboard: fokus ke penanda lalu gunakan tombol panah (Shift untuk langkah besar), Delete menghapusnya — atau ketik X dan Y dalam persen.',
+  'p2.place.help': 'Pilih titik, lalu klik letaknya di denah. Seret penanda untuk memindahkan. Keyboard: tombol panah menggeser, Delete menghapus.',
   'p2.place.noPlans': 'Lokasi ini belum punya denah. Unggah dulu di Patroli → Rute → Denah lokasi, lalu kembali untuk menempatkan titik.',
   'p2.place.noRows': 'Tambahkan titik terlebih dahulu, lalu tempatkan di denah.',
   'p2.place.plan': 'Denah',

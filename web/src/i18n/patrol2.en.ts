@@ -54,7 +54,7 @@ export const patrol2En = {
   'p2.ed.sections': 'Route sections',
   'p2.ed.plan': 'Floor plan',
   'p2.place.intro': 'Show supervisors where each checkpoint is. Positions are stored relative to the picture, so they stay right at any screen size.',
-  'p2.place.help': 'Choose a checkpoint, then click its place on the plan. Drag a marker to move it. With the keyboard: focus a marker and use the arrow keys (Shift for bigger steps), Delete removes it — or type X and Y in percent.',
+  'p2.place.help': 'Choose a checkpoint, then click its place on the plan. Drag a marker to move it. Keyboard: arrow keys move, Delete removes.',
   'p2.place.noPlans': 'This site has no floor plan yet. Upload one under Patrol → Routes → Floor plans, then come back to place the checkpoints.',
   'p2.place.noRows': 'Add checkpoints first, then place them on the plan.',
   'p2.place.plan': 'Floor plan',
