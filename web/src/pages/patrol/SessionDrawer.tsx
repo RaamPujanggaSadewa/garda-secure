@@ -3,12 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Circle, Clock, Flag, Hand, Play, QrCode, TimerOff, XCircle, type LucideIcon } from 'lucide-react'
 import { apiGet } from '../../api/client'
 import { FlagBadges } from '../../components/FlagBadges'
+import { Evidence } from '../../components/ui/Evidence'
 import { TableSkeleton } from '../../components/LoadingSkeleton'
 import { StatusBadge } from '../../components/ui/Badge'
 import { Modal } from '../../components/ui/Modal'
 import { ErrorState } from '../../components/ui/States'
 import { useI18n } from '../../i18n/context'
-import { formatDay, formatTime, localDateOf } from '../../lib/time'
+import { formatDateTime, formatDay, formatTime, localDateOf } from '../../lib/time'
 import { cpTone, fmtDuration, useNow } from './format'
 import { Avatar, CheckpointLegend, Segmented, SegmentedBar } from './kit'
 import { LivePlan } from './plan/LivePlan'
@@ -148,7 +149,7 @@ export function SessionDrawer({ site, sessionId, guardName, onClose }: { site: S
             <CheckpointLegend />
           </div>
 
-          {s.flags && s.flags.length > 0 && <FlagBadges flags={s.flags} />}
+          <Evidence id={s.id} at={formatDateTime(s.created_at, tz, lang)} device={s.device_id} flags={s.flags} />
 
           <section aria-labelledby="sess-timeline">
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2">

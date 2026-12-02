@@ -120,4 +120,17 @@ export const uxId: Record<keyof typeof uxEn, string> = {
   'demo.empty': 'Mulai dari kosong',
   'demo.sample': 'Pakai data contoh',
   'today.totals': 'Total hari ini',
+
+  // evidence block (TAQ-48)
+  'ev.title': 'Bukti',
+  'ev.hash': 'Hash',
+  'ev.id': 'ID catatan',
+  'ev.time': 'Dicatat',
+  'ev.device': 'Perangkat',
+  'ev.gps': 'GPS',
+  'ev.flags': 'Pemeriksaan',
+  'ev.copy': 'Salin {what}',
+  'ev.copyShort': 'Salin',
+  'ev.copied': 'Tersalin',
+  'ev.verified': 'Terverifikasi',
 }
