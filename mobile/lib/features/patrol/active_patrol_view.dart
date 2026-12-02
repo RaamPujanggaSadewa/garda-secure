@@ -323,7 +323,7 @@ class _NextCard extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: onScan,
               style: FilledButton.styleFrom(
-                textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 22, fontWeight: FontWeight.w700),
+                textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               icon: const Icon(Icons.qr_code_scanner_rounded, size: 32),
@@ -371,7 +371,7 @@ class _AllDoneCard extends StatelessWidget {
             height: 64,
             child: FilledButton.icon(
               onPressed: onFinish,
-              style: FilledButton.styleFrom(backgroundColor: _finishGreen, textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 19, fontWeight: FontWeight.w700)),
+              style: FilledButton.styleFrom(backgroundColor: _finishGreen, textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
               icon: const Icon(Icons.flag_rounded, size: 26),
               label: Text(s.t('pat.finish')),
             ),
