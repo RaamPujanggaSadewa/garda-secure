@@ -40,6 +40,7 @@ describe('ProofPackReport', () => {
     fireEvent.click(screen.getByRole('button', { name: /kept copy|salinan tersimpan/i }))
     await waitFor(() => expect(downloadFile).toHaveBeenCalledTimes(1))
     expect(downloadFile.mock.calls[0][1]).toMatchObject({ month: '2026-10', stored: 'true' })
+    expect(downloadFile.mock.calls[0][2]).toBe('proof-pack-2026-10.open.pdf')
     fireEvent.click(screen.getByRole('button', { name: /export bundle|berkas ekspor/i }))
     await waitFor(() => expect(downloadFile).toHaveBeenCalledTimes(2))
     expect(downloadFile.mock.calls[1][0]).toBe('/sites/s1/chain/export')
@@ -53,5 +54,14 @@ describe('ProofPackReport', () => {
     setup()
     fireEvent.click(screen.getByRole('button', { name: /proof pack \(PDF\)|paket bukti \(PDF\)/i }))
     await waitFor(() => expect(onError).toHaveBeenCalled())
+  })
+})
+
+describe('ProofPackReport status chip', () => {
+  it('shows the status the server sent with the file', async () => {
+    downloadFile.mockReset().mockResolvedValue('unsigned_tail')
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: /kept copy|salinan tersimpan/i }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/unsigned tail|ekor belum/i)
   })
 })

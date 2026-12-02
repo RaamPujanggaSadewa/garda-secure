@@ -12,6 +12,7 @@ import { IncidentReport } from './reports/IncidentReport'
 import { KpiReport } from './reports/KpiReport'
 import { ComplianceReport } from './reports/ComplianceReport'
 import { ProofPackReport } from './reports/ProofPackReport'
+import { ExportAuditReport } from './reports/ExportAuditReport'
 import type { Site } from '../types'
 
 const FORMAT_NAME = { xlsx: 'Excel', csv: 'CSV', pdf: 'PDF' } as const
@@ -37,7 +38,7 @@ function ReportCard({ def }: { def: ReportDef }) {
           <Users className="h-3.5 w-3.5" aria-hidden="true" />
           {t(def.audience)}
         </span>
-        <span className="inline-flex items-center gap-2 text-gray-500">
+        {def.formats.length > 0 && <span className="inline-flex items-center gap-2 text-gray-500">
           <span className="sr-only">{t('p2.exp.formats')}:</span>
           <span className="inline-flex items-center gap-1">
             <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
@@ -52,7 +53,7 @@ function ReportCard({ def }: { def: ReportDef }) {
               PDF
             </span>
           )}
-        </span>
+        </span>}
       </div>
     </Link>
   )
@@ -97,6 +98,7 @@ function ReportView({ def, site }: { def: ReportDef; site: Site }) {
       {def.key === 'incidents' && <IncidentReport site={site} title={title} />}
       {def.key === 'kpi' && <KpiReport site={site} title={title} />}
       {def.key === 'proofpack' && <ProofPackReport site={site} />}
+      {def.key === 'exports' && <ExportAuditReport site={site} />}
       {def.key === 'compliance' && <ComplianceReport site={site} title={title} />}
     </>
   )

@@ -53,7 +53,21 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      # The write-once final proof pack relies on the store honouring If-None-Match (TAQ-57):
+      # test it against the same image the stack pins (infra/docker-compose.yml).
+      - name: Start MinIO for the storage tests
+        working-directory: .
+        run: |
+          image="$(grep -o 'pgsty/silo:[^ "]*' infra/docker-compose.yml | head -1)"
+          docker run -d --name minio-test -p 127.0.0.1:19000:9000 \
+            -e MINIO_ROOT_USER=testuser -e MINIO_ROOT_PASSWORD=testpassword123 "$image" server /data
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:19000/minio/health/live && exit 0; sleep 2; done
+          docker logs minio-test; exit 1
       - name: Run unit tests
+        env:
+          MINIO_TEST_ENDPOINT: 127.0.0.1:19000
+          MINIO_TEST_ACCESS_KEY: testuser
+          MINIO_TEST_SECRET_KEY: testpassword123
         run: go test ./... -race -coverprofile=coverage.out
       - name: Run integration tests (embedded Postgres 16)
         run: go test -tags integration -count=1 ./internal/integration/
