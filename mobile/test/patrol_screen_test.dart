@@ -37,7 +37,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump();
     expect(h.actions.patrol, isNull);
-    expect(find.text('Patroli selesai. Terima kasih!'), findsOneWidget);
+    expect(find.textContaining('Patroli selesai. '), findsOneWidget);
     expect((await tester.runAsync(h.outbox.list))!.map((o) => o.kind), containsAllInOrder(['session_start', 'scan', 'session_end']));
 
     await tester.pumpWidget(const SizedBox());

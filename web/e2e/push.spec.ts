@@ -60,7 +60,7 @@ test.describe('push notifications (demo)', () => {
     await expect(page.getByRole('region', { name: 'SOS & insiden' })).toHaveCount(0)
     await expect(page.getByRole('switch')).toHaveCount(2)
 
-    const late = page.getByRole('switch', { name: 'Petugas terlambat' })
+    const late = page.getByRole('switch', { name: 'Satpam terlambat' })
     await expect(late).toHaveAttribute('aria-checked', 'false')
     await late.click()
     await expect(late).toHaveAttribute('aria-checked', 'true')

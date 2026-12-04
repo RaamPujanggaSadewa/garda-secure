@@ -982,6 +982,11 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
 - **Checks.** The contrast table in `web/DESIGN.md` (enforced by `tokens.test.ts`) covers both palettes; the e2e smoke now runs axe on the admin pages with the dark theme forced (`openAs(..., 'dark')`).
 - **Not done.** The status palette flip is checked by axe on the demo pages only; colours that appear only in states the demo does not reach (rare error banners, print views) were not seen in dark. Print and PDF output are unaffected (they do not use the app palette).
 
+### D-082 - Copy fixes of the UI text review (TAQ-55)
+- **Date:** 2026-12-02 · **Status:** Accepted. Applies D-080.
+- Indonesian text says "Satpam" for guard everywhere (web dictionaries, error codes, tablet strings); "NIK/ID" became "ID karyawan" (NIK is a national ID number); no "Terima kasih!" or "Semua siap!"; "Panduan setup" is "Panduan pengaturan"; "Swafoto" is "foto selfie"; the tablet sign-out is "Keluar"; upload wording is "mengirim data", download is "diperbarui".
+- Plain language first: `kc_unavailable`, the SMTP/DNS errors and `login.notDevice` say what to do first and put the technical cause after "Detail teknis:" in the same string (a collapsible UI element was not built). The tablet completion text is "Patroli selesai. {n} dari {m} titik terverifikasi." Keys and ids are unchanged. The allowlists of the glossary tests are now empty and no tablet string is longer than 140 characters.
+
 ### D-083 - Mobile theme: Buku Jaga tokens as a ThemeExtension, light and dark (TAQ-51)
 - **Tokens.** `mobile/lib/theme/app_theme.dart` holds the TAQ-42 palette (same values as the web tokens) as `BukuColors`, a `ThemeExtension` registered on both `AppTheme.light()` and `AppTheme.dark()`; widgets read it with `context.buku`. No `ColorScheme.fromSeed`. `MaterialApp` gets `darkTheme` and `themeMode: system`; there is no in-app toggle.
 - **Type and shape.** IBM Plex Sans (UI) and IBM Plex Mono (`BukuText.mono`: hash, time, GPS, counts, tabular figures) replace Inter (OFL text in `assets/fonts/OFL-IBMPlex.txt`). Body 16, captions 14; radius 6 (inputs, buttons, chips) and 10 (cards, dialogs); flat cards, 1 px border, no shadow; ink filled buttons (paper in dark); buttons and icon buttons at least 56 dp high.

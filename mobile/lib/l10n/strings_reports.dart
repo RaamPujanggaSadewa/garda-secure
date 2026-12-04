@@ -65,7 +65,7 @@ const reportStringsId = <String, String>{
   'rep2.vis.id.other': 'Lainnya',
   'rep2.vis.submit': 'Catat tamu masuk',
   'rep2.vis.need': 'Isi nama tamu dulu.',
-  'rep2.dur.hm': '{h} j {m} mnt',
+  'rep2.dur.hm': '{h} j {m} menit',
 };
 
 const reportStringsEn = <String, String>{

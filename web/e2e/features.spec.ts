@@ -94,7 +94,7 @@ test.describe('hardening features (demo) @desktop', () => {
 
   test('client-readonly does not get selfie buttons', async ({ page, problems }) => {
     await openAs(page, 'client-readonly', '/attendance')
-    await expect(page.getByRole('columnheader', { name: 'Swafoto' })).toHaveCount(0)
+    await expect(page.getByRole('columnheader', { name: 'Foto selfie' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /Lihat foto/ })).toHaveCount(0)
     expect(problems).toEqual([])
   })
