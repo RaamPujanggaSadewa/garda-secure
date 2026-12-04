@@ -14,6 +14,7 @@ import '../field_actions.dart';
 import 'patrol_widgets.dart';
 import 'progress.dart';
 import '../../core/services/clock.dart';
+import '../../theme/app_icons.dart';
 
 /// Manual check-in (FR-PAT-03) when a QR code is damaged: pick the checkpoint
 /// and take a required photo. Returns the recorded checkpoint, or null.
@@ -24,7 +25,7 @@ Future<Checkpoint?> showManualCheckIn(BuildContext context, {Checkpoint? initial
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: AppColors.surface,
+    backgroundColor: context.buku.surface,
     constraints: const BoxConstraints(maxWidth: 680),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (_) => ManualCheckInSheet(initial: initial),
@@ -122,13 +123,14 @@ class _ManualCheckInSheetState extends State<ManualCheckInSheet> {
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: AppColors.warnBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.warn.withValues(alpha: 0.35))),
+              decoration: BoxDecoration(
+                  color: context.buku.warnBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: context.buku.warn.withValues(alpha: 0.35))),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.info_outline_rounded, color: Color(0xFFB45309)),
+                  Icon(AppIcons.info, color: context.buku.warn),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(s.t('pat.manualHint'), style: const TextStyle(fontSize: 14.5, color: Color(0xFF78350F), height: 1.4))),
+                  Expanded(child: Text(s.t('pat.manualHint'), style: TextStyle(fontSize: 16, color: context.buku.text, height: 1.4))),
                 ],
               ),
             ),
@@ -154,7 +156,8 @@ class _ManualCheckInSheetState extends State<ManualCheckInSheet> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PhotoThumb(path: _photo?.path, size: 128, label: s.t('common.addPhoto'), onTap: _busy ? null : _takePhoto, onRemove: _busy ? null : _removePhoto),
+                PhotoThumb(
+                    path: _photo?.path, size: 128, label: s.t('common.addPhoto'), onTap: _busy ? null : _takePhoto, onRemove: _busy ? null : _removePhoto),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -163,7 +166,7 @@ class _ManualCheckInSheetState extends State<ManualCheckInSheet> {
                       Text(s.t('pat2.photoHint'), style: tt.bodySmall?.copyWith(fontSize: 14)),
                       if (_photo != null) ...[
                         const SizedBox(height: 10),
-                        TextButton.icon(onPressed: _busy ? null : _takePhoto, icon: const Icon(Icons.refresh_rounded), label: Text(s.t('common.retake'))),
+                        TextButton.icon(onPressed: _busy ? null : _takePhoto, icon: const Icon(AppIcons.refreshCw), label: Text(s.t('common.retake'))),
                       ],
                     ],
                   ),
@@ -180,8 +183,8 @@ class _ManualCheckInSheetState extends State<ManualCheckInSheet> {
                   child: FilledButton.icon(
                     onPressed: _cp != null && _photo != null && !_busy ? _submit : null,
                     icon: _busy
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                        : const Icon(Icons.check_rounded),
+                        ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: context.buku.actionFg))
+                        : const Icon(AppIcons.check),
                     label: Text(s.t('pat2.manualSubmit')),
                   ),
                 ),
@@ -214,8 +217,9 @@ class _CheckpointOption extends StatelessWidget {
             ? '${s.t('pat.due', {'time': hhmm(due)})} · ${s.t('pat.overdue', {'n': minutesOver(due, now)})}'
             : s.t('pat.due', {'time': hhmm(due)});
     return Material(
-      color: selected ? AppColors.primary50 : AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? AppColors.primary : AppColors.border, width: selected ? 2 : 1)),
+      color: selected ? context.buku.paper : context.buku.surface,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? context.buku.action : context.buku.border, width: selected ? 2 : 1)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -233,11 +237,15 @@ class _CheckpointOption extends StatelessWidget {
                     children: [
                       Text(state.checkpoint.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 2),
-                      Text(sub, style: TextStyle(fontSize: 13.5, color: overdue ? AppColors.overdue : AppColors.textMuted, fontWeight: overdue ? FontWeight.w600 : FontWeight.w400)),
+                      Text(sub,
+                          style: TextStyle(
+                              fontSize: 14,
+                              color: overdue ? context.buku.overdue : context.buku.muted,
+                              fontWeight: overdue ? FontWeight.w600 : FontWeight.w400)),
                     ],
                   ),
                 ),
-                Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: selected ? AppColors.primary : AppColors.textSubtle, size: 26),
+                Icon(selected ? AppIcons.circleDot : AppIcons.circle, color: selected ? context.buku.action : context.buku.muted, size: 26),
               ],
             ),
           ),

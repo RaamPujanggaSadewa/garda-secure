@@ -6,6 +6,7 @@ import '../../l10n/strings.dart';
 import '../../theme/app_theme.dart';
 import 'progress.dart';
 import '../../core/services/clock.dart';
+import '../../theme/app_icons.dart';
 
 /// Wall-clock time `HH:mm` in the site's time zone (MOB-9).
 String hhmm(DateTime t) {
@@ -26,12 +27,12 @@ int minutesLeft(DateTime due, DateTime now) => math.max(0, (due.difference(now).
 /// Whole minutes past [due], at least 1.
 int minutesOver(DateTime due, DateTime now) => math.max(1, now.difference(due).inMinutes);
 
-Color statusColor(CpStatus st) => switch (st) {
-      CpStatus.onTime => AppColors.ok,
-      CpStatus.late => AppColors.warn,
-      CpStatus.overdue => AppColors.overdue,
-      CpStatus.missed => AppColors.danger,
-      CpStatus.pending => AppColors.textSubtle,
+Color statusColor(BukuColors c, CpStatus st) => switch (st) {
+      CpStatus.onTime => c.ok,
+      CpStatus.late => c.warn,
+      CpStatus.overdue => c.overdue,
+      CpStatus.missed => c.danger,
+      CpStatus.pending => c.muted,
     };
 
 String statusLabel(S s, CpStatus st) => s.t(switch (st) {
@@ -62,7 +63,7 @@ class SegmentedProgress extends StatelessWidget {
             child: Container(
               height: height,
               decoration: BoxDecoration(
-                color: _color(items[i], i == progress.nextIndex),
+                color: _color(context.buku, items[i], i == progress.nextIndex),
                 borderRadius: BorderRadius.circular(height / 2),
               ),
             ),
@@ -72,9 +73,9 @@ class SegmentedProgress extends StatelessWidget {
     );
   }
 
-  Color _color(CheckpointState st, bool next) {
-    if (st.status == CpStatus.pending) return next ? AppColors.primary400 : AppColors.border;
-    return statusColor(st.status);
+  Color _color(BukuColors c, CheckpointState st, bool next) {
+    if (st.status == CpStatus.pending) return next ? c.borderStrong : c.border;
+    return statusColor(c, st.status);
   }
 }
 
@@ -89,8 +90,10 @@ class CheckpointMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.buku;
     final scanned = state.scanned;
-    final color = scanned ? statusColor(state.status) : (state.status == CpStatus.overdue ? AppColors.overdue : (next ? AppColors.primary : AppColors.textSubtle));
+    final color =
+        scanned ? statusColor(c, state.status) : (state.status == CpStatus.overdue ? context.buku.overdue : (next ? context.buku.action : context.buku.muted));
     final filled = scanned || next;
     return Container(
       width: size,
@@ -98,12 +101,12 @@ class CheckpointMarker extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: filled ? color : AppColors.surface,
+        color: filled ? color : context.buku.surface,
         border: Border.all(color: color, width: 2),
       ),
       child: scanned
-          ? Icon(Icons.check_rounded, color: Colors.white, size: size * 0.6)
-          : Text('${index + 1}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: size * 0.4, color: filled ? Colors.white : color)),
+          ? Icon(AppIcons.check, color: c.paper, size: size * 0.6)
+          : Text('${index + 1}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: size * 0.4, color: filled ? c.paper : color)),
     );
   }
 }

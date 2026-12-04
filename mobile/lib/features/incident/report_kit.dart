@@ -8,6 +8,7 @@ import '../../l10n/strings.dart';
 import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
 import '../../core/services/clock.dart';
+import '../../theme/app_icons.dart';
 
 /// Building blocks shared by the incident, defect and visitor forms.
 
@@ -61,7 +62,7 @@ class StepHeading extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(color: done ? AppColors.ok : AppColors.primary50, shape: BoxShape.circle),
             child:
-                done ? const Icon(Icons.check_rounded, size: 18, color: Colors.white) : Text('$number', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary700)),
+                done ? const Icon(AppIcons.check, size: 18, color: Colors.white) : Text('$number', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary700)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -95,9 +96,9 @@ class ReporterStrip extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         Wrap(spacing: 8, runSpacing: 8, children: [
-          if (session.guard != null) Pill(text: session.guard!.name, color: AppColors.primary, icon: Icons.person_outline),
-          if (session.site != null) Pill(text: session.site!.name, color: AppColors.textMuted, icon: Icons.place_outlined),
-          Pill(text: hhmm(now), color: AppColors.textMuted, icon: Icons.schedule),
+          if (session.guard != null) Pill(text: session.guard!.name, color: AppColors.primary, icon: AppIcons.user),
+          if (session.site != null) Pill(text: session.site!.name, color: AppColors.textMuted, icon: AppIcons.mapPin),
+          Pill(text: hhmm(now), color: AppColors.textMuted, icon: AppIcons.clock),
         ]),
       ],
     );
@@ -295,7 +296,7 @@ class BottomActionBar extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        const Icon(Icons.info_outline, size: 18, color: AppColors.textMuted),
+                        const Icon(AppIcons.info, size: 18, color: AppColors.textMuted),
                         const SizedBox(width: 6),
                         Flexible(child: Text(hint!, style: const TextStyle(fontSize: 14, color: AppColors.textMuted))),
                       ]),
@@ -304,7 +305,7 @@ class BottomActionBar extends StatelessWidget {
                     height: 60,
                     child: FilledButton.icon(
                       onPressed: busy ? null : onPressed,
-                      style: FilledButton.styleFrom(textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 17, fontWeight: FontWeight.w600)),
+                      style: FilledButton.styleFrom(textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                       icon: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Icon(icon, size: 22),
                       label: Text(label),
                     ),

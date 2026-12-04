@@ -1,103 +1,323 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-/// Design tokens shared with the web app (web/DESIGN.md): navy shell, brand
-/// blue for actions, slate neutrals, emerald/amber/orange/red for status.
+/// "Buku Jaga" design tokens (TAQ-42, mirrored from the web tokens in
+/// web/src/index.css): warm paper, ink actions, mono for evidence, muted
+/// status colours, no gradients. Read them with `context.buku`; both themes
+/// are registered as a [ThemeExtension] so widgets follow the system mode.
+@immutable
+class BukuColors extends ThemeExtension<BukuColors> {
+  const BukuColors({
+    required this.paper,
+    required this.surface,
+    required this.text,
+    required this.muted,
+    required this.border,
+    required this.borderStrong,
+    required this.action,
+    required this.actionFg,
+    required this.focus,
+    required this.ok,
+    required this.okBg,
+    required this.warn,
+    required this.warnBg,
+    required this.overdue,
+    required this.overdueBg,
+    required this.danger,
+    required this.dangerBg,
+    required this.sos,
+    required this.sosFg,
+  });
+
+  final Color paper, surface, text, muted, border, borderStrong, action, actionFg, focus;
+  final Color ok, okBg, warn, warnBg, overdue, overdueBg, danger, dangerBg, sos, sosFg;
+
+  static const light = BukuColors(
+    paper: Color(0xFFF5F2EA),
+    surface: Color(0xFFFFFDF8),
+    text: Color(0xFF15181E),
+    muted: Color(0xFF5B6068),
+    border: Color(0xFFDDD8CC),
+    borderStrong: Color(0xFF8F8A7C),
+    action: Color(0xFF1B2A4A),
+    actionFg: Color(0xFFFFFFFF),
+    focus: Color(0xFF1B2A4A),
+    ok: Color(0xFF1E6B4A),
+    okBg: Color(0xFFE4F0E8),
+    warn: Color(0xFF7A4F00),
+    warnBg: Color(0xFFF6E7C1),
+    overdue: Color(0xFF9A3D0C),
+    overdueBg: Color(0xFFF9E4D6),
+    danger: Color(0xFFA4191F),
+    dangerBg: Color(0xFFF8DDDC),
+    sos: Color(0xFFC01B2C),
+    sosFg: Color(0xFFFFFFFF),
+  );
+
+  static const dark = BukuColors(
+    paper: Color(0xFF0E1116),
+    surface: Color(0xFF161A21),
+    text: Color(0xFFECE9E1),
+    muted: Color(0xFF9AA0AA),
+    border: Color(0xFF2A2F38),
+    borderStrong: Color(0xFF7C828D),
+    action: Color(0xFFECE9E1),
+    actionFg: Color(0xFF0E1116),
+    focus: Color(0xFFECE9E1),
+    ok: Color(0xFF5FC59A),
+    okBg: Color(0xFF14281F),
+    warn: Color(0xFFE2B24A),
+    warnBg: Color(0xFF2E2410),
+    overdue: Color(0xFFF08A4B),
+    overdueBg: Color(0xFF301D10),
+    danger: Color(0xFFFF7B7B),
+    dangerBg: Color(0xFF321517),
+    sos: Color(0xFFD6293B),
+    sosFg: Color(0xFFFFFFFF),
+  );
+
+  @override
+  BukuColors copyWith() => this;
+
+  @override
+  BukuColors lerp(ThemeExtension<BukuColors>? other, double t) {
+    if (other is! BukuColors) return this;
+    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
+    return BukuColors(
+      paper: l(paper, other.paper),
+      surface: l(surface, other.surface),
+      text: l(text, other.text),
+      muted: l(muted, other.muted),
+      border: l(border, other.border),
+      borderStrong: l(borderStrong, other.borderStrong),
+      action: l(action, other.action),
+      actionFg: l(actionFg, other.actionFg),
+      focus: l(focus, other.focus),
+      ok: l(ok, other.ok),
+      okBg: l(okBg, other.okBg),
+      warn: l(warn, other.warn),
+      warnBg: l(warnBg, other.warnBg),
+      overdue: l(overdue, other.overdue),
+      overdueBg: l(overdueBg, other.overdueBg),
+      danger: l(danger, other.danger),
+      dangerBg: l(dangerBg, other.dangerBg),
+      sos: l(sos, other.sos),
+      sosFg: l(sosFg, other.sosFg),
+    );
+  }
+}
+
+extension BukuContext on BuildContext {
+  /// Tokens of the active (light or dark) theme.
+  BukuColors get buku => Theme.of(this).extension<BukuColors>() ?? BukuColors.light;
+}
+
+/// Type helpers. Evidence (hash, time, GPS, counts) is always mono with
+/// tabular figures; everything else is IBM Plex Sans.
+class BukuText {
+  static const sans = 'IBM Plex Sans';
+  static const monoFamily = 'IBM Plex Mono';
+
+  static TextStyle mono(BukuColors c, {double size = 16, FontWeight weight = FontWeight.w500, Color? color}) => TextStyle(
+        fontFamily: monoFamily,
+        fontSize: size,
+        fontWeight: weight,
+        color: color ?? c.text,
+        height: 1.35,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+}
+
+/// Radii (4 pt grid): 6 for inputs, buttons and chips, 10 for cards.
+class BukuRadius {
+  static const small = 6.0;
+  static const card = 10.0;
+}
+
+/// Minimum touch target on the shared tablet (TAQ-42: 56 dp).
+const double kMinTouch = 56;
+
+/// Legacy light-only constants kept so screens not yet moved to
+/// `context.buku` still compile and read as Buku Jaga in the light theme.
+/// New code must use `context.buku`; these do NOT follow dark mode (the
+/// remaining screens are migrated in TAQ-52/53 and a follow-up).
 class AppColors {
-  static const ink = Color(0xFF0D1420);
-  static const ink800 = Color(0xFF141C2B);
-  static const ink700 = Color(0xFF1C2638);
+  static const ink = Color(0xFF1B2A4A);
+  static const ink800 = Color(0xFF15213B);
+  static const ink700 = Color(0xFF3A4B70);
 
-  static const primary = Color(0xFF2749E8);
-  static const primary50 = Color(0xFFEEF4FF);
-  static const primary100 = Color(0xFFDCE7FE);
-  static const primary400 = Color(0xFF628EF8);
-  static const primary700 = Color(0xFF1F38D4);
+  static const primary = Color(0xFF1B2A4A);
+  static const primary50 = Color(0xFFEEF1F6);
+  static const primary100 = Color(0xFFDDE3EE);
+  static const primary400 = Color(0xFF5C6E91);
+  static const primary700 = Color(0xFF15213B);
 
-  static const bg = Color(0xFFF8FAFC);
-  static const surface = Colors.white;
-  static const border = Color(0xFFE2E8F0);
-  static const text = Color(0xFF0F172A);
-  static const textMuted = Color(0xFF64748B);
-  static const textSubtle = Color(0xFF94A3B8);
+  static const bg = Color(0xFFF5F2EA);
+  static const surface = Color(0xFFFFFDF8);
+  static const border = Color(0xFFDDD8CC);
+  static const text = Color(0xFF15181E);
+  static const textMuted = Color(0xFF5B6068);
+  static const textSubtle = Color(0xFF5B6068);
 
-  static const ok = Color(0xFF10B981);
-  static const okBg = Color(0xFFECFDF5);
-  static const warn = Color(0xFFF59E0B);
-  static const warnBg = Color(0xFFFFFBEB);
-  static const overdue = Color(0xFFF97316);
-  static const overdueBg = Color(0xFFFFF7ED);
-  static const danger = Color(0xFFDC2626);
-  static const dangerBg = Color(0xFFFEF2F2);
-  static const sos = Color(0xFFE11D48);
+  static const ok = Color(0xFF1E6B4A);
+  static const okBg = Color(0xFFE4F0E8);
+  static const warn = Color(0xFF7A4F00);
+  static const warnBg = Color(0xFFF6E7C1);
+  static const overdue = Color(0xFF9A3D0C);
+  static const overdueBg = Color(0xFFF9E4D6);
+  static const danger = Color(0xFFA4191F);
+  static const dangerBg = Color(0xFFF8DDDC);
+  static const sos = Color(0xFFC01B2C);
 }
 
 class AppTheme {
-  static ThemeData light() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      primary: AppColors.primary,
-      surface: AppColors.surface,
-      error: AppColors.danger,
+  static ThemeData light() => _build(BukuColors.light, Brightness.light);
+  static ThemeData dark() => _build(BukuColors.dark, Brightness.dark);
+
+  static ThemeData _build(BukuColors c, Brightness b) {
+    final scheme = ColorScheme(
+      brightness: b,
+      primary: c.action,
+      onPrimary: c.actionFg,
+      secondary: c.action,
+      onSecondary: c.actionFg,
+      error: c.danger,
+      onError: c.paper,
+      surface: c.surface,
+      onSurface: c.text,
+      onSurfaceVariant: c.muted,
+      outline: c.border,
+      outlineVariant: c.border,
+      surfaceTint: Colors.transparent,
+      surfaceContainerLowest: c.paper,
+      surfaceContainerLow: c.surface,
+      surfaceContainer: c.surface,
+      surfaceContainerHigh: c.surface,
+      surfaceContainerHighest: c.paper,
     );
-    final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: 'Inter', scaffoldBackgroundColor: AppColors.bg);
-    final radius = BorderRadius.circular(14);
+    final small = BorderRadius.circular(BukuRadius.small);
+    final card = BorderRadius.circular(BukuRadius.card);
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: b,
+      colorScheme: scheme,
+      fontFamily: BukuText.sans,
+      scaffoldBackgroundColor: c.paper,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      splashFactory: NoSplash.splashFactory,
+      extensions: [c],
+    );
+    TextStyle ts(double size, FontWeight w, {Color? color, double height = 1.4, double spacing = 0}) =>
+        TextStyle(fontFamily: BukuText.sans, fontSize: size, fontWeight: w, color: color ?? c.text, height: height, letterSpacing: spacing);
+    const minBtn = WidgetStatePropertyAll(Size(64, kMinTouch));
+    final btnShape = WidgetStatePropertyAll<OutlinedBorder>(RoundedRectangleBorder(borderRadius: small));
+    final btnText = WidgetStatePropertyAll(ts(16, FontWeight.w600));
+    final focusSide = BorderSide(color: c.focus, width: 2);
+
     return base.copyWith(
-      textTheme: base.textTheme.apply(bodyColor: AppColors.text, displayColor: AppColors.text).copyWith(
-            headlineMedium: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -0.4, color: AppColors.text),
-            titleLarge: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: AppColors.text),
-            titleMedium: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.text),
-            bodyMedium: const TextStyle(fontSize: 15, color: AppColors.text, height: 1.4),
-            bodySmall: const TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.35),
-            labelLarge: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          ).apply(fontFamily: 'Inter'),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.text,
+      textTheme: base.textTheme.apply(fontFamily: BukuText.sans, bodyColor: c.text, displayColor: c.text).copyWith(
+            headlineMedium: ts(28, FontWeight.w600, height: 1.2),
+            titleLarge: ts(20, FontWeight.w600, height: 1.3),
+            titleMedium: ts(16, FontWeight.w600),
+            bodyLarge: ts(18, FontWeight.w400),
+            bodyMedium: ts(16, FontWeight.w400),
+            bodySmall: ts(14, FontWeight.w400, color: c.muted, height: 1.35),
+            labelLarge: ts(16, FontWeight.w600),
+            labelMedium: ts(14, FontWeight.w500, color: c.muted),
+          ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: c.surface,
+        foregroundColor: c.text,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         centerTitle: false,
-        titleTextStyle: TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.text),
+        shape: Border(bottom: BorderSide(color: c.border)),
+        titleTextStyle: ts(20, FontWeight.w600, height: 1.3),
+        systemOverlayStyle: b == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       ),
       cardTheme: CardThemeData(
-        color: AppColors.surface,
+        color: c.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: radius, side: const BorderSide(color: AppColors.border)),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: card, side: BorderSide(color: c.border)),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 52),
-          padding: const EdgeInsets.symmetric(horizontal: 22),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600),
+        style: ButtonStyle(
+          minimumSize: minBtn,
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 24)),
+          shape: btnShape,
+          textStyle: btnText,
+          elevation: const WidgetStatePropertyAll(0),
+          backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? c.border : c.action),
+          foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? c.muted : c.actionFg),
+          side: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.focused) ? focusSide : null),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 52),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          foregroundColor: AppColors.text,
-          side: const BorderSide(color: AppColors.border),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600),
+        style: ButtonStyle(
+          minimumSize: minBtn,
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 22)),
+          shape: btnShape,
+          textStyle: btnText,
+          foregroundColor: WidgetStatePropertyAll(c.text),
+          side: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.focused) ? focusSide : BorderSide(color: c.borderStrong)),
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: minBtn,
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16)),
+          shape: btnShape,
+          textStyle: btnText,
+          foregroundColor: WidgetStatePropertyAll(c.text),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size(kMinTouch, kMinTouch)),
+          shape: btnShape,
+          foregroundColor: WidgetStatePropertyAll(c.text),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(minVerticalPadding: 12, minTileHeight: kMinTouch, iconColor: c.text, textColor: c.text),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: c.surface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.border)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
-        labelStyle: const TextStyle(color: AppColors.textMuted),
+        border: OutlineInputBorder(borderRadius: small, borderSide: BorderSide(color: c.borderStrong)),
+        enabledBorder: OutlineInputBorder(borderRadius: small, borderSide: BorderSide(color: c.borderStrong)),
+        focusedBorder: OutlineInputBorder(borderRadius: small, borderSide: focusSide),
+        errorBorder: OutlineInputBorder(borderRadius: small, borderSide: BorderSide(color: c.danger)),
+        focusedErrorBorder: OutlineInputBorder(borderRadius: small, borderSide: BorderSide(color: c.danger, width: 2)),
+        labelStyle: ts(16, FontWeight.w400, color: c.muted),
+        hintStyle: ts(16, FontWeight.w400, color: c.muted),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.ink,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        backgroundColor: c.action,
+        contentTextStyle: ts(16, FontWeight.w500, color: c.actionFg),
+        actionTextColor: c.actionFg,
+        shape: RoundedRectangleBorder(borderRadius: small),
       ),
-      dividerTheme: const DividerThemeData(color: AppColors.border, space: 1, thickness: 1),
-      chipTheme: base.chipTheme.copyWith(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999))),
+      dialogTheme: DialogThemeData(
+        backgroundColor: c.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: card, side: BorderSide(color: c.border)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: c.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: const BorderRadius.vertical(top: Radius.circular(BukuRadius.card)), side: BorderSide(color: c.border)),
+      ),
+      dividerTheme: DividerThemeData(color: c.border, space: 1, thickness: 1),
+      chipTheme: base.chipTheme.copyWith(
+        backgroundColor: c.surface,
+        side: BorderSide(color: c.border),
+        labelStyle: ts(14, FontWeight.w500),
+        shape: RoundedRectangleBorder(borderRadius: small),
+      ),
     );
   }
 }

@@ -9,6 +9,10 @@ import '../../features/field_actions.dart';
 import '../../l10n/strings.dart';
 import '../models/models.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/app_icons.dart';
+
+/// Smallest SOS button (TAQ-52: at least 64 dp).
+const double kSosMinSize = 64;
 
 /// Panic button (FR-INC-02). Press and hold for 2 s — a ring fills while
 /// holding — so it cannot fire from a stray tap, yet needs no extra dialog in
@@ -48,7 +52,8 @@ class _SosButtonState extends State<SosButton> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final size = widget.compact ? 64.0 : 96.0;
+    final c = context.buku;
+    final size = widget.compact ? kSosMinSize : 96.0;
     return Semantics(
       button: true,
       label: s.t('sos.hold'),
@@ -71,25 +76,21 @@ class _SosButtonState extends State<SosButton> with SingleTickerProviderStateMix
                     Container(
                       width: size,
                       height: size,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(colors: [Color(0xFFF43F5E), Color(0xFFDC2626)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                        boxShadow: [BoxShadow(color: AppColors.sos.withValues(alpha: 0.35 + 0.3 * _hold.value), blurRadius: 18 + 18 * _hold.value, spreadRadius: 2)],
-                      ),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: c.sos),
                     ),
                     SizedBox(
                       width: size - 8,
                       height: size - 8,
-                      child: CircularProgressIndicator(value: _hold.value, strokeWidth: 5, color: Colors.white, backgroundColor: Colors.white24),
+                      child: CircularProgressIndicator(value: _hold.value, strokeWidth: 5, color: c.sosFg, backgroundColor: c.sosFg.withValues(alpha: 0.25)),
                     ),
-                    Text(s.t('sos.button'), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * 0.26, letterSpacing: 1)),
+                    Text(s.t('sos.button'), style: TextStyle(color: c.sosFg, fontWeight: FontWeight.w700, fontSize: size * 0.26, letterSpacing: 1)),
                   ],
                 ),
               ),
             ),
             if (!widget.compact) ...[
               const SizedBox(height: 8),
-              Text(s.t('sos.hold'), style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted, fontWeight: FontWeight.w500)),
+              Text(s.t('sos.hold'), style: TextStyle(fontSize: 16, color: c.muted, fontWeight: FontWeight.w500)),
             ],
           ],
         ),
@@ -127,26 +128,33 @@ class SosDeliveryBanner extends StatelessWidget {
     } else {
       message = s.t('sos.sent');
     }
+    final c = context.buku;
+    final bg = delivered ? c.okBg : c.sos;
+    final fg = delivered ? c.ok : c.sosFg;
+    // Compact on purpose: one line, tight padding, so it never takes half of
+    // a small screen when several alerts are around.
     return Container(
       width: double.infinity,
-      color: delivered ? AppColors.ok : AppColors.sos,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      decoration: BoxDecoration(color: bg, border: delivered ? Border(bottom: BorderSide(color: c.border)) : null),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: SafeArea(
         bottom: false,
         child: Row(
           children: [
-            Icon(delivered ? Icons.check_circle : Icons.sos_rounded, color: Colors.white),
+            Icon(delivered ? AppIcons.circleCheck : AppIcons.siren, color: fg, size: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 16),
               ),
             ),
             if (delivered)
               IconButton(
                 onPressed: actions.dismissSosBanner,
-                icon: const Icon(Icons.close, color: Colors.white),
+                icon: Icon(AppIcons.x, color: fg),
                 tooltip: s.t('common.close'),
               ),
           ],

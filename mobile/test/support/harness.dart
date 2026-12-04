@@ -101,7 +101,7 @@ class Harness {
 }
 
 /// Wraps [child] in the providers, theme and localisation of the real app.
-Widget wrap(Harness h, Widget child, {Locale locale = const Locale('id'), PushService? push}) {
+Widget wrap(Harness h, Widget child, {Locale locale = const Locale('id'), PushService? push, bool dark = false}) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider<DeviceSession>.value(value: h.session),
@@ -111,7 +111,7 @@ Widget wrap(Harness h, Widget child, {Locale locale = const Locale('id'), PushSe
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
+      theme: dark ? AppTheme.dark() : AppTheme.light(),
       locale: locale,
       supportedLocales: const [Locale('id'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

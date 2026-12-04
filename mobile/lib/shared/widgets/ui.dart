@@ -3,8 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/app_icons.dart';
 
-/// White card with the app's border and radius.
+/// Flat card: 1 px border, radius 10, no shadow (TAQ-42).
 class SectionCard extends StatelessWidget {
   const SectionCard({super.key, required this.child, this.padding = const EdgeInsets.all(18), this.color, this.borderColor, this.onTap});
 
@@ -18,15 +19,28 @@ class SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final body = Padding(padding: padding, child: child);
     return Material(
-      color: color ?? AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: borderColor ?? AppColors.border)),
+      color: color ?? context.buku.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BukuRadius.card), side: BorderSide(color: borderColor ?? context.buku.border)),
       clipBehavior: Clip.antiAlias,
       child: onTap == null ? body : InkWell(onTap: onTap, child: body),
     );
   }
 }
 
-/// Tinted rounded square holding an icon.
+/// Maps a legacy status colour (the light-only `AppColors` constants that
+/// screens still pass) to the active theme's status pair, so pills and icons
+/// follow dark mode. Unknown colours fall back to the ink text colour.
+({Color fg, Color bg}) statusTone(BukuColors c, Color legacy) {
+  if (legacy == AppColors.ok || legacy == c.ok) return (fg: c.ok, bg: c.okBg);
+  if (legacy == AppColors.warn || legacy == c.warn) return (fg: c.warn, bg: c.warnBg);
+  if (legacy == AppColors.overdue || legacy == c.overdue) return (fg: c.overdue, bg: c.overdueBg);
+  if (legacy == AppColors.danger || legacy == AppColors.sos || legacy == c.danger) return (fg: c.danger, bg: c.dangerBg);
+  return (fg: c.text, bg: c.paper);
+}
+
+/// Monochrome icon (TAQ-42: ink, no tinted tile). [color] is kept for old
+/// call sites and only picks a status colour when it is one; the glyph is
+/// otherwise the text colour.
 class IconTile extends StatelessWidget {
   const IconTile({super.key, required this.icon, required this.color, this.size = 44});
 
@@ -35,17 +49,25 @@ class IconTile extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(size * 0.3)),
-        child: Icon(icon, color: color, size: size * 0.5),
-      );
+  Widget build(BuildContext context) {
+    final c = context.buku;
+    final tone = statusTone(c, color);
+    final isStatus = color == AppColors.ok || color == AppColors.warn || color == AppColors.overdue || color == AppColors.danger || color == AppColors.sos;
+    return SizedBox(width: size, height: size, child: Icon(icon, color: isStatus ? tone.fg : c.text, size: size * 0.55));
+  }
 }
 
 /// Big touch target on the home screen.
 class ActionTile extends StatelessWidget {
-  const ActionTile({super.key, required this.icon, required this.title, required this.subtitle, required this.color, required this.onTap, this.badge, this.highlight = false});
+  const ActionTile(
+      {super.key,
+      required this.icon,
+      required this.title,
+      required this.subtitle,
+      required this.color,
+      required this.onTap,
+      this.badge,
+      this.highlight = false});
 
   final IconData icon;
   final String title;
@@ -59,8 +81,7 @@ class ActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return SectionCard(
       onTap: onTap,
-      borderColor: highlight ? color.withValues(alpha: 0.5) : null,
-      color: highlight ? color.withValues(alpha: 0.04) : null,
+      borderColor: highlight ? context.buku.action : null,
       child: Row(
         children: [
           IconTile(icon: icon, color: color, size: 52),
@@ -80,14 +101,15 @@ class ActionTile extends StatelessWidget {
             Pill(text: badge!, color: color),
           ],
           const SizedBox(width: 4),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.textSubtle),
+          Icon(AppIcons.chevronRight, color: context.buku.muted),
         ],
       ),
     );
   }
 }
 
-/// Small rounded status label.
+/// Small status label: radius 6, muted status colours, always a word (and a
+/// dot or icon), never colour alone.
 class Pill extends StatelessWidget {
   const Pill({super.key, required this.text, required this.color, this.icon, this.dot = false});
 
@@ -98,21 +120,22 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tone = statusTone(context.buku, color);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(999), border: Border.all(color: color.withValues(alpha: 0.25))),
+      decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(BukuRadius.small)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (dot) ...[
-            Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: tone.fg, shape: BoxShape.circle)),
             const SizedBox(width: 6),
           ],
           if (icon != null) ...[
-            Icon(icon, size: 14, color: color),
+            Icon(icon, size: 16, color: tone.fg),
             const SizedBox(width: 4),
           ],
-          Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color.lerp(color, Colors.black, 0.25)))),
+          Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tone.fg))),
         ],
       ),
     );
@@ -121,20 +144,26 @@ class Pill extends StatelessWidget {
 
 /// Initials avatar.
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, required this.initials, this.size = 48, this.color = AppColors.primary});
+  const Avatar({super.key, required this.initials, this.size = 48, this.color});
 
   final String initials;
   final double size;
-  final Color color;
+  final Color? color;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
-        child: Text(initials, style: TextStyle(fontSize: size * 0.36, fontWeight: FontWeight.w600, color: color)),
-      );
+  Widget build(BuildContext context) {
+    final c = context.buku;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+          color: color == null ? c.paper : color!.withValues(alpha: 0.12),
+          shape: BoxShape.circle,
+          border: color == null ? Border.all(color: c.borderStrong) : null),
+      child: Text(initials, style: TextStyle(fontSize: size * 0.36, fontWeight: FontWeight.w600, color: color ?? c.text)),
+    );
+  }
 }
 
 /// Page header used at the top of form screens.
@@ -192,6 +221,7 @@ class PhotoThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final has = path != null;
+    final c = context.buku;
     return SizedBox(
       width: size,
       height: size,
@@ -199,25 +229,25 @@ class PhotoThumb extends StatelessWidget {
         children: [
           Positioned.fill(
             child: Material(
-              color: has ? Colors.black : AppColors.primary50,
+              color: has ? Colors.black : c.paper,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: has ? AppColors.border : AppColors.primary100, width: has ? 1 : 1.5),
+                borderRadius: BorderRadius.circular(BukuRadius.card),
+                side: BorderSide(color: has ? c.border : c.borderStrong),
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: onTap,
                 child: has
-                    ? Image.file(File(path!), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined))
+                    ? Image.file(File(path!), fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(AppIcons.imageOff, color: c.muted))
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.photo_camera_outlined, color: AppColors.primary, size: 28),
+                          Icon(AppIcons.camera, color: c.text, size: 28),
                           if (label != null) ...[
                             const SizedBox(height: 4),
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 6),
-                              child: Text(label!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.primary700, fontWeight: FontWeight.w600)),
+                              child: Text(label!, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.text, fontWeight: FontWeight.w600)),
                             ),
                           ],
                         ],
@@ -232,7 +262,10 @@ class PhotoThumb extends StatelessWidget {
               child: Material(
                 color: Colors.black54,
                 shape: const CircleBorder(),
-                child: InkWell(customBorder: const CircleBorder(), onTap: onRemove, child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.close, size: 16, color: Colors.white))),
+                child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onRemove,
+                    child: const Padding(padding: EdgeInsets.all(4), child: Icon(AppIcons.x, size: 16, color: Colors.white))),
               ),
             ),
         ],
@@ -241,18 +274,18 @@ class PhotoThumb extends StatelessWidget {
   }
 }
 
-/// Choice chips for a small set of options.
+/// Choice chips for a small set of options (selected = ink).
 class ChoiceRow<T> extends StatelessWidget {
-  const ChoiceRow({super.key, required this.options, required this.value, required this.onChanged, required this.label, this.colorOf});
+  const ChoiceRow({super.key, required this.options, required this.value, required this.onChanged, required this.label});
 
   final List<T> options;
   final T? value;
   final ValueChanged<T> onChanged;
   final String Function(T) label;
-  final Color Function(T)? colorOf;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.buku;
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -262,12 +295,14 @@ class ChoiceRow<T> extends StatelessWidget {
             label: Text(label(o)),
             selected: o == value,
             onSelected: (_) => onChanged(o),
-            labelStyle: TextStyle(fontWeight: FontWeight.w600, color: o == value ? Colors.white : AppColors.text),
-            selectedColor: colorOf?.call(o) ?? AppColors.primary,
-            backgroundColor: AppColors.surface,
-            side: BorderSide(color: o == value ? Colors.transparent : AppColors.border),
+            labelStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: o == value ? c.actionFg : c.text),
+            selectedColor: c.action,
+            backgroundColor: c.surface,
+            side: BorderSide(color: o == value ? Colors.transparent : c.borderStrong),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BukuRadius.small)),
             showCheckmark: false,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           ),
       ],
     );
@@ -285,8 +320,8 @@ class FieldLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Text.rich(TextSpan(children: [
-          TextSpan(text: text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.text)),
-          if (optional != null) TextSpan(text: '  ($optional)', style: const TextStyle(fontSize: 13, color: AppColors.textSubtle)),
+          TextSpan(text: text, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: context.buku.text)),
+          if (optional != null) TextSpan(text: '  ($optional)', style: TextStyle(fontSize: 14, color: context.buku.muted)),
         ])),
       );
 }
@@ -296,7 +331,7 @@ void showMessage(BuildContext context, String text, {bool error = false}) {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Row(children: [
-        Icon(error ? Icons.error_outline : Icons.check_circle_outline, color: error ? const Color(0xFFFCA5A5) : const Color(0xFF6EE7B7)),
+        Icon(error ? AppIcons.circleAlert : AppIcons.circleCheck, color: context.buku.actionFg),
         const SizedBox(width: 10),
         Expanded(child: Text(text)),
       ]),

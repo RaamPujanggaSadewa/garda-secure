@@ -15,6 +15,7 @@ import '../../shared/widgets/sync_indicator.dart';
 import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
 import '../device/device_info_screen.dart';
+import '../../theme/app_icons.dart';
 
 /// Lock screen of the shared tablet (D-001): pick your name, enter your PIN.
 /// The PIN is checked locally against the synced bcrypt hash, so switching
@@ -36,7 +37,8 @@ class _PinScreenState extends State<PinScreen> {
     if (wide) {
       setState(() => _selected = g);
     } else {
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(backgroundColor: AppColors.ink, body: SafeArea(child: PinPanel(guard: g, onCancel: () => Navigator.pop(context))))));
+      Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => Scaffold(backgroundColor: context.buku.paper, body: SafeArea(child: PinPanel(guard: g, onCancel: () => Navigator.pop(context))))));
     }
   }
 
@@ -50,24 +52,25 @@ class _PinScreenState extends State<PinScreen> {
     final picker = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(s.t('lock.title'), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -0.4)),
+        Text(s.t('lock.title'), style: TextStyle(color: context.buku.text, fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -0.4)),
         const SizedBox(height: 6),
-        Text(s.t('lock.subtitle'), style: const TextStyle(color: Colors.white60, fontSize: 15)),
+        Text(s.t('lock.subtitle'), style: TextStyle(color: context.buku.muted, fontSize: 15)),
         const SizedBox(height: 20),
         if (session.roster.length > 8)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: TextField(
               onChanged: (v) => setState(() => _query = v),
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: context.buku.text),
               decoration: InputDecoration(
                 hintText: s.t('lock.search'),
-                hintStyle: const TextStyle(color: Colors.white38),
-                prefixIcon: const Icon(Icons.search, color: Colors.white54),
+                hintStyle: TextStyle(color: context.buku.muted),
+                prefixIcon: Icon(AppIcons.search, color: context.buku.muted),
                 filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.06),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.primary400)),
+                fillColor: context.buku.surface,
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BukuRadius.card), borderSide: BorderSide(color: context.buku.border)),
+                focusedBorder:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(BukuRadius.card), borderSide: BorderSide(color: context.buku.borderStrong)),
               ),
             ),
           ),
@@ -75,7 +78,8 @@ class _PinScreenState extends State<PinScreen> {
           child: session.roster.isEmpty
               ? _EmptyRoster(onSync: session.syncReference)
               : GridView.builder(
-                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: wide ? 220 : 200, mainAxisExtent: 148, crossAxisSpacing: 14, mainAxisSpacing: 14),
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: wide ? 220 : 200, mainAxisExtent: 148, crossAxisSpacing: 14, mainAxisSpacing: 14),
                   itemCount: roster.length,
                   itemBuilder: (_, i) => _GuardCard(guard: roster[i], selected: roster[i].id == _selected?.id, onTap: () => _select(roster[i])),
                 ),
@@ -84,8 +88,9 @@ class _PinScreenState extends State<PinScreen> {
     );
 
     return Scaffold(
-      backgroundColor: AppColors.ink,
-      body: BrandBackdrop(
+      backgroundColor: context.buku.paper,
+      body: ColoredBox(
+        color: context.buku.paper,
         child: SafeArea(
           child: Padding(
             padding: EdgeInsets.all(wide ? 32 : 20),
@@ -103,7 +108,10 @@ class _PinScreenState extends State<PinScreen> {
                           SizedBox(
                             width: 380,
                             child: Container(
-                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(24), border: Border.all(color: Colors.white.withValues(alpha: 0.08))),
+                              decoration: BoxDecoration(
+                                  color: context.buku.surface,
+                                  borderRadius: BorderRadius.circular(BukuRadius.card),
+                                  border: Border.all(color: context.buku.border)),
                               child: _selected == null
                                   ? _PickHint()
                                   : PinPanel(key: ValueKey(_selected!.id), guard: _selected!, onCancel: () => setState(() => _selected = null)),
@@ -133,17 +141,18 @@ class _LockTopBar extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(session.site?.name ?? 'GARDA', style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
-            Text(session.device?.name ?? '', style: const TextStyle(color: Colors.white54, fontSize: 13), overflow: TextOverflow.ellipsis),
+            Text(session.site?.name ?? 'GARDA',
+                style: TextStyle(color: context.buku.text, fontSize: 17, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+            Text(session.device?.name ?? '', style: TextStyle(color: context.buku.muted, fontSize: 14), overflow: TextOverflow.ellipsis),
           ]),
         ),
         if (MediaQuery.sizeOf(context).width >= 600) ...[const _Clock(), const SizedBox(width: 16)],
-        const SyncIndicator(onDark: true),
+        const SyncIndicator(),
         const SizedBox(width: 4),
         IconButton(
           tooltip: S.of(context).t('dev.title'),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DeviceInfoScreen())),
-          icon: const Icon(Icons.settings_outlined, color: Colors.white70),
+          icon: Icon(AppIcons.settings, color: context.buku.muted),
         ),
       ],
     );
@@ -171,8 +180,8 @@ class _ClockState extends State<_Clock> {
     final now = AppClock.siteNow();
     final lang = S.of(context).lang;
     return Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-      Text(DateFormat.Hm().format(now), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
-      Text(DateFormat('EEE, d MMM', lang).format(now), style: const TextStyle(color: Colors.white54, fontSize: 12)),
+      Text(DateFormat.Hm().format(now), style: BukuText.mono(context.buku, size: 22, weight: FontWeight.w600)),
+      Text(DateFormat('EEE, d MMM', lang).format(now), style: TextStyle(color: context.buku.muted, fontSize: 14)),
     ]);
   }
 }
@@ -188,12 +197,12 @@ class _SosStrip extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(color: AppColors.sos, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: context.buku.sos, borderRadius: BorderRadius.circular(BukuRadius.card)),
       child: Row(children: [
-        const Icon(Icons.sos_rounded, color: Colors.white),
+        Icon(AppIcons.siren, color: context.buku.sosFg),
         const SizedBox(width: 10),
-        Expanded(child: Text('${s.t('sos.alertsTitle')} · $count', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
-        Text(s.t('lock.subtitle'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
+        Expanded(child: Text('${s.t('sos.alertsTitle')} · $count', style: TextStyle(color: context.buku.sosFg, fontWeight: FontWeight.w600))),
+        Text(s.t('lock.subtitle'), style: TextStyle(color: context.buku.sosFg, fontSize: 14)),
       ]),
     );
   }
@@ -217,17 +226,20 @@ class _LockNotice extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
-      decoration: BoxDecoration(color: const Color(0xFF92400E), borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: context.buku.warnBg, borderRadius: BorderRadius.circular(BukuRadius.card)),
       child: Row(children: [
-        const Icon(Icons.gpp_maybe_outlined, color: Colors.white),
+        Icon(AppIcons.shieldAlert, color: context.buku.warn),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            [s.t('sec.lockedByServer', {'name': notice['name'] ?? ''}), if (detail != null) detail].join(' '),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+            [
+              s.t('sec.lockedByServer', {'name': notice['name'] ?? ''}),
+              if (detail != null) detail
+            ].join(' '),
+            style: TextStyle(color: context.buku.warn, fontWeight: FontWeight.w500),
           ),
         ),
-        IconButton(onPressed: onClose, tooltip: s.t('common.close'), icon: const Icon(Icons.close, color: Colors.white70)),
+        IconButton(onPressed: onClose, tooltip: s.t('common.close'), icon: Icon(AppIcons.x, color: context.buku.muted)),
       ]),
     );
   }
@@ -244,13 +256,13 @@ class _GuardCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Material(
-      color: selected ? AppColors.primary.withValues(alpha: 0.25) : Colors.white.withValues(alpha: 0.05),
+      color: selected ? context.buku.paper : context.buku.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: selected ? AppColors.primary400 : Colors.white.withValues(alpha: 0.08), width: selected ? 2 : 1),
+        borderRadius: BorderRadius.circular(BukuRadius.card),
+        side: BorderSide(color: selected ? context.buku.borderStrong : context.buku.border, width: selected ? 2 : 1),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(BukuRadius.card),
         onTap: onTap,
         child: Opacity(
           opacity: guard.hasPin ? 1 : 0.55,
@@ -259,16 +271,26 @@ class _GuardCard extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Avatar(initials: guard.initials, size: 54, color: guard.isSupervisor ? const Color(0xFF8B9CFF) : const Color(0xFF7DD3FC)),
+                Avatar(initials: guard.initials, size: 54),
                 const SizedBox(height: 10),
                 Flexible(
-                  child: Text(guard.name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, height: 1.2)),
+                  child: Text(guard.name,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: context.buku.text, fontWeight: FontWeight.w600, height: 1.2)),
                 ),
                 const SizedBox(height: 4),
                 if (guard.isSupervisor)
-                  Text(s.t('lock.supervisor'), style: const TextStyle(color: Color(0xFFA5B4FC), fontSize: 12, fontWeight: FontWeight.w600))
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(AppIcons.shieldCheck, size: 18, color: context.buku.text),
+                    const SizedBox(width: 4),
+                    Flexible(
+                        child: Text(s.t('lock.supervisor'),
+                            overflow: TextOverflow.ellipsis, style: TextStyle(color: context.buku.text, fontSize: 16, fontWeight: FontWeight.w600))),
+                  ])
                 else if (guard.employeeId != null)
-                  Text(guard.employeeId!, style: const TextStyle(color: Colors.white38, fontSize: 12)),
+                  Text(guard.employeeId!, style: BukuText.mono(context.buku, size: 14, color: context.buku.muted)),
               ],
             ),
           ),
@@ -284,9 +306,9 @@ class _PickHint extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.touch_app_outlined, size: 44, color: Colors.white.withValues(alpha: 0.3)),
+            Icon(AppIcons.pointer, size: 44, color: context.buku.muted),
             const SizedBox(height: 12),
-            Text(S.of(context).t('lock.subtitle'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54)),
+            Text(S.of(context).t('lock.subtitle'), textAlign: TextAlign.center, style: TextStyle(color: context.buku.muted)),
           ]),
         ),
       );
@@ -304,14 +326,14 @@ class _EmptyRoster extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.group_off_outlined, size: 48, color: Colors.white.withValues(alpha: 0.35)),
+          Icon(AppIcons.userX, size: 48, color: context.buku.muted),
           const SizedBox(height: 14),
-          Text(s.t('lock.empty'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 15, height: 1.45)),
+          Text(s.t('lock.empty'), textAlign: TextAlign.center, style: TextStyle(color: context.buku.muted, fontSize: 15, height: 1.45)),
           const SizedBox(height: 18),
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white24)),
+            style: OutlinedButton.styleFrom(foregroundColor: context.buku.text, side: BorderSide(color: context.buku.borderStrong)),
             onPressed: onSync,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(AppIcons.refreshCw),
             label: Text(s.t('lock.syncRoster')),
           ),
         ]),
@@ -402,14 +424,17 @@ class _PinPanelState extends State<PinPanel> {
     final g = widget.guard;
     final wait = _wait;
     if (!g.hasPin) {
-      return _PanelFrame(guard: g, onCancel: widget.onCancel, child: Text(s.t('lock.noPin'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFCD34D), height: 1.45)));
+      return _PanelFrame(
+          guard: g,
+          onCancel: widget.onCancel,
+          child: Text(s.t('lock.noPin'), textAlign: TextAlign.center, style: TextStyle(color: context.buku.warn, fontSize: 16, height: 1.45)));
     }
     final stale = context.select<DeviceSession, bool>((x) => x.rosterStale);
     return _PanelFrame(
       guard: g,
       onCancel: widget.onCancel,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(s.t('lock.enterPin'), style: const TextStyle(color: Colors.white60)),
+        Text(s.t('lock.enterPin'), style: TextStyle(color: context.buku.muted)),
         const SizedBox(height: 14),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -422,8 +447,8 @@ class _PinPanelState extends State<PinPanel> {
                 height: 14,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: i < _pin.length ? Colors.white : Colors.transparent,
-                  border: Border.all(color: i < 4 ? Colors.white54 : Colors.white24, width: 1.5),
+                  color: i < _pin.length ? context.buku.text : Colors.transparent,
+                  border: Border.all(color: i < 4 ? context.buku.muted : context.buku.borderStrong, width: 1.5),
                 ),
               ),
           ],
@@ -433,14 +458,14 @@ class _PinPanelState extends State<PinPanel> {
           child: Center(
             child: _checking
                 ? Row(mainAxisSize: MainAxisSize.min, children: [
-                    const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70)),
+                    SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: context.buku.muted)),
                     const SizedBox(width: 10),
-                    Text(s.t('lock.checking'), style: const TextStyle(color: Colors.white70)),
+                    Text(s.t('lock.checking'), style: TextStyle(color: context.buku.muted)),
                   ])
                 : Text(
                     wait > 0 ? s.t('lock.tooMany', {'s': wait}) : (_error ?? (stale ? s.t('sec.rosterStale') : '')),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Color(0xFFFCA5A5), fontWeight: FontWeight.w500),
+                    style: TextStyle(color: context.buku.danger, fontSize: 16, fontWeight: FontWeight.w500),
                   ),
           ),
         ),
@@ -465,24 +490,24 @@ class _PanelFrame extends StatelessWidget {
       child: Column(children: [
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: Colors.white60),
+            style: TextButton.styleFrom(foregroundColor: context.buku.muted),
             onPressed: onCancel,
-            icon: const Icon(Icons.arrow_back, size: 18),
+            icon: const Icon(AppIcons.arrowLeft, size: 18),
             label: Text(s.t('common.back')),
           ),
           const Spacer(),
           // MOB-3: an emergency never waits for a PIN — always in view.
           Flexible(
             flex: 3,
-            child: Text(s.t('sec.sosLockHint'), textAlign: TextAlign.right, style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.3)),
+            child: Text(s.t('sec.sosLockHint'), textAlign: TextAlign.right, style: TextStyle(color: context.buku.muted, fontSize: 14, height: 1.3)),
           ),
           const SizedBox(width: 10),
           SosButton(compact: true, asGuard: guard),
         ]),
         const SizedBox(height: 4),
-        Avatar(initials: guard.initials, size: 64, color: guard.isSupervisor ? const Color(0xFF8B9CFF) : const Color(0xFF7DD3FC)),
+        Avatar(initials: guard.initials, size: 64),
         const SizedBox(height: 12),
-        Text(s.t('lock.hello', {'name': guard.name.split(' ').first}), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600)),
+        Text(s.t('lock.hello', {'name': guard.name.split(' ').first}), style: TextStyle(color: context.buku.text, fontSize: 20, fontWeight: FontWeight.w600)),
         const SizedBox(height: 20),
         child,
       ]),
@@ -503,7 +528,7 @@ class _Keypad extends StatelessWidget {
     Widget key(Widget child, VoidCallback? onTap, {Color? bg}) => Padding(
           padding: const EdgeInsets.all(6),
           child: Material(
-            color: bg ?? Colors.white.withValues(alpha: 0.07),
+            color: bg ?? context.buku.surface,
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
@@ -512,7 +537,7 @@ class _Keypad extends StatelessWidget {
             ),
           ),
         );
-    Text digit(String d) => Text(d, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w500));
+    Text digit(String d) => Text(d, style: TextStyle(color: context.buku.text, fontSize: 28, fontWeight: FontWeight.w500));
     return Column(mainAxisSize: MainAxisSize.min, children: [
       for (final row in const [
         ['1', '2', '3'],
@@ -521,9 +546,10 @@ class _Keypad extends StatelessWidget {
       ])
         Row(mainAxisSize: MainAxisSize.min, children: [for (final d in row) key(digit(d), () => onDigit(d))]),
       Row(mainAxisSize: MainAxisSize.min, children: [
-        key(const Icon(Icons.backspace_outlined, color: Colors.white70), onBack, bg: Colors.transparent),
+        key(Icon(AppIcons.delete, color: context.buku.muted), onBack, bg: Colors.transparent),
         key(digit('0'), () => onDigit('0')),
-        key(Icon(Icons.arrow_forward_rounded, color: onOk == null ? Colors.white24 : Colors.white, size: 30), onOk, bg: onOk == null ? Colors.transparent : AppColors.primary),
+        key(Icon(AppIcons.arrowRight, color: onOk == null ? context.buku.borderStrong : context.buku.actionFg, size: 30), onOk,
+            bg: onOk == null ? Colors.transparent : context.buku.action),
       ]),
     ]);
   }
