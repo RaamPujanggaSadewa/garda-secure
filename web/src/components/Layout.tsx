@@ -167,10 +167,10 @@ function UserPanel() {
         <button
           type="button"
           onClick={toggle}
-          aria-label={t('user.menu')}
           {...aria}
           className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
         >
+          <span className="sr-only">{t('user.menu')}: </span>
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-700 text-xs font-semibold text-white ring-1 ring-white/10">
             {initials(user.username)}
           </span>
@@ -317,10 +317,10 @@ function SitePicker() {
         <button
           type="button"
           onClick={toggle}
-          aria-label={`${t('shell.switchSite')}: ${site?.name ?? ''}`}
           {...aria}
           className="flex max-w-[18rem] items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
         >
+          <span className="sr-only">{t('shell.switchSite')}: </span>
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600 ring-1 ring-primary-100">
             <Building2 className="h-4 w-4" aria-hidden="true" />
           </span>
@@ -380,7 +380,7 @@ function LangToggle() {
           key={l}
           type="button"
           aria-pressed={lang === l}
-          aria-label={l === 'id' ? t('lang.id') : t('lang.en')}
+          aria-label={`${l.toUpperCase()} - ${l === 'id' ? t('lang.id') : t('lang.en')}`}
           onClick={() => setLang(l)}
           className={`rounded-md px-2 py-1 text-xs font-semibold uppercase transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
             lang === l ? 'bg-surface text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'

@@ -13,7 +13,7 @@ function LangToggle({ dark = false }: { dark?: boolean }) {
           key={l}
           type="button"
           aria-pressed={lang === l}
-          aria-label={l === 'id' ? t('lang.id') : t('lang.en')}
+          aria-label={`${l.toUpperCase()} - ${l === 'id' ? t('lang.id') : t('lang.en')}`}
           onClick={() => setLang(l)}
           className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase transition-colors ${
             lang === l ? (dark ? 'bg-white text-ink-900' : 'bg-surface text-gray-900 shadow-card') : dark ? 'text-white/75 hover:text-white' : 'text-gray-600 hover:text-gray-900'
