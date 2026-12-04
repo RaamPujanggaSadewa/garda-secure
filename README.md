@@ -26,6 +26,9 @@ garda-secure/
 - Operations (install, certificates, Keycloak/MFA, backups + restore drill, deploy/rollback, monitoring): [docs/runbook.md](docs/runbook.md)
 - Working in this repo (incl. multi-agent rules): [CLAUDE.md](CLAUDE.md), [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md)
 - Latest audit: [docs/audit-2026-10.md](docs/audit-2026-10.md)
+- Tamper evidence (hash chain, signed heads, proof pack): [docs/tamper-evidence/](docs/tamper-evidence/), how to verify an export: [docs/chain-verification.md](docs/chain-verification.md) ([ID](docs/chain-verification.id.md))
+- UI: [web/DESIGN.md](web/DESIGN.md) (web design system), [docs/glossary.md](docs/glossary.md) (UI wording, EN/ID)
+- Maintenance and dependency policy: [docs/maintenance.md](docs/maintenance.md); load test: [docs/load-test.md](docs/load-test.md)
 
 ## Quick Start
 
@@ -97,7 +100,7 @@ Deploy secrets, environment protection and rollback: [docs/runbook.md](docs/runb
 | Object Storage | S3-compatible (Silo — maintained MinIO fork): photos, backups |
 | Cache / Queue | Redis 7 |
 | Web Frontend | React 18 + Vite + TanStack Query |
-| Mobile App | Flutter 3.24 |
+| Mobile App | Flutter 3.47 (Dart 3.13), pinned in `ci-mobile.yml` |
 | Reverse Proxy | nginx 1.30 (TLS, CSP, rate limits) |
 | Monitoring | Prometheus + Alertmanager + Grafana, node/cAdvisor/Postgres/Redis/blackbox exporters |
 | Backups | pg_dump to object storage + encrypted off-site restic copy |

@@ -9,13 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| TAQ-53 UI revamp T11: guard home, patrol and scan-success screens | mokhataq/taq-53-mobile-screens | 2026-12-02 | mobile home, patrol, scanner result, PIN; stacked on TAQ-52 (#92); D-085 |
-| TAQ-52 UI revamp T10: mobile shared widgets and icons | mokhataq/taq-52-mobile-widgets | 2026-12-02 | mobile/lib/shared/widgets, theme/app_icons.dart; stacked on TAQ-51 (#78); D-084 |
-| TAQ-51 UI revamp T9: mobile theme foundation (Buku Jaga light+dark, IBM Plex) | mokhataq/taq-51-mobile-theme | 2026-12-01 | mobile/lib/theme, pubspec, fonts; TAQ-52/53 follow |
-| TAQ-43 UI revamp T1: design tokens and theme foundation (web) | mokhataq/taq-43-tokens | 2026-11-23 | tailwind.config.ts, index.css, web/DESIGN.md only |
-| TAQ-44 UI revamp T2: IBM Plex Sans + Mono (web) | mokhataq/taq-44-plex-fonts | 2026-12-01 | index.css, tailwind.config.ts, web/DESIGN.md, package.json |
-| TAQ-59 UI revamp T14: dark mode toggle, token surfaces, 360px checks (web) | mokhataq/taq-59 | 2026-12-02 | web only; D-081; PR #90 |
-| TAQ-57 signer and chain hardening follow-ups, PR B (retention, proof pack, export log page) | mokhataq/taq-57 | 2026-12-01 | PR A merged (#80); no migration |
+| *(nothing claimed - all earlier rows are merged, see Done)* | | | |
 
 ## Migration numbers
 
@@ -33,10 +27,10 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | 010 | sos_unverified_ack (`sos_alerts.unverified_ack_by/at`) | `muhamhad-pc1/claude-verify` | pushed |
 | 011 | record_chain (per-site hash chain, TAQ-17) | `mikbalt/taq-17-chain` | pushed |
 | 012 | flag_reviews (TAQ-21) | `mikbalt/guard-fraud` | pushed |
-| 013 | signed_heads, keyring, owner/runtime role split (TAQ-56) | `mikbalt/taq-56-signer` | in review |
-| 014 | chain_export (`chain_record_canonical`, chain time index; TAQ-18) | `mikbalt/taq-18-verify` | in review |
-| 015 | export_audit (TAQ-58) | `mokhataq/taq-58` | in review |
-| 016 | role_append_only (TAQ-57) | `mokhataq/taq-57` | in review |
+| 013 | signed_heads, keyring, owner/runtime role split (TAQ-56) | `mikbalt/taq-56-signer` | pushed |
+| 014 | chain_export (`chain_record_canonical`, chain time index; TAQ-18) | `mikbalt/taq-18-verify` | pushed |
+| 015 | export_audit (TAQ-58) | `mokhataq/taq-58` | pushed |
+| 016 | role_append_only (TAQ-57) | `mokhataq/taq-57` | pushed |
 | 017 | *(next free)* | | |
 
 ## Milestones (PRD §11)
@@ -98,6 +92,9 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| UI revamp (web): design tokens (TAQ-43, #61), IBM Plex fonts (TAQ-44, #77), flat icons (TAQ-45, #79), flat cards (TAQ-46, #83), muted status badges (TAQ-47, #84), Evidence block (TAQ-48, #85), action-first dashboard (TAQ-49, #86), visual pass (#88), glossary and banned-word tests (TAQ-54, #89), dark mode toggle + 360 px (TAQ-59, #90; D-081), copy fixes (TAQ-55, #91) | `mokhataq/*` | 2026-12-02 | see PRs |
+| UI revamp (mobile): Buku Jaga theme (TAQ-51, #78; D-083), shared widgets and Lucide icons (TAQ-52, #92; D-084), guard home / patrol / scan-success screens (TAQ-53, #93; D-085) | `mokhataq/*` | 2026-12-02 | see PRs |
+| Signer and chain follow-ups: PR A hardening (#80), PR B retention, proof pack, export log page (TAQ-57, #87); no migration | `mokhataq/taq-57` | 2026-12-02 | #80, #87 |
 | Tamper-evidence docs and demo: one-page explainer (EN/ID), claims table with evidence, `docs/tamper-evidence/demo/demo.sh` (seed, export, VALID, edit caught, tampered bundle) (TAQ-23) | mokhataq/taq-23 | 2026-11-27 | docs/tamper-evidence/. Stacked on #68 (merge after it). Open: which claims sales may use; strict `--expect-*` demo only from the day after seeding |
 | Signed monthly proof-pack PDF per site and month: summaries, chain head, newest signed head, key fingerprint, verification steps on the last page (EN/ID), UNSIGNED TAIL notice; web Reports -> Proof pack; scheduled `proof_packs` job; no migration (D-074, TAQ-20; stacked on #67) | `mokhataq/taq-20` | 2026-11-27 | this PR |
 | Backend: per-site hash chain over attendance, scan and incident records, migration 011, `FirstChainBreak` (D-069, TAQ-17; verification endpoint is TAQ-18) | `mikbalt/taq-17-chain` | 2026-11-26 | this PR |
