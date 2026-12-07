@@ -1,5 +1,5 @@
-# Build stage — Node 22 LTS
-FROM node:22.23-alpine AS builder
+# Build stage — Node 24 LTS
+FROM node:24.23-alpine AS builder
 
 WORKDIR /app
 

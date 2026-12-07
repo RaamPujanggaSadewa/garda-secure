@@ -9,7 +9,6 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| TAQ-40, first upgrade only: Node 24 (CI + web image) | `mikbalt/taq-40-node24` | 2026-12-08 | one PR into `init`; the other upgrades in TAQ-40 stay unclaimed; no migration |
 | TAQ-25 build: design PR 0 (incident photo kind; `/audit` for site-limited users) and PR 1 (`Scope` refactor, route-matrix test) | `mokhataq/taq-25-build` | 2026-12-08 | [design](docs/design-taq-25-multi-client.md) s.7; design merged (#101); no migration |
 
 ## Migration numbers
@@ -48,7 +47,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 ## Backlog (unclaimed)
 
-Planned major upgrades (Node 24, React 19, Vite 8, Zod 4, Tailwind 4, Flutter, Redis 8, Grafana 13): see [docs/maintenance.md](docs/maintenance.md).
+Planned major upgrades (React 19, Vite 8, Zod 4, Tailwind 4, Flutter, Redis 8, Grafana 13): see [docs/maintenance.md](docs/maintenance.md).
 
 Audit 2026-11-21 (`muhamhad-pc1/claude-verify`; read-only audit by three agents, fixed items are in Done) - open findings, most severe first
 - [ ] **infra, high** `infra/backup-offsite/offsite.sh:62-70`: `ensure_repo` runs `restic init` whenever the repo is unreadable. With the off-site disk not mounted it silently creates a new repo on the system disk and reports success. Fix: never init during `backup`; fail when `/repo` is not a mountpoint or has no marker. Needs Docker + restic to test.
@@ -93,6 +92,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| Web toolchain on Node 24 LTS: `ci-web.yml`, web builder image, `@types/node` (D-091, first upgrade of TAQ-40; React, Vite/Zod/Tailwind, Flutter, Redis, Grafana stay open) | `mikbalt/taq-40-node24` | 2026-12-08 | this PR |
 | Mobile dark mode: setup, pending, incident, defect and visitor screens and the setup dialogs on theme tokens (D-090, TAQ-63). Follow-up: clock-in, outbox, SOS alerts and tablet info still use `AppColors`; not yet seen on a device or emulator | `mokhataq/taq-63` | 2026-12-07 | this PR (in review) |
 | Unpinned new-key warning printed in the proof-pack PDF and shown on Reports -> Proof pack; no migration (D-089, TAQ-64) | `mikbalt/margate` | 2026-12-07 | this PR |
 | Per-record chain hash and check state in the web Evidence block: `GET .../chain` for attendance, scan, incident; no migration (D-086, TAQ-60) | `mikbalt/undine` | 2026-12-07 | #96 (in review) |
