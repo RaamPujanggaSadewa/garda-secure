@@ -55,6 +55,10 @@ I1 and I2 are checked when a client is created as well as on site writes. Stored
 `VENDOR_REALM` or `KEYCLOAK_REALMS`) is logged as an error at startup and **never stops the API**, which would stop SOS
 for every client; the access table below fails closed for the affected users.
 
+One case the table cannot cover: `VENDOR_REALM` set to a client's own realm would give that client's staff every site of
+every client. So **if `VENDOR_REALM` equals any client's `home_realm`, active or not, the API and the worker treat it as
+unset** for access, push and `/clients` (there is no "Realm V" row), and log the error.
+
 ### Who may write the binding
 
 Only an **unrestricted V admin** (role `admin`, no `sites` claim) chooses a client:
@@ -242,7 +246,9 @@ sites and records carrying a unique marker string:
    `by-client` and `client_org_id`; a dedicated-realm admin naming another client; reassignment A → NULL → B on a site
    that has only a visitor log; `PUT /sites/:id` without any client field leaves it set; disabling an unbound V
    `client-readonly` user succeeds; offboarding a client and removing its realm from `KEYCLOAK_REALMS` still starts the
-   API; a tablet or shift on a site of an inactive client is refused.
+   API; a tablet or shift on a site of an inactive client is refused; with `VENDOR_REALM` set to a client's `home_realm`
+   (active and inactive), that realm's staff see only their own realm, get no other realm's push, and `/clients` answers
+   `clients_disabled`.
 7. **Evidence.** Seed at schema 16, save chain tables, signed heads and a bundle; apply 017: tables byte-identical,
    `chain_first_break` empty, the old bundle still verifies, a new export verifies. Repeat after the down script.
 8. **Keycloak** (`keycloak-smoke.sh`, `ci-e2e-stack.yml`): the claim is in the token with both values when two are set, a
@@ -263,6 +269,19 @@ queries, push, devices, audit, binding writers.
 | 5 | **Client logins:** Keycloak attribute and mapper, `/users` writes with I4/I5, field rules of B on the server (JSON, CSV/XLSX, recap; push and e-mail bodies too if B(3)), second factor of I (`MFA_ROLES` in `keycloak-config.sh`, `kcadmin.StaffRoles`, and `keycloak-smoke.sh`, which logs a `client-readonly` user in without OTP today), the rollback check script | **B and I** |
 | 6 | Web: clients screen, site and user pickers, per-client realm link, demo mock, i18n | B, H |
 | 7 | Enable guide; rehearsal of enable and rollback on the Docker stack | none |
+
+### Build notes
+
+- A failing `VENDOR_REALM` / `PLATFORM_ADMIN_REALMS` config check **refuses to start**; stored-data errors only log.
+- A logged I1/I2 or vendor-realm error is easy to miss: also raise it as a metric or ops alert.
+- `updatePushAudience` (`handler/users.go`) writes `client_org_id` and `all_client_sites` by the same rule as the request
+  path, and the refresh fingerprint includes `all_client_sites` as well.
+- "Staff" in the access table means `admin`, `supervisor` or `hr`. Test 4 covers the `client-readonly` narrowing of the
+  last row for both API and push.
+- Step 0 (b) and (d) accounts in a dedicated realm are out of reach of a V admin's `/users` (own realm only): use that
+  realm's admin or the console, then delete their `push_users` rows.
+- Disabling a whole realm also locks out the vendor's accounts there: do it after the sites are deactivated and the
+  tablets have synced and been revoked.
 
 TAQ-26, 27, 28 and 31 build on `client_org_id` and `Scope`. TAQ-30 and 33 are not covered here: a guard still has one
 `site_id` (`middleware/device.go` `ResolveGuard` requires it to match the tablet).
