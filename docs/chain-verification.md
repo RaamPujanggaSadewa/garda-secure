@@ -176,6 +176,8 @@ pin it, the old key still counts**, so heads that anyone holding the old key sig
 - `garda-verify` prints `WARNING: untrusted new_epoch present: epoch N key <fingerprint> ...` on stderr and at the end of its
   report (`key_warnings` and `unpinned_keys` with `--json`).
 - The online check adds `summary.warning` (`unpinned_new_key`) and `summary.warning_message`.
+- The monthly proof pack prints the warning on its first page, and the web shows it after you download the pack. The pack
+  takes no pins, so it keeps warning after you have pinned the key. A copy kept before this was added has no warning.
 
 The warning changes neither the result nor the exit code, so do not rely on exit 0 alone. **Confirm the new fingerprint out of
 band** (from the vendor, by a channel that is not this server or the bundle), then add it as a `--pin` (`pin=`) beside any

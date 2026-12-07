@@ -144,7 +144,7 @@ export async function apiGet<T>(path: string, params: Params = {}): Promise<T> {
  * `<a href>` cannot send the Authorization header. The file is handed to the
  * browser as a `blob:` URL (WEB-9).
  */
-export async function downloadFile(path: string, params: Params, fallbackName: string): Promise<string | undefined> {
+export async function downloadFile(path: string, params: Params, fallbackName: string): Promise<{ status: string; unpinnedKeys?: string } | undefined> {
   const res = await apiClient.get<Blob>(path, { params: cleanParams(params), responseType: 'blob' })
   const disposition = String(res.headers['content-disposition'] ?? '')
   const match = /filename="?([^";]+)"?/i.exec(disposition)
@@ -158,7 +158,8 @@ export async function downloadFile(path: string, params: Params, fallbackName: s
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
   const status = res.headers['x-proofpack-status']
-  return typeof status === 'string' && status ? status : undefined
+  const keys = res.headers['x-proofpack-unpinned-keys']
+  return typeof status === 'string' && status ? { status, unpinnedKeys: typeof keys === 'string' && keys ? keys : undefined } : undefined
 }
 
 /** Parses a blob error body (downloads use responseType blob). */

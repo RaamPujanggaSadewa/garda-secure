@@ -15,5 +15,6 @@ export const proofpackId: Record<keyof typeof proofpackEn, string> = {
   'pp.bundle': 'Unduh berkas ekspor (ZIP)',
   'pp.bundleHint': 'Berkas yang diperiksa pembaca dengan garda-verify. Isinya catatan bulan itu, jadi bagikan hanya kepada yang boleh melihatnya.',
   'pp.unsigned': 'Bila PDF menulis UNSIGNED TAIL, belum ada tanda tangan setelah bulan berakhir yang mencakup catatan terakhir. Buat lagi setelah tanda tangan berikutnya; tidak pernah ditampilkan sebagai terverifikasi penuh.',
+  'pp.newKey': 'Ada kunci tanda tangan baru yang belum dikenal ({keys}). Selama Anda belum mem-pin kunci itu, kunci lama masih berlaku. Pastikan sidik jari baru lewat jalur lain, bukan dari server ini, lalu tambahkan sebagai pin di samping pin yang sudah ada.',
   'pp.openMonth': 'Bulan ini belum selesai, jadi paket belum bisa ditandatangani setelah akhir bulan.',
 }

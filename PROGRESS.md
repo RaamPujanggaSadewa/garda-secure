@@ -9,7 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| TAQ-64 unpinned new-key warning in web and proof-pack PDF | `mikbalt/margate` | 2026-12-07 | |
+| *(nothing claimed - all earlier rows are merged, see Done)* | | | |
 
 ## Migration numbers
 
@@ -92,6 +92,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| Unpinned new-key warning printed in the proof-pack PDF and shown on Reports -> Proof pack; no migration (D-089, TAQ-64) | `mikbalt/margate` | 2026-12-07 | this PR |
 | Per-record chain hash and check state in the web Evidence block: `GET .../chain` for attendance, scan, incident; no migration (D-086, TAQ-60) | `mikbalt/undine` | 2026-12-07 | #96 (in review) |
 | UI revamp (web): design tokens (TAQ-43, #61), IBM Plex fonts (TAQ-44, #77), flat icons (TAQ-45, #79), flat cards (TAQ-46, #83), muted status badges (TAQ-47, #84), Evidence block (TAQ-48, #85), action-first dashboard (TAQ-49, #86), visual pass (#88), glossary and banned-word tests (TAQ-54, #89), dark mode toggle + 360 px (TAQ-59, #90; D-081), copy fixes (TAQ-55, #91) | `mokhataq/*` | 2026-12-02 | see PRs |
 | UI revamp (mobile): Buku Jaga theme (TAQ-51, #78; D-083), shared widgets and Lucide icons (TAQ-52, #92; D-084), guard home / patrol / scan-success screens (TAQ-53, #93; D-085) | `mokhataq/*` | 2026-12-02 | see PRs |

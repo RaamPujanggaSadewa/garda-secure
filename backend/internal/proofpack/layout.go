@@ -170,6 +170,9 @@ func Compose(d *Data, lang string) *Layout {
 			l.banner(fmt.Sprintf(w.notProven, orDash(c.Detail, c.VerifyStatus)), "warn")
 		}
 	}
+	if len(c.UnpinnedKeys) > 0 {
+		l.banner(fmt.Sprintf(w.newKey, c.UnpinnedList()), "warn")
+	}
 	if d.MonthOpen {
 		l.banner(fmt.Sprintf(w.monthOpen, d.Generated.Format("2006-01-02")), "info")
 	}

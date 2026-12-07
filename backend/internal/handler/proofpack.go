@@ -36,6 +36,8 @@ func packLang(c *fiber.Ctx, def string) (string, error) {
 // database; stored=true returns the copy the scheduled job kept instead
 // (404 proof_pack_not_kept when there is none). X-Proofpack-Status says
 // signed, unsigned_tail, failed, not_proven or no_activity.
+// X-Proofpack-Unpinned-Keys is set, beside any status, when the keyring has a new
+// signing key (TAQ-64, D-087).
 func (h *Handler) proofPack(c *fiber.Ctx) error {
 	site, err := h.siteFor(c, c.Params("id"))
 	if err != nil {
@@ -101,7 +103,7 @@ func (h *Handler) proofPack(c *fiber.Ctx) error {
 		return h.fail(c, err)
 	}
 	// An unsigned pack made now is an open copy too: it never downloads under the final's name.
-	return sendPack(c, pdf, string(data.Chain.Status), packDisposition(site.ID, month, lang, data.Chain.Status == proofpack.StatusSigned))
+	return sendPack(c, pdf, string(data.Chain.Status), data.Chain.UnpinnedList(), packDisposition(site.ID, month, lang, data.Chain.Status == proofpack.StatusSigned))
 }
 
 // storedPack returns the copy the scheduler kept, with the status it was kept with: the final
@@ -114,7 +116,7 @@ func (h *Handler) storedPack(c *fiber.Ctx, site *model.Site, from, to time.Time,
 	}
 	defer release()
 	for _, key := range []string{proofpack.KeyFinal(siteID, month), proofpack.KeyOpen(siteID, month)} {
-		data, status, ok, err := h.Storage.GetPack(c.Context(), h.Cfg.MinioBucketBackups, key, 32<<20)
+		data, status, unpinned, ok, err := h.Storage.GetPack(c.Context(), h.Cfg.MinioBucketBackups, key, 32<<20)
 		if err != nil {
 			return h.fail(c, err)
 		}
@@ -129,7 +131,7 @@ func (h *Handler) storedPack(c *fiber.Ctx, site *model.Site, from, to time.Time,
 		}
 		// The copy kept before the month was proven carries ".open" in its name, so it is never
 		// mistaken for the final signed copy (or for a pack made now) once it is saved.
-		return sendPack(c, data, status, packDisposition(siteID, month, lang, status == "signed"))
+		return sendPack(c, data, status, unpinned, packDisposition(siteID, month, lang, status == "signed"))
 	}
 	return h.fail(c, &service.Error{Status: fiber.StatusNotFound, Code: "proof_pack_not_kept", Msg: "no proof pack was kept for that month"})
 }
@@ -151,10 +153,13 @@ func packDisposition(siteID, month, lang string, final bool) string {
 // storedSlots bounds the stored-pack reads (up to 32 MB each) at the same time.
 var storedSlots = make(chan struct{}, 2)
 
-func sendPack(c *fiber.Ctx, pdf []byte, status, disposition string) error {
+func sendPack(c *fiber.Ctx, pdf []byte, status, unpinned, disposition string) error {
 	c.Set(fiber.HeaderContentType, "application/pdf")
 	c.Set(fiber.HeaderContentDisposition, disposition)
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	c.Set("X-Proofpack-Status", status)
+	if unpinned != "" {
+		c.Set("X-Proofpack-Unpinned-Keys", unpinned)
+	}
 	return c.Send(pdf)
 }

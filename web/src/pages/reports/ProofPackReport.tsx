@@ -27,7 +27,7 @@ function monthEnd(month: string): string {
  */
 export function ProofPackReport({ site }: { site: Site }) {
   const { t, lang } = useI18n()
-  const [last, setLast] = useState<{ status: string; kind: Busy } | null>(null)
+  const [last, setLast] = useState<{ status: string; unpinnedKeys?: string; kind: Busy } | null>(null)
   const onError = useDownloadErrorToast()
   const current = monthIn(site.timezone)
   const [month, setMonth] = useState(addMonths(current, -1))
@@ -43,7 +43,7 @@ export function ProofPackReport({ site }: { site: Site }) {
         await downloadFile(`/sites/${site.id}/chain/export`, { from: `${month}-01`, to: monthEnd(month) }, `garda-chain-${site.id.split('-')[0]}-${month}-01_${monthEnd(month)}.zip`)
       } else {
         const st = await downloadFile(`/sites/${site.id}/proof-pack`, { month, lang: pickedLang || undefined, stored: kind === 'kept' ? 'true' : undefined }, `proof-pack-${month}${kind === 'kept' ? '.open' : ''}.pdf`)
-        setLast(st ? { status: st, kind } : null)
+        setLast(st ? { ...st, kind } : null)
       }
     } catch (err) {
       await onError(err)
@@ -72,6 +72,11 @@ export function ProofPackReport({ site }: { site: Site }) {
           </Badge>
           {last.kind === 'kept' && last.status !== 'signed' && <span className="text-xs text-gray-600">{t('pp.status.open')}</span>}
         </p>
+      )}
+      {last?.unpinnedKeys && (
+        <div role="alert" className="break-words">
+          <Notice tone="warn">{t('pp.newKey', { keys: last.unpinnedKeys })}</Notice>
+        </div>
       )}
       {month >= current && <Notice tone="info">{t('pp.openMonth')}</Notice>}
       <ul className="mt-4 space-y-4">

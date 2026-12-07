@@ -22,20 +22,20 @@ import (
 type PackStore interface {
 	Exists(ctx context.Context, bucket, key string) (bool, error)
 	// PutNew writes once (storage.ErrExists when the key is taken).
-	PutNew(ctx context.Context, bucket, key string, data []byte, status string) error
+	PutNew(ctx context.Context, bucket, key string, data []byte, status, unpinned string) error
 	// Put replaces.
-	Put(ctx context.Context, bucket, key string, data []byte, status string) error
+	Put(ctx context.Context, bucket, key string, data []byte, status, unpinned string) error
 }
 
 // objectStore adapts the MinIO client.
 type objectStore struct{ *storage.Client }
 
-func (o objectStore) PutNew(ctx context.Context, bucket, key string, data []byte, status string) error {
-	return o.PutPack(ctx, bucket, key, data, status, false)
+func (o objectStore) PutNew(ctx context.Context, bucket, key string, data []byte, status, unpinned string) error {
+	return o.PutPack(ctx, bucket, key, data, status, unpinned, false)
 }
 
-func (o objectStore) Put(ctx context.Context, bucket, key string, data []byte, status string) error {
-	return o.PutPack(ctx, bucket, key, data, status, true)
+func (o objectStore) Put(ctx context.Context, bucket, key string, data []byte, status, unpinned string) error {
+	return o.PutPack(ctx, bucket, key, data, status, unpinned, true)
 }
 
 // PackMaxEntries bounds the chain read of one month, as the export endpoint does; tests lower it.
@@ -154,7 +154,7 @@ func (s *Scheduler) packSite(ctx context.Context, store PackStore, site *model.S
 	}
 	status := string(data.Chain.Status)
 	if data.Chain.Status == proofpack.StatusSigned {
-		err := store.PutNew(ctx, bucket, proofpack.KeyFinal(site.ID, month), pdf, status)
+		err := store.PutNew(ctx, bucket, proofpack.KeyFinal(site.ID, month), pdf, status, data.Chain.UnpinnedList())
 		switch {
 		case errors.Is(err, storage.ErrExists):
 			return nil
@@ -165,7 +165,7 @@ func (s *Scheduler) packSite(ctx context.Context, store PackStore, site *model.S
 		in := row("status "+status+" (final copy kept)", len(pdf))
 		return repository.InsertExportAudit(ctx, s.pool, in)
 	}
-	if err := store.Put(ctx, bucket, openKey, pdf, status); err != nil {
+	if err := store.Put(ctx, bucket, openKey, pdf, status, data.Chain.UnpinnedList()); err != nil {
 		failed("store")
 		return err
 	}

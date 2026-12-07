@@ -59,14 +59,14 @@ describe('ProofPackReport', () => {
 
 describe('ProofPackReport status chip', () => {
   it('shows the status the server sent with the file', async () => {
-    downloadFile.mockReset().mockResolvedValue('unsigned_tail')
+    downloadFile.mockReset().mockResolvedValue({ status: 'unsigned_tail' })
     setup()
     fireEvent.click(screen.getByRole('button', { name: /kept copy|salinan tersimpan/i }))
     expect(await screen.findByRole('status')).toHaveTextContent(/unsigned tail|ekor belum/i)
   })
 
   it('explains the open copy only for the kept copy, and clears the chip when the month changes', async () => {
-    downloadFile.mockReset().mockResolvedValue('unsigned_tail')
+    downloadFile.mockReset().mockResolvedValue({ status: 'unsigned_tail' })
     setup()
     fireEvent.click(screen.getByRole('button', { name: /proof pack \(PDF\)|paket bukti \(PDF\)/i }))
     expect(await screen.findByRole('status')).toHaveTextContent(/unsigned tail|ekor belum/i)
@@ -75,5 +75,30 @@ describe('ProofPackReport status chip', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/open\.pdf/))
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en' } })
     expect(screen.queryByRole('status')).toBeNull()
+  })
+})
+
+describe('ProofPackReport unpinned new-key warning', () => {
+  const key = 'ab'.repeat(32)
+  const pdf = () => screen.getByRole('button', { name: /proof pack \(PDF\)|paket bukti \(PDF\)/i })
+
+  it('warns with the fingerprint when the server found an unpinned new key, and keeps the status', async () => {
+    downloadFile.mockReset().mockResolvedValue({ status: 'signed', unpinnedKeys: key })
+    setup()
+    fireEvent.click(pdf())
+    const warning = await screen.findByRole('alert')
+    expect(warning).toHaveTextContent(/unknown new signing key|kunci tanda tangan baru yang belum dikenal/i)
+    expect(warning).toHaveTextContent(key)
+    expect(screen.getByRole('status')).toHaveTextContent(/signed|ditandatangani/i)
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows no warning when every key is pinned (no header)', async () => {
+    downloadFile.mockReset().mockResolvedValue({ status: 'signed' })
+    setup()
+    fireEvent.click(pdf())
+    await screen.findByRole('status')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

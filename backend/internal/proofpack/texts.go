@@ -38,7 +38,7 @@ type words struct {
 	limits                     []string
 	unsignedAgain              string
 	figuresNote, chainChanged  string
-	unverified                 string
+	unverified, newKey         string // newKey: %s = fingerprints
 	reasonNoHead, reasonTail   string
 	reasonOld, reasonOther     string
 }
@@ -107,6 +107,7 @@ var en = words{
 	},
 	figuresNote: "These figures come from the database as of %s; they are not signed.", chainChanged: "Records changed again after this month",
 	unverified:   "UNVERIFIED RECORDS. %d records changed again after this month, so their text cannot be checked against the signatures. Do NOT treat this pack as fully verified. Export again to include the later change.",
+	newKey:       "WARNING: An unknown new signing key exists (%s). Until you pin it, the old key still counts. Confirm the new fingerprint out of band, not from this server, then add it as a pin beside any pin you already have.",
 	reasonNoHead: "no signature at all yet", reasonTail: "records after the newest signature", reasonOld: "the newest signature is older than the end of the month", reasonOther: "the signatures do not cover the whole month",
 	unsignedAgain: "This pack has an UNSIGNED TAIL: run the check again on a file exported after the next signature. Exit code 7 is expected until then.",
 }
@@ -173,6 +174,7 @@ var id = words{
 	},
 	figuresNote: "Angka-angka ini berasal dari basis data per %s; tidak ditandatangani.", chainChanged: "Catatan yang berubah lagi setelah bulan ini",
 	unverified:   "CATATAN BELUM TERVERIFIKASI. %d catatan berubah lagi setelah bulan ini, sehingga isinya tidak bisa diperiksa terhadap tanda tangan. JANGAN anggap paket ini sudah terverifikasi penuh. Ekspor lagi agar perubahan itu ikut.",
+	newKey:       "PERINGATAN: Ada kunci tanda tangan baru yang belum dikenal (%s). Selama Anda belum mem-pin kunci itu, kunci lama masih berlaku. Pastikan sidik jari baru lewat jalur lain, bukan dari server ini, lalu tambahkan sebagai pin di samping pin yang sudah ada.",
 	reasonNoHead: "belum ada tanda tangan sama sekali", reasonTail: "ada catatan setelah tanda tangan terbaru", reasonOld: "tanda tangan terbaru lebih tua dari akhir bulan", reasonOther: "tanda tangan tidak mencakup seluruh bulan",
 	unsignedAgain: "Paket ini punya UNSIGNED TAIL: jalankan pemeriksaan lagi dengan berkas yang diekspor setelah tanda tangan berikutnya. Kode keluar 7 wajar sampai saat itu.",
 }

@@ -5,6 +5,7 @@ package integration
 import (
 	"bytes"
 	"context"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/securepatrol/backend/internal/chainproof"
 	"github.com/securepatrol/backend/internal/handler"
 	"github.com/securepatrol/backend/internal/jobs"
 	"github.com/securepatrol/backend/internal/model"
@@ -31,10 +33,11 @@ type memStore struct {
 	mu     sync.Mutex
 	objs   map[string][]byte
 	status map[string]string
+	warned map[string]string // unpinned new keys kept with the pack
 }
 
 func newMemStore() *memStore {
-	return &memStore{objs: map[string][]byte{}, status: map[string]string{}}
+	return &memStore{objs: map[string][]byte{}, status: map[string]string{}, warned: map[string]string{}}
 }
 
 func (m *memStore) Exists(_ context.Context, _, key string) (bool, error) {
@@ -44,20 +47,20 @@ func (m *memStore) Exists(_ context.Context, _, key string) (bool, error) {
 	return ok, nil
 }
 
-func (m *memStore) PutNew(_ context.Context, _, key string, data []byte, status string) error {
+func (m *memStore) PutNew(_ context.Context, _, key string, data []byte, status, unpinned string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, ok := m.objs[key]; ok {
 		return storage.ErrExists
 	}
-	m.objs[key], m.status[key] = data, status
+	m.objs[key], m.status[key], m.warned[key] = data, status, unpinned
 	return nil
 }
 
-func (m *memStore) Put(_ context.Context, _, key string, data []byte, status string) error {
+func (m *memStore) Put(_ context.Context, _, key string, data []byte, status, unpinned string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.objs[key], m.status[key] = data, status
+	m.objs[key], m.status[key], m.warned[key] = data, status, unpinned
 	return nil
 }
 
@@ -580,5 +583,60 @@ func TestProofPackSignedCopyIsNotReplacedByALateUnsignedRun(t *testing.T) {
 	}
 	if store.statusOf(open) != "" {
 		t.Fatalf("an open copy %q was written next to the signed final copy", store.statusOf(open))
+	}
+}
+
+// A new key nobody pinned is printed in the pack and sent beside the download,
+// fresh and kept; the status stays what it was (TAQ-64).
+func TestProofPackWarnsAboutAnUnpinnedNewEpoch(t *testing.T) {
+	s, key := newSigner(t)
+	t.Cleanup(func() { resetKeyring(t) })
+	e := newEnv(t)
+	site := packSite(t, e, "pack new epoch")
+	admin := e.web(realm4, "pack-epoch-admin", "admin")
+	signAt(t, s, site.site, nextMonthStart())
+	get := func(lang string) (string, http.Header) {
+		code, hdr, body := e.raw("GET", packURL(site.site, thisMonth(), "&lang="+lang), admin, nil)
+		if code != 200 {
+			t.Fatalf("pack: %d %s", code, body)
+		}
+		return strings.Join(strings.Fields(pdfText(t, body)), ""), hdr // the extractor drops word gaps
+	}
+	text, before := get("en")
+	if before.Get("X-Proofpack-Unpinned-Keys") != "" || strings.Contains(text, "newsigningkey") {
+		t.Fatalf("warning without a new key: %v", before)
+	}
+
+	next := newKey(t) // self-signed: anyone who can write the keyring can add such a row
+	if err := signer.NewEpoch(context.Background(), e.pool, next, "forged", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for lang, want := range map[string]string{"en": "Anunknownnewsigningkeyexists", "id": "kuncitandatanganbaruyangbelumdikenal"} {
+		text, hdr := get(lang)
+		if !strings.Contains(text, want) || hdr.Get("X-Proofpack-Unpinned-Keys") != pubID(next) || hdr.Get("X-Proofpack-Status") != before.Get("X-Proofpack-Status") {
+			t.Fatalf("%s: warning %v, headers %v", lang, strings.Contains(text, want), hdr)
+		}
+	}
+
+	b, err := chainproof.Export(context.Background(), e.pool, site.site, "UTC", nextMonthStart().AddDate(0, -1, 0), nextMonthStart(), time.Now(), 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := proofpack.Collect(context.Background(), e.pool, siteOf(t, e, site.site), thisMonth(), b, time.Now(), pubID(key), pubID(next))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Chain.UnpinnedKeys) != 0 || strings.Contains(proofpack.Compose(d, "en").Text(), "new signing key") {
+		t.Fatalf("pinned: %v", d.Chain.UnpinnedKeys)
+	}
+
+	// The copy the scheduler keeps carries the warning for the download.
+	store := newMemStore()
+	if err := e.sched.RunProofPacks(context.Background(), store, nextMonthStart().Add(8*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	kept := store.keysOf(site.site)
+	if len(kept) != 1 || store.warned[kept[0]] != pubID(next) {
+		t.Fatalf("kept copy: %v %v", kept, store.warned)
 	}
 }

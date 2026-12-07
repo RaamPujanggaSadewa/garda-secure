@@ -136,6 +136,9 @@ lolos pada pemeriksaan Anda. Kedua pemeriksaan memberi tahu:
 - `garda-verify` menulis `WARNING: untrusted new_epoch present: epoch N key <sidik jari> ...` di stderr dan di akhir
   laporannya (`key_warnings` dan `unpinned_keys` dengan `--json`). Teks peringatannya berbahasa Inggris.
 - Pemeriksaan online menambahkan `summary.warning` (`unpinned_new_key`) dan `summary.warning_message`.
+- Paket bukti bulanan mencetak peringatan di halaman pertama, dan web menampilkannya setelah Anda mengunduh paket. Paket
+  tidak menerima pin, jadi tetap memperingatkan walaupun Anda sudah mem-pin kunci itu. Salinan yang disimpan sebelum fitur
+  ini ada tidak memuat peringatan.
 
 Peringatan ini tidak mengubah hasil maupun kode keluar, jadi jangan hanya mengandalkan kode keluar 0. **Pastikan sidik jari
 baru lewat jalur terpisah** (dari vendor, bukan dari server ini atau dari berkas ekspor), lalu tambahkan sebagai `--pin`
