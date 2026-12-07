@@ -92,6 +92,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| Mobile dark mode: setup, pending, incident, defect and visitor screens and the setup dialogs on theme tokens (D-090, TAQ-63). Follow-up: clock-in, outbox, SOS alerts and tablet info still use `AppColors`; not yet seen on a device or emulator | `mokhataq/taq-63` | 2026-12-07 | this PR (in review) |
 | Unpinned new-key warning printed in the proof-pack PDF and shown on Reports -> Proof pack; no migration (D-089, TAQ-64) | `mikbalt/margate` | 2026-12-07 | this PR |
 | Per-record chain hash and check state in the web Evidence block: `GET .../chain` for attendance, scan, incident; no migration (D-086, TAQ-60) | `mikbalt/undine` | 2026-12-07 | #96 (in review) |
 | UI revamp (web): design tokens (TAQ-43, #61), IBM Plex fonts (TAQ-44, #77), flat icons (TAQ-45, #79), flat cards (TAQ-46, #83), muted status badges (TAQ-47, #84), Evidence block (TAQ-48, #85), action-first dashboard (TAQ-49, #86), visual pass (#88), glossary and banned-word tests (TAQ-54, #89), dark mode toggle + 360 px (TAQ-59, #90; D-081), copy fixes (TAQ-55, #91) | `mokhataq/*` | 2026-12-02 | see PRs |

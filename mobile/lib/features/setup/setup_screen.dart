@@ -10,7 +10,7 @@ import '../../l10n/strings.dart';
 import '../../shared/widgets/brand.dart';
 import '../../theme/app_theme.dart';
 import '../auth/supervisor_gate.dart';
-import '../device/device_info_screen.dart';
+import '../device/sign_out.dart';
 import '../../theme/app_icons.dart';
 
 /// Split layout of the onboarding screens: brand panel with the three
@@ -34,10 +34,10 @@ class OnboardingFrame extends StatelessWidget {
         ),
       ),
     );
-    if (!wide) return Scaffold(backgroundColor: AppColors.surface, body: form);
+    if (!wide) return Scaffold(backgroundColor: context.buku.surface, body: form);
     final steps = [s.t('setup.title'), s.t('login.title'), s.t('pending.title')];
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.buku.surface,
       body: Row(
         children: [
           Expanded(
@@ -49,15 +49,15 @@ class OnboardingFrame extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(children: [
-                        BrandMark(onDark: true),
-                        SizedBox(width: 14),
-                        Text('GARDA', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600)),
+                      Row(children: [
+                        const BrandMark(onDark: true),
+                        const SizedBox(width: 14),
+                        Text('GARDA', style: TextStyle(color: _panel.text, fontSize: 20, fontWeight: FontWeight.w600)),
                       ]),
                       const Spacer(),
                       Text(
                         s.lang == 'en' ? 'Post tablet setup' : 'Pengaturan tablet pos jaga',
-                        style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w600, height: 1.2, letterSpacing: -0.4),
+                        style: TextStyle(color: _panel.text, fontSize: 30, fontWeight: FontWeight.w600, height: 1.2, letterSpacing: -0.4),
                       ),
                       const SizedBox(height: 28),
                       for (var i = 0; i < steps.length; i++) _StepRow(index: i, label: steps[i], state: i < step ? 1 : (i == step ? 0 : -1)),
@@ -74,6 +74,10 @@ class OnboardingFrame extends StatelessWidget {
     );
   }
 }
+
+/// The brand panel is ink in both themes, so what sits on it is always taken
+/// from the dark tokens.
+const _panel = BukuColors.dark;
 
 class _StepRow extends StatelessWidget {
   const _StepRow({required this.index, required this.label, required this.state});
@@ -96,15 +100,15 @@ class _StepRow extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: done ? AppColors.ok : (current ? AppColors.primary : Colors.white.withValues(alpha: 0.08)),
-            border: Border.all(color: Colors.white.withValues(alpha: current || done ? 0 : 0.15)),
+            color: done ? _panel.ok : (current ? _panel.action : null),
+            border: done || current ? null : Border.all(color: _panel.borderStrong),
           ),
           child: done
-              ? const Icon(AppIcons.check, size: 18, color: Colors.white)
-              : Text('${index + 1}', style: TextStyle(color: current ? Colors.white : Colors.white60, fontWeight: FontWeight.w600)),
+              ? Icon(AppIcons.check, size: 18, color: _panel.okBg)
+              : Text('${index + 1}', style: TextStyle(color: current ? _panel.actionFg : _panel.muted, fontWeight: FontWeight.w600)),
         ),
         const SizedBox(width: 14),
-        Text(label, style: TextStyle(color: current ? Colors.white : Colors.white70, fontSize: 16, fontWeight: current ? FontWeight.w600 : FontWeight.w400)),
+        Text(label, style: TextStyle(color: current ? _panel.text : _panel.muted, fontSize: 16, fontWeight: current ? FontWeight.w600 : FontWeight.w400)),
       ]),
     );
   }
@@ -123,7 +127,7 @@ class _Heading extends StatelessWidget {
           if (MediaQuery.sizeOf(context).width < 900) ...[const BrandMark(), const SizedBox(height: 24)],
           Text(title, style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 8),
-          Text(subtitle, style: const TextStyle(fontSize: 15, color: AppColors.textMuted, height: 1.45)),
+          Text(subtitle, style: TextStyle(fontSize: 15, color: context.buku.muted, height: 1.45)),
           const SizedBox(height: 28),
         ],
       );
@@ -326,18 +330,18 @@ class _DeviceLoginScreenState extends State<DeviceLoginScreen> {
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: AppColors.dangerBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFECACA))),
+                  decoration: BoxDecoration(color: context.buku.dangerBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: context.buku.danger)),
                   child: Row(children: [
-                    const Icon(AppIcons.circleAlert, color: AppColors.danger),
+                    Icon(AppIcons.circleAlert, color: context.buku.danger),
                     const SizedBox(width: 10),
-                    Expanded(child: Text(_error!, style: const TextStyle(color: Color(0xFF991B1B)))),
+                    Expanded(child: Text(_error!, style: TextStyle(color: context.buku.danger))),
                   ]),
                 ),
               ],
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: _busy ? null : _submit,
-                child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Text(s.t('login.submit')),
+                child: _busy ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: context.buku.muted)) : Text(s.t('login.submit')),
               ),
             ],
           ),
@@ -374,14 +378,14 @@ class _ServerChip extends StatelessWidget {
     final s = S.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-      decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+      decoration: BoxDecoration(color: context.buku.paper, borderRadius: BorderRadius.circular(12), border: Border.all(color: context.buku.border)),
       child: Row(children: [
-        const Icon(AppIcons.server, size: 20, color: AppColors.textMuted),
+        Icon(AppIcons.server, size: 20, color: context.buku.muted),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(config?.serverUrl ?? '', style: const TextStyle(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
-            Text(config?.realm ?? '', style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+            Text(config?.realm ?? '', style: TextStyle(fontSize: 13, color: context.buku.muted)),
           ]),
         ),
         TextButton(onPressed: onEdit, child: Text(s.t('login.changeServer'))),

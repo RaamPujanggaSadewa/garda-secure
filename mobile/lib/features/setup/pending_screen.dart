@@ -3,8 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../core/auth/auth_provider.dart';
 import '../../l10n/strings.dart';
+import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
-import '../device/device_info_screen.dart';
+import '../device/sign_out.dart';
 import 'setup_screen.dart';
 import '../../theme/app_icons.dart';
 
@@ -18,6 +19,8 @@ class PendingScreen extends StatelessWidget {
     final s = S.of(context);
     final session = context.watch<DeviceSession>();
     final revoked = session.phase == Phase.revoked;
+    final c = context.buku;
+    final tone = statusTone(c, revoked ? c.danger : c.warn);
     return OnboardingFrame(
       step: 2,
       child: Column(
@@ -27,22 +30,22 @@ class PendingScreen extends StatelessWidget {
             width: 72,
             height: 72,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: (revoked ? AppColors.danger : AppColors.warn).withValues(alpha: 0.12), shape: BoxShape.circle),
-            child: Icon(revoked ? AppIcons.ban : AppIcons.hourglass, size: 34, color: revoked ? AppColors.danger : AppColors.warn),
+            decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
+            child: Icon(revoked ? AppIcons.ban : AppIcons.hourglass, size: 34, color: tone.fg),
           ),
           const SizedBox(height: 24),
           Text(s.t(revoked ? 'pending.revoked' : 'pending.title'), style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 10),
           Text(
             revoked ? s.t('pending.revokedBody') : s.t('pending.subtitle', {'name': session.device?.name ?? ''}),
-            style: const TextStyle(fontSize: 15, color: AppColors.textMuted, height: 1.5),
+            style: TextStyle(fontSize: 15, color: c.muted, height: 1.5),
           ),
           if (!revoked) ...[
             const SizedBox(height: 24),
             Row(children: [
               const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4)),
               const SizedBox(width: 12),
-              Text(s.t('pending.checking'), style: const TextStyle(color: AppColors.textMuted)),
+              Text(s.t('pending.checking'), style: TextStyle(color: c.muted)),
             ]),
           ],
           const SizedBox(height: 36),
