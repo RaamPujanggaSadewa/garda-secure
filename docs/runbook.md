@@ -1125,8 +1125,10 @@ appending a false change: that appears as a new chain entry with its origin. The
   from your own record of it, never read back from the database) and recreate the API (`docker compose up -d`). Several are
   comma-separated; Every pin must be a key in the keyring, else every record reads "Not checked": a typo, a fingerprint added before its key is there, or a removed keyring row. A value that is not 64 hex characters does the same and is logged as an error at start; the API and the worker (SOS delivery) still start. Without it the record drawer says "signed (key not
   pinned)": a database owner who swaps the keyring and heads would look the same. With it, heads under any other key read "Not checked".
-  A rotation needs no change (the handover is followed from the pinned key). **After a new epoch add the new fingerprint and keep the
+  A rotation needs no change (the handover is followed from the pinned key). **After a new epoch for a lost key add the new fingerprint and keep the
   old one** (`CHAIN_KEY_PINS=<old>,<new>`): until the new one is pinned every signed record reads "Not checked", also with no pin at all.
+  **After a key compromise, remove the old key** (`CHAIN_KEY_PINS=<new>`): while it stays pinned its holder can backdate a signature and
+  the record still reads as signed (D-086); records signed only by the old key then read "Not checked".
   Host root can change this setting, so it is still not independent proof.
 * **Backup.** Copy the key once, offline, to the owner's safe:
   `docker compose run --rm --no-deps -T --entrypoint cat signer /keys/signer.key`
@@ -1144,7 +1146,7 @@ appending a false change: that appears as a new chain entry with its origin. The
 * **Loss or compromise.** The old key cannot vouch for a successor. Start a new epoch:
   `signer new-epoch --new-key NEW --reason "key leaked"` , install NEW, restart. Epoch n+1
   keys are **not** trusted until each client re-pins the new fingerprint out of band, **and the old key is not treated as retired by a client until it has pinned the new key**: until then the
-  old (leaked) key still verifies heads signed after the new epoch began. Tell every client to pin the new fingerprint first; `signer verify` shows `WARNING: untrusted new_epoch present` while a client has not;
+  old (leaked) key still verifies heads signed after the new epoch began. Tell every client to pin the new fingerprint first; `signer verify` shows `WARNING: untrusted new_epoch present` while a client has not (`garda-verify` and the online check warn too, D-087);
   heads signed in epoch n stay verifiable under the old pin but a compromise means nothing
   signed by that key after the leak is evidence: note the date in the incident log. If the
   key is merely lost the same procedure applies (there is no recovery of a lost key).
