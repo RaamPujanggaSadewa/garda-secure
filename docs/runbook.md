@@ -1144,7 +1144,7 @@ appending a false change: that appears as a new chain entry with its origin. The
 * **Loss or compromise.** The old key cannot vouch for a successor. Start a new epoch:
   `signer new-epoch --new-key NEW --reason "key leaked"` , install NEW, restart. Epoch n+1
   keys are **not** trusted until each client re-pins the new fingerprint out of band, **and the old key is not treated as retired by a client until it has pinned the new key**: until then the
-  old (leaked) key still verifies heads signed after the new epoch began. Tell every client to pin the new fingerprint first; `signer verify` shows `WARNING: untrusted new_epoch present` while a client has not;
+  old (leaked) key still verifies heads signed after the new epoch began. Tell every client to pin the new fingerprint first; `signer verify` shows `WARNING: untrusted new_epoch present` while a client has not (`garda-verify` and the online check warn too, D-087);
   heads signed in epoch n stay verifiable under the old pin but a compromise means nothing
   signed by that key after the leak is evidence: note the date in the incident log. If the
   key is merely lost the same procedure applies (there is no recovery of a lost key).

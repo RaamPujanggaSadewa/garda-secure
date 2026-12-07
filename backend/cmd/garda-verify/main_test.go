@@ -131,3 +131,41 @@ func TestExitCodes(t *testing.T) {
 		t.Errorf("garbled file: exit %d %s", code, errs)
 	}
 }
+
+// An unpinned new key is said on stderr and in the report, and changes no exit code (TAQ-62).
+func TestUnpinnedNewEpochWarns(t *testing.T) {
+	pub, key, _ := ed25519.GenerateKey(rand.Reader)
+	id := signer.KeyID(pub)
+	forge := func(b *chainproof.Bundle) {
+		at := now.Add(-time.Minute)
+		sig := ed25519.Sign(key, signer.KeyPayload(signer.KindNewEpoch, 2, id, pub, b.Keyring[0].KeyID, at))
+		b.Keyring = append(b.Keyring, chainproof.Key{KeyID: id, Epoch: 2, Kind: signer.KindNewEpoch, PublicKey: hex.EncodeToString(pub),
+			PrevKeyID: b.Keyring[0].KeyID, CreatedAt: at.Format(time.RFC3339Nano), NewKeySig: hex.EncodeToString(sig)})
+	}
+	const warning = "WARNING: untrusted new_epoch present"
+	for _, c := range []struct {
+		name    string
+		headSeq int64
+		args    []string
+		code    int
+	}{
+		{"valid", 4, []string{"--no-range-check"}, 0},
+		{"not proven", 4, nil, 11},
+		{"unsigned", 0, []string{"--no-range-check"}, 5},
+		{"json", 4, []string{"--no-range-check", "--json"}, 0},
+	} {
+		path, _, pin := bundleFile(t, forge, c.headSeq, time.Hour)
+		code, out, errs := runCLI(append(append([]string{"--pin", pin}, c.args...), path)...)
+		inReport := warning
+		if c.name == "json" {
+			inReport = `"key_warnings"`
+		}
+		if code != c.code || !strings.Contains(errs, warning) || !strings.Contains(errs, id) || !strings.Contains(out, inReport) {
+			t.Errorf("%s: exit %d (want %d)\nstdout: %s\nstderr: %s", c.name, code, c.code, out, errs)
+		}
+	}
+	path, _, pin := bundleFile(t, nil, 4, time.Hour)
+	if _, out, errs := runCLI("--pin", pin, "--no-range-check", path); strings.Contains(out+errs, "new_epoch") {
+		t.Errorf("warning without a new key:\n%s%s", out, errs)
+	}
+}

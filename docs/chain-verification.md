@@ -168,4 +168,17 @@ checks as `garda-verify` and says so plainly: **UNSIGNED TAIL** when no signatur
 records, **CHAIN CHECK FAILED** when something does not hold, **NO ACTIVITY** for a month without records. A "passed" pack is
 the server checking itself: run `garda-verify` on the export bundle with the fingerprint you hold. See D-074.
 
-> **Known gap (D-077, D-079).** After a key compromise the operator starts a new epoch. Until you pin the new key's fingerprint, this check does not treat the old key as retired and does not warn you about it (only `signer verify` on the server prints `WARNING: untrusted new_epoch present`). Ask the vendor whether a new epoch exists and pin the new fingerprint they give you.
+## Warning: an unknown new signing key
+
+After a key was lost or compromised, the operator starts a new epoch: a new key that vouches for itself only. **Until you
+pin it, the old key still counts**, so heads that anyone holding the old key signs still verify for you. Both checks say so:
+
+- `garda-verify` prints `WARNING: untrusted new_epoch present: epoch N key <fingerprint> ...` on stderr and at the end of its
+  report (`key_warnings` and `unpinned_keys` with `--json`).
+- The online check adds `summary.warning` (`unpinned_new_key`) and `summary.warning_message`.
+
+The warning changes neither the result nor the exit code, so do not rely on exit 0 alone. **Confirm the new fingerprint out of
+band** (from the vendor, by a channel that is not this server or the bundle), then add it as a second `--pin` (`pin=`) beside
+the one you have. If the vendor started no new epoch, do not pin it: anyone who can write the database can add such a key.
+The monthly proof pack and the `--trust-first-use` mode are not a substitute: the pack does not show this warning, and first
+use pins nothing. See D-077, D-087.

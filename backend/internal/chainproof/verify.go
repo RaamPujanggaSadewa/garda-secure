@@ -71,6 +71,10 @@ type Result struct {
 	ExportedAt         string   `json:"exported_at,omitempty"`
 	RangeAuthenticated bool     `json:"range_authenticated"`
 	RangeNotChecked    bool     `json:"range_not_checked,omitempty"` // valid, but only because the caller opted out of checking the range
+	// New signer keys in the keyring that the caller has not pinned. They are a
+	// warning only and never change Status or the exit code.
+	KeyWarnings  []string `json:"key_warnings,omitempty"`
+	UnpinnedKeys []string `json:"unpinned_keys,omitempty"`
 }
 
 // Exit codes of garda-verify, one per failure class.
@@ -212,6 +216,10 @@ func Verify(b *Bundle, o Options) Result {
 		ring = append(ring, e)
 	}
 	trust := signer.NewTrust(ring, o.Pins)
+	res.KeyWarnings = signer.KeyringWarnings(ring, o.Pins)
+	for _, e := range signer.UnpinnedEpochs(ring, o.Pins) {
+		res.UnpinnedKeys = append(res.UnpinnedKeys, signer.SafeKeyID(e.KeyID))
+	}
 
 	// Heads: lowest seq with a problem, and the entry hash each one claims.
 	type head struct {
@@ -500,25 +508,41 @@ type Summary struct {
 	Tone string `json:"tone"`
 	// Message is plain English for logs and API users; a UI translates State.
 	Message string `json:"message"`
+	// Warning is set beside any state, and does not change it.
+	Warning        string `json:"warning,omitempty"`
+	WarningMessage string `json:"warning_message,omitempty"`
 }
+
+// WarningUnpinnedNewKey: the keyring has a new signing key the caller has not pinned.
+const WarningUnpinnedNewKey = "unpinned_new_key"
 
 // Summarize maps a verification of the server's own export to the state a
 // client shows. Nothing but StateBroken has the "broken" tone.
 func Summarize(r Result, pinned bool) Summary {
+	sum := verdict(r, pinned)
+	if len(r.UnpinnedKeys) > 0 {
+		sum.Warning = WarningUnpinnedNewKey
+		sum.WarningMessage = "An unknown new signing key exists (" + strings.Join(r.UnpinnedKeys, ", ") + "). Until you pin it, the old key still counts. " +
+			"Confirm the new fingerprint out of band, not from this server, then add it as a pin beside the one you have."
+	}
+	return sum
+}
+
+func verdict(r Result, pinned bool) Summary {
 	switch r.Status {
 	case StatusValid:
 		if pinned {
-			return Summary{StateValidPinned, "ok", "The chain and its signed heads hold, and the signer key you pinned vouches for them."}
+			return Summary{State: StateValidPinned, Tone: "ok", Message: "The chain and its signed heads hold, and the signer key you pinned vouches for them."}
 		}
-		return Summary{StateUnverifiedTrust, "notice", "The chain and its signed heads hold, but the signer key came from this server: give the key fingerprint you were handed (pin) for a real answer."}
+		return Summary{State: StateUnverifiedTrust, Tone: "notice", Message: "The chain and its signed heads hold, but the signer key came from this server: give the key fingerprint you were handed (pin) for a real answer."}
 	case StatusUnsignedTail, StatusUnsigned, StatusStale:
-		return Summary{StateUnsignedTail, "notice", "Nothing is wrong so far, but the newest entries are not covered by a signed head yet. Check again after the next signed head."}
+		return Summary{State: StateUnsignedTail, Tone: "notice", Message: "Nothing is wrong so far, but the newest entries are not covered by a signed head yet. Check again after the next signed head."}
 	case StatusUnverified, StatusUnverifiedOK:
-		return Summary{StateUnverifiedRecs, "notice", "The chain holds, but some records changed again after the range and could not be checked against their text."}
+		return Summary{State: StateUnverifiedRecs, Tone: "notice", Message: "The chain holds, but some records changed again after the range and could not be checked against their text."}
 	case StatusNoEntries:
-		return Summary{StateNoEntries, "notice", "There are no chain entries in this range, so there is nothing to check."}
+		return Summary{State: StateNoEntries, Tone: "notice", Message: "There are no chain entries in this range, so there is nothing to check."}
 	}
-	return Summary{StateBroken, "broken", "Something does not hold: see first_break."}
+	return Summary{State: StateBroken, Tone: "broken", Message: "Something does not hold: see first_break."}
 }
 
 // checkExpectedRange compares the range the caller expects (dates in the

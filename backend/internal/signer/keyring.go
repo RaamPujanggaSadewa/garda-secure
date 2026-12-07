@@ -3,8 +3,11 @@ package signer
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 )
 
@@ -215,21 +218,38 @@ func verifyKeyring(ring []KeyringEntry, pins []string) map[string]*keyTrust {
 	return out
 }
 
+// UnpinnedEpochs are the new_epoch entries the client does not trust, because it
+// has not pinned them (or they are junk anyone with write access added).
+func UnpinnedEpochs(ring []KeyringEntry, pins []string) []KeyringEntry {
+	trust := verifyKeyring(ring, pins)
+	var out []KeyringEntry
+	for _, e := range ring {
+		if kt := trust[e.KeyID]; e.Kind == KindNewEpoch && kt != nil && !kt.trusted {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// SafeKeyID is a key id fit to print: a bundle's keyring is untrusted text, so
+// anything but a fingerprint is quoted.
+func SafeKeyID(id string) string {
+	if b, err := hex.DecodeString(id); err == nil && len(b) == sha256.Size {
+		return id
+	}
+	return strconv.QuoteToASCII(id)
+}
+
 // KeyringWarnings are things a verifier should be told even though the check passes:
 // a new_epoch entry the client has not pinned. Until it is pinned the previous key
 // is not treated as retired for that client, so heads it signs after the new epoch
 // began still verify (D-077).
 func KeyringWarnings(ring []KeyringEntry, pins []string) []string {
-	trust := verifyKeyring(ring, pins)
 	var out []string
-	for _, e := range ring {
-		if e.Kind != KindNewEpoch {
-			continue
-		}
-		if kt := trust[e.KeyID]; kt != nil && !kt.trusted {
-			out = append(out, fmt.Sprintf("untrusted new_epoch present: epoch %d key %s started %s (%q); pin it with --pin %s once checked out of band. Until then key %s is not treated as retired and its newer heads still verify",
-				e.Epoch, e.KeyID, e.CreatedAt.UTC().Format(time.RFC3339), e.Reason, e.KeyID, e.PrevKeyID))
-		}
+	for _, e := range UnpinnedEpochs(ring, pins) {
+		id := SafeKeyID(e.KeyID)
+		out = append(out, fmt.Sprintf("untrusted new_epoch present: epoch %d key %s started %s (%q); pin it with --pin %s once checked out of band. Until then key %s is not treated as retired and its newer heads still verify",
+			e.Epoch, id, e.CreatedAt.UTC().Format(time.RFC3339), e.Reason, id, SafeKeyID(e.PrevKeyID)))
 	}
 	return out
 }

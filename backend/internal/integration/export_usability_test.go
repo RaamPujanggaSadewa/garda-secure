@@ -332,6 +332,43 @@ func TestOnlineCheckStatesAreDistinguishable(t *testing.T) {
 	}
 }
 
+// A new key nobody pinned shows on the online check and changes no verdict (TAQ-62).
+func TestOnlineCheckWarnsAboutAnUnpinnedNewEpoch(t *testing.T) {
+	s, key := newSigner(t)
+	t.Cleanup(func() { resetKeyring(t) })
+	e := newEnv(t)
+	site := packSite(t, e, "online new epoch")
+	admin := e.web(realm4, "epoch-admin", "admin")
+	signAt(t, s, site.site, time.Now())
+	check := func(pins ...string) (map[string]any, any) {
+		u := "/api/v1/sites/" + site.site + "/chain/verify?from=" + today() + "&to=" + today()
+		for _, p := range pins {
+			u += "&pin=" + p
+		}
+		r := e.do("GET", u, admin, "", nil)
+		if r.status != 200 {
+			t.Fatalf("verify: %d %s", r.status, r.raw)
+		}
+		sum, _ := r.obj()["summary"].(map[string]any)
+		return sum, r.obj()["valid"]
+	}
+	if sum, _ := check(pubID(key)); sum["warning"] != nil || sum["warning_message"] != nil {
+		t.Fatalf("warning without a new key: %v", sum)
+	}
+	next := newKey(t)
+	if err := signer.NewEpoch(context.Background(), e.pool, next, "forged", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	sum, valid := check(pubID(key))
+	msg, _ := sum["warning_message"].(string)
+	if sum["warning"] != chainproof.WarningUnpinnedNewKey || !strings.Contains(msg, pubID(next)) || sum["state"] != chainproof.StateValidPinned || valid != true {
+		t.Fatalf("unpinned: %v valid %v", sum, valid)
+	}
+	if sum, _ := check(pubID(key), pubID(next)); sum["warning"] != nil {
+		t.Fatalf("pinned: %v", sum)
+	}
+}
+
 func TestEveryExportWritesOneAuditRowAndOnlyOpsOfTheRealmReadIt(t *testing.T) {
 	e := newEnv(t)
 	site := packSite(t, e, "export audit")

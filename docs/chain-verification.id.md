@@ -127,4 +127,18 @@ setelah akhir bulan yang mencakup catatan terakhir, **PEMERIKSAAN RANTAI GAGAL**
 AKTIVITAS** untuk bulan tanpa catatan. Paket yang "lolos" adalah server yang memeriksa dirinya sendiri: jalankan `garda-verify`
 pada berkas ekspor dengan sidik jari yang Anda pegang. Lihat D-074.
 
-> **Celah yang diketahui (D-077, D-079).** Setelah kunci bocor, operator memulai epoch baru. Selama Anda belum mem-pin sidik jari kunci baru, pemeriksaan ini tidak menganggap kunci lama sudah dicabut dan tidak memperingatkan Anda (hanya `signer verify` di server yang menulis `WARNING: untrusted new_epoch present`). Tanyakan ke vendor apakah ada epoch baru, lalu pin sidik jari baru yang mereka berikan.
+## Peringatan: ada kunci tanda tangan baru yang belum dikenal
+
+Setelah kunci hilang atau bocor, operator memulai epoch baru: kunci baru yang hanya dijamin oleh dirinya sendiri. **Selama
+Anda belum mem-pin kunci itu, kunci lama masih berlaku**, jadi tanda tangan dari siapa pun yang memegang kunci lama tetap
+lolos pada pemeriksaan Anda. Kedua pemeriksaan memberi tahu:
+
+- `garda-verify` menulis `WARNING: untrusted new_epoch present: epoch N key <sidik jari> ...` di stderr dan di akhir
+  laporannya (`key_warnings` dan `unpinned_keys` dengan `--json`). Teks peringatannya berbahasa Inggris.
+- Pemeriksaan online menambahkan `summary.warning` (`unpinned_new_key`) dan `summary.warning_message`.
+
+Peringatan ini tidak mengubah hasil maupun kode keluar, jadi jangan hanya mengandalkan kode keluar 0. **Pastikan sidik jari
+baru lewat jalur terpisah** (dari vendor, bukan dari server ini atau dari berkas ekspor), lalu tambahkan sebagai `--pin`
+(`pin=`) kedua di samping yang sudah Anda pegang. Bila vendor tidak memulai epoch baru, jangan di-pin: siapa pun yang bisa
+menulis ke basis data dapat menambahkan kunci seperti itu. Paket bukti bulanan tidak menampilkan peringatan ini, dan mode
+`--trust-first-use` tidak mem-pin apa pun. Lihat D-077, D-087.

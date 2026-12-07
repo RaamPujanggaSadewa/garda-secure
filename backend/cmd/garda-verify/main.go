@@ -109,6 +109,10 @@ func run(args []string, stdout, stderr io.Writer, now time.Time) int {
 	}
 	res := chainproof.Verify(b, chainproof.Options{Pins: pin, MaxAge: *maxAge, Now: now, ExpectFrom: *expFrom, ExpectTo: *expTo, AllowUnverified: *allowUnv, NoRangeCheck: *noRange})
 
+	for _, w := range res.KeyWarnings {
+		fmt.Fprintln(stderr, "WARNING:", w)
+	}
+
 	if *asJSON {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
@@ -185,6 +189,9 @@ func report(w io.Writer, b *chainproof.Bundle, res chainproof.Result, p pins) {
 			}
 			fmt.Fprintf(w, "Reason: %s\n", br.Reason)
 		}
+	}
+	for _, wn := range res.KeyWarnings {
+		fmt.Fprintf(w, "WARNING: %s\n", wn)
 	}
 }
 
