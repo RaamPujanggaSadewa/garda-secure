@@ -9,7 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| TAQ-25 design only: client companies inside one vendor ([design](docs/design-taq-25-multi-client.md)) | `mikbalt/taq-25-design` | 2026-12-07 | Docs PR awaiting review; build waits for owner choices (design §8). No migration reserved yet |
+| TAQ-25 build: design PR 0 (incident photo kind; `/audit` for site-limited users) and PR 1 (`Scope` refactor, route-matrix test) | `mokhataq/taq-25-build` | 2026-12-08 | [design](docs/design-taq-25-multi-client.md) s.7; design merged (#101); no migration |
 
 ## Migration numbers
 
