@@ -9,7 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| *(nothing claimed - all earlier rows are merged, see Done)* | | | |
+| Mobile dark mode: setup and report screens on theme tokens (TAQ-63) | `mokhataq/taq-63` | 2026-12-07 | branch `mikbalt/taq-63-dark-mode` |
 
 ## Migration numbers
 
