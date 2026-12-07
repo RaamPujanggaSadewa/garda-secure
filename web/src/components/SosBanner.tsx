@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Bell, BellRing, MapPin, Siren, Volume2, VolumeX } from 'lucide-react'
 import apiClient from '../api/client'
@@ -16,7 +15,11 @@ import type { SosAlert } from '../types'
 
 const BEEP_EVERY_MS = 3_000
 const FLASH_EVERY_MS = 1_000
-const MAX_SHOWN = 5
+// Rows shown before "+N": fewer on a phone, where the banner would cover the page (TAQ-61).
+const PHONE_ROWS = 2
+const DESKTOP_ROWS = 5
+const HEADER_BUTTON =
+  'inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg bg-sos-fg/15 px-2 text-xs font-medium hover:bg-sos-fg/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-sos-fg'
 
 /** Alarm side effects: beep until acknowledged or muted, flash the title, notify new alerts. */
 function useAlarm(alerts: SosAlert[], muted: boolean, describe: (a: SosAlert) => { title: string; body: string }) {
@@ -90,6 +93,7 @@ export function SosBanner() {
   const { data } = useActiveSos()
   const [muted, setMutedState] = useState(() => readStored(STORAGE_KEYS.sosMuted) === '1')
   const [perm, setPerm] = useState(notificationPermission)
+  const [expanded, setExpanded] = useState(false)
 
   const alerts = can('viewSos') ? data ?? [] : []
   const siteOf = (a: SosAlert) => sites.find((s) => s.id === a.site_id)
@@ -118,8 +122,6 @@ export function SosBanner() {
     onError,
   })
 
-  const shown = alerts.slice(0, MAX_SHOWN)
-
   return (
     <div className="no-print">
       {/* Screen readers: text only, announced when a new alert arrives. */}
@@ -127,70 +129,67 @@ export function SosBanner() {
         {alerts.length > 0 ? announce : ''}
       </div>
       {alerts.length > 0 && (
-        <section
-          aria-label={t('sos.bannerTitle')}
-          className="keep-light relative overflow-hidden bg-sos text-sos-fg px-4 py-3 sm:px-6"
-        >
-          <div className="mx-auto flex max-w-[1400px] flex-col gap-2 lg:px-2">
-            <div className="flex flex-wrap items-center gap-2.5 text-sm font-semibold">
-              <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-white/15">
-                <span className="absolute inline-flex h-full w-full animate-ping2 rounded-full bg-white/30" aria-hidden="true" />
+        <section aria-label={t('sos.bannerTitle')} className="keep-light bg-sos text-sos-fg px-3 py-2 sm:px-6 sm:py-3">
+          <div className="mx-auto flex max-w-[1400px] flex-col gap-1 lg:px-2">
+            <div className="flex items-center gap-2.5 text-sm font-semibold">
+              <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sos-fg/15">
+                <span className="absolute inline-flex h-full w-full animate-ping2 rounded-full bg-sos-fg/30" aria-hidden="true" />
                 <Siren className="relative h-4 w-4" aria-hidden="true" />
               </span>
-              <h2>
-                {t('sos.bannerTitle')} · {t('sos.bannerCount', { n: alerts.length })}
+              <h2 className="min-w-0">
+                <span className="sr-only sm:not-sr-only">{t('sos.bannerTitle')} · </span>
+                {t('sos.bannerCount', { n: alerts.length })}
               </h2>
-              <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-pressed={muted}
-                  onClick={() => setMuted(!muted)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/15 px-2.5 text-xs font-medium hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                >
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                <button type="button" aria-pressed={muted} onClick={() => setMuted(!muted)} className={HEADER_BUTTON}>
                   {muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
-                  {muted ? t('sos.soundOff') : t('sos.soundOn')}
+                  <span className="sr-only sm:not-sr-only">{muted ? t('sos.soundOff') : t('sos.soundOn')}</span>
                 </button>
                 {perm === 'default' && (
-                  <button
-                    type="button"
-                    onClick={async () => setPerm(await requestNotifications())}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/15 px-2.5 text-xs font-medium hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                  >
+                  <button type="button" onClick={async () => setPerm(await requestNotifications())} className={HEADER_BUTTON}>
                     <Bell className="h-4 w-4" aria-hidden="true" />
-                    {t('sos.notifyEnable')}
+                    <span className="sr-only sm:not-sr-only">{t('sos.notifyEnable')}</span>
                   </button>
                 )}
                 {perm === 'granted' && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-white/90">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium">
                     <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t('sos.notifyOn')}
+                    <span className="sr-only sm:not-sr-only">{t('sos.notifyOn')}</span>
                   </span>
                 )}
               </div>
             </div>
-            <ul className="space-y-1.5">
-              {shown.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-black/20 px-3.5 py-2 text-sm ring-1 ring-white/10">
-                  <span className="font-semibold">{t('sos.firedBy', { guard: a.guard_name || '—' })}</span>
-                  {multiSite && <span className="font-medium">{siteOf(a)?.name ?? '—'}</span>}
-                  <span className="text-white">{formatDateTime(a.fired_at, tzOf(a), lang)}</span>
-                  {a.gps_lat != null && a.gps_lng != null ? (
+            <ul className={expanded ? 'max-h-[50vh] overflow-y-auto' : undefined}>
+              {alerts.map((a, i) => (
+                <li
+                  key={a.id}
+                  className={`flex items-center gap-2 border-t border-sos-fg/25 py-1.5 text-sm ${
+                    expanded || i < PHONE_ROWS ? '' : i < DESKTOP_ROWS ? 'max-sm:hidden' : 'hidden'
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 flex-col leading-snug sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
+                    <span className="truncate font-semibold">{t('sos.firedBy', { guard: a.guard_name || '—' })}</span>
+                    <span className="flex flex-wrap gap-x-2 text-xs sm:gap-x-4 sm:text-sm">
+                      {multiSite && <span className="font-medium">{siteOf(a)?.name ?? '—'}</span>}
+                      <span className="whitespace-nowrap">{formatDateTime(a.fired_at, tzOf(a), lang)}</span>
+                      {(a.gps_lat == null || a.gps_lng == null) && <span className="whitespace-nowrap">{t('sos.noGps')}</span>}
+                    </span>
+                  </div>
+                  {a.gps_lat != null && a.gps_lng != null && (
                     <a
                       href={mapsUrl(a.gps_lat, a.gps_lng)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-white underline decoration-white/60 underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                      className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 underline decoration-sos-fg/60 underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-sos-fg"
                     >
                       <MapPin className="h-4 w-4" aria-hidden="true" />
-                      {t('common.openMap')}
+                      <span className="sr-only sm:not-sr-only">{t('common.openMap')}</span>
                     </a>
-                  ) : (
-                    <span className="text-white">{t('sos.noGps')}</span>
                   )}
                   <Button
                     size="sm"
                     variant="secondary"
-                    className="ml-auto !bg-white !text-red-800 !ring-white"
+                    className="shrink-0 !bg-sos-fg !text-sos !ring-sos-fg"
                     loading={ack.isPending && ack.variables === a.id}
                     onClick={() => ack.mutate(a.id)}
                     aria-label={`${t('sos.acknowledge')} — ${a.guard_name || '—'}${multiSite ? `, ${siteOf(a)?.name ?? ''}` : ''}`}
@@ -200,10 +199,22 @@ export function SosBanner() {
                 </li>
               ))}
             </ul>
-            {alerts.length > shown.length && (
-              <Link to="/incidents?tab=sos" className="self-start text-sm font-medium text-white underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
-                {t('sos.more', { n: alerts.length - shown.length })}
-              </Link>
+            {alerts.length > PHONE_ROWS && (
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}
+                className={`${HEADER_BUTTON} w-full ${alerts.length > DESKTOP_ROWS ? '' : 'sm:hidden'}`}
+              >
+                {expanded ? (
+                  t('sos.showLess')
+                ) : (
+                  <>
+                    <span className="sm:hidden">{t('sos.more', { n: alerts.length - PHONE_ROWS })}</span>
+                    <span className="hidden sm:inline">{t('sos.more', { n: alerts.length - DESKTOP_ROWS })}</span>
+                  </>
+                )}
+              </button>
             )}
           </div>
         </section>

@@ -23,7 +23,8 @@ export const platformEn = {
   'sos.soundOff': 'Sound off',
   'sos.notifyEnable': 'Desktop alerts',
   'sos.notifyOn': 'Desktop alerts on',
-  'sos.more': '{n} more open alerts — view all',
+  'sos.more': '+{n} more alerts',
+  'sos.showLess': 'Show fewer',
   'sos.windowNote': 'Showing the last {n} days. Open alerts are always shown.',
 
   // idle logout (WEB-4)
