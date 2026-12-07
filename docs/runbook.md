@@ -1123,7 +1123,7 @@ appending a false change: that appears as a new chain entry with its origin. The
   The key is never in an image, `.env`, a log or the repo. Without a key the signer exits.
 * **Pin for the web's per-record check (D-086).** Set `CHAIN_KEY_PINS=<fingerprint>` in `.env` (the one `make signer-key` printed,
   from your own record of it, never read back from the database) and recreate the API (`docker compose up -d`). Several are
-  comma-separated; a value that is not 64 hex characters stops the API at start. Without it the record drawer says "signed (key not
+  comma-separated; Every pin must be a key in the keyring, else every record reads "Not checked": a typo, a fingerprint added before its key is there, or a removed keyring row. A value that is not 64 hex characters does the same and is logged as an error at start; the API and the worker (SOS delivery) still start. Without it the record drawer says "signed (key not
   pinned)": a database owner who swaps the keyring and heads would look the same. With it, heads under any other key read "Not checked".
   A rotation needs no change (the handover is followed from the pinned key). **After a new epoch add the new fingerprint and keep the
   old one** (`CHAIN_KEY_PINS=<old>,<new>`): until the new one is pinned every signed record reads "Not checked", also with no pin at all.

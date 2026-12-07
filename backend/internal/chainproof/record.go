@@ -125,6 +125,7 @@ type siteCheck struct {
 	trust        *signer.Trust
 	retiredEpoch map[string]bool // keys older than a new epoch that is not pinned
 	newest       verdict         // the newest signed head against the chain; zero without one
+	missingPin   verdict         // not_checked when a configured pin is not in the keyring
 }
 
 type verdict struct {
@@ -250,6 +251,14 @@ func (c *siteCheck) keyring(pins []string) error {
 		}
 	}
 	c.keys, c.trust, c.retiredEpoch = len(ring), signer.NewTrust(ring, pins), map[string]bool{}
+	// Every pin must be a key the keyring vouches for. A missing one means a row
+	// was removed (a new epoch, with the old key then signing again) or the pin
+	// is wrong, so nothing can read as signed.
+	for _, p := range pins {
+		if !c.trust.Trusted(p) {
+			c.missingPin = verdict{state: RecordNotChecked, reason: ReasonKeyUntrusted}
+		}
+	}
 	for _, e := range ring {
 		// D-077: an unpinned new epoch does not retire the old key for the
 		// verifier, but that key may be the compromised one, so it cannot
@@ -325,7 +334,7 @@ func (c *siteCheck) chain(e chainRow, out *RecordCheck, now time.Time) error {
 		}
 	}
 	for _, want := range []string{RecordMismatch, RecordNotChecked} {
-		for _, v := range []verdict{covering, c.newest} {
+		for _, v := range []verdict{covering, c.newest, c.missingPin} {
 			if v.state == want {
 				return state(v.state, v.reason)
 			}

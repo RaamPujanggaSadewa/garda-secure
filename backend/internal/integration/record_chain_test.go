@@ -499,3 +499,43 @@ func TestRecordChainIsRateLimitedAndHasADeadline(t *testing.T) {
 		t.Fatalf("code = %s", res.str("code"))
 	}
 }
+
+// Both epochs are pinned; the database owner removes the new epoch from the
+// keyring and signs with the stolen old key.
+func TestRecordChainPinnedKeyMissingFromTheKeyring(t *testing.T) {
+	setup := func(t *testing.T, name string) (*recordSite, ed25519.PrivateKey) {
+		r := seedRecords(t, name)
+		r.sign(t)
+		next := newKey(t)
+		if err := signer.NewEpoch(context.Background(), r.e.pool, next, "compromised", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		r.pin(r.key, next)
+		r.tamper(t, `DELETE FROM keyring WHERE kind = 'new_epoch'`)
+		return r, next
+	}
+	stolen := func(t *testing.T, r *recordSite) {
+		r.scanID = r.scan(t, r.e.pool)
+		r.forgeHead(t, r.key, 5, time.Now())
+		r.wantTrust(t, "scan", "not_checked", "key_untrusted", "pinned")
+	}
+	t.Run("row deleted", func(t *testing.T) {
+		r, _ := setup(t, "rec missing pin")
+		r.want(t, "attendance", "not_checked", "key_untrusted")
+		stolen(t, r)
+	})
+	t.Run("junk row under the pinned id", func(t *testing.T) {
+		r, next := setup(t, "rec junk pin")
+		r.tamper(t, `INSERT INTO keyring (key_id, epoch, kind, public_key, reason, created_at, new_key_sig)
+			VALUES ($1, 2, 'new_epoch', decode(repeat('11', 32), 'hex'), 'junk', now(), decode(repeat('00', 64), 'hex'))`, pubID(next))
+		stolen(t, r)
+	})
+}
+
+// A typo in CHAIN_KEY_PINS must not read as unpinned or as signed.
+func TestRecordChainMalformedPinFailsClosed(t *testing.T) {
+	r := seedRecords(t, "rec typo")
+	r.sign(t)
+	r.e.cfg.ChainKeyPins = []string{pubID(r.key)[:63]}
+	r.wantTrust(t, "scan", "not_checked", "key_untrusted", "pinned")
+}

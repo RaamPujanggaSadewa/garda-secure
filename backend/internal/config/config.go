@@ -198,9 +198,7 @@ func Load() (*Config, error) {
 	if err := cfg.loadField(); err != nil {
 		return nil, err
 	}
-	if err := cfg.loadChain(); err != nil {
-		return nil, err
-	}
+	cfg.loadChain()
 	if err := cfg.loadFeatures(); err != nil {
 		return nil, err
 	}
@@ -306,16 +304,25 @@ func (c *Config) loadField() error {
 	return nil
 }
 
-// loadChain reads CHAIN_KEY_PINS, a comma-separated list of 64-hex signer key fingerprints.
-func (c *Config) loadChain() error {
+// loadChain reads CHAIN_KEY_PINS, a comma-separated list of 64-hex signer key
+// fingerprints. A malformed value is kept and never fatal: the worker (SOS
+// delivery) shares Load, and a value that matches no key already makes the
+// per-record check answer "not checked" (D-086).
+func (c *Config) loadChain() {
 	for _, p := range splitList(os.Getenv("CHAIN_KEY_PINS")) {
-		p = strings.ToLower(p)
-		if b, err := hex.DecodeString(p); err != nil || len(b) != sha256.Size {
-			return errors.New("CHAIN_KEY_PINS must be 64-character hex key fingerprints, comma-separated")
-		}
-		c.ChainKeyPins = append(c.ChainKeyPins, p)
+		c.ChainKeyPins = append(c.ChainKeyPins, strings.ToLower(p))
 	}
-	return nil
+}
+
+// BadChainKeyPins lists the configured pins that are not fingerprints.
+func (c *Config) BadChainKeyPins() []string {
+	var bad []string
+	for _, p := range c.ChainKeyPins {
+		if b, err := hex.DecodeString(p); err != nil || len(b) != sha256.Size {
+			bad = append(bad, p)
+		}
+	}
+	return bad
 }
 
 func envInt(key string, def int) (int, error) {

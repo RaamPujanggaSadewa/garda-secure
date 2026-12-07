@@ -263,7 +263,7 @@ Check = {kind: attendance|scan|incident|incident_amendment, record_id, state, re
 | `unsigned` | matches, no signed head at or after the entry | `overdue` when chained more than 26 h ago |
 | `mismatch` | the record, the chain or a signature disagree | `record_changed`, `entry_changed`, `chain_broken`, `signed_head_mismatch`, `signature_invalid` |
 | `no_entry` | no chain entry names the record | |
-| `not_checked` | could not be decided; never a success | `no_signer_key` (empty keyring), `key_untrusted` (a head's key is not reached from a pin, or is older than a new epoch that is not pinned), `too_far` (over 20 000 links to walk in the request) |
+| `not_checked` | could not be decided; never a success | `no_signer_key` (empty keyring), `key_untrusted` (a head's key is not reached from a pin, or is older than a new epoch that is not pinned, or a configured pin is not a trusted key in the keyring), `too_far` (over 20 000 links to walk in the request) |
 
 **This is the server checking its own data; it is not independent proof** (use the proof pack or `garda-verify` with your own key
 fingerprint). It checks the record, its newest entry, the entry before it and the links up to the first signed head at or after it (else
