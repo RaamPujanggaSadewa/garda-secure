@@ -196,8 +196,8 @@ class _DefectScreenState extends State<DefectScreen> {
                 decoration: InputDecoration(
                   hintText: s.t('def.typeHint'),
                   counterText: '',
-                  hintStyle: const TextStyle(color: AppColors.textSubtle, fontSize: 15, fontWeight: FontWeight.w400),
-                  prefixIcon: const Icon(AppIcons.wrench, color: AppColors.textMuted),
+                  hintStyle: TextStyle(color: context.buku.muted, fontSize: 15, fontWeight: FontWeight.w400),
+                  prefixIcon: Icon(AppIcons.wrench, color: context.buku.muted),
                 ),
               ),
             ]),

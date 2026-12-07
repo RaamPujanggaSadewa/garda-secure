@@ -104,7 +104,7 @@ class _SupervisorGateDialogState extends State<SupervisorGateDialog> {
     final canSubmit = !_busy && (_password ? _user.text.trim().isNotEmpty && _pass.text.isNotEmpty : _sup != null && _pin.text.length >= 4);
     return AlertDialog(
       title: Row(children: [
-        const IconTile(icon: AppIcons.shieldUser, color: AppColors.primary, size: 40),
+        IconTile(icon: AppIcons.shieldUser, color: context.buku.text, size: 40),
         const SizedBox(width: 12),
         Expanded(child: Text(s.t('gate.title'))),
       ]),
@@ -112,21 +112,19 @@ class _SupervisorGateDialogState extends State<SupervisorGateDialog> {
         constraints: const BoxConstraints(maxWidth: 420, minWidth: 320),
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(s.t('gate.subtitle'), style: const TextStyle(color: AppColors.textMuted, height: 1.4)),
+            Text(s.t('gate.subtitle'), style: TextStyle(color: context.buku.muted, height: 1.4)),
             const SizedBox(height: 18),
             if (!_password) ...[
               FieldLabel(s.t('gate.pickSupervisor')),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final g in _supervisors)
-                  ChoiceChip(
-                    label: Text(g.name),
-                    selected: _sup?.id == g.id,
-                    onSelected: (_) => setState(() {
-                      _sup = g;
-                      _error = null;
-                    }),
-                  ),
-              ]),
+              ChoiceRow<RosterGuard>(
+                options: _supervisors,
+                value: _sup,
+                label: (g) => g.name,
+                onChanged: (g) => setState(() {
+                  _sup = g;
+                  _error = null;
+                }),
+              ),
               const SizedBox(height: 14),
               TextField(
                 key: const ValueKey('gate-pin'),
@@ -141,7 +139,7 @@ class _SupervisorGateDialogState extends State<SupervisorGateDialog> {
               ),
             ] else ...[
               if (_supervisors.isEmpty) ...[
-                Text(s.t('gate.noSupervisor'), style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+                Text(s.t('gate.noSupervisor'), style: TextStyle(color: context.buku.muted, fontSize: 13)),
                 const SizedBox(height: 12),
               ],
               TextField(
@@ -163,7 +161,7 @@ class _SupervisorGateDialogState extends State<SupervisorGateDialog> {
             ],
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w500)),
+              Text(_error!, style: TextStyle(color: context.buku.danger, fontWeight: FontWeight.w500)),
             ],
             if (_supervisors.isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -187,7 +185,7 @@ class _SupervisorGateDialogState extends State<SupervisorGateDialog> {
         TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(s.t('common.cancel'))),
         FilledButton(
           onPressed: canSubmit ? _confirm : null,
-          child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(s.t('gate.confirm')),
+          child: _busy ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: context.buku.muted)) : Text(s.t('gate.confirm')),
         ),
       ],
     );

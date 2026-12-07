@@ -43,5 +43,5 @@ class BrandBackdrop extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(color: AppColors.ink, child: child);
+  Widget build(BuildContext context) => ColoredBox(color: BukuColors.light.action, child: child);
 }

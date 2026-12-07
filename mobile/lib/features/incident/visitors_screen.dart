@@ -50,7 +50,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(AppIcons.logOut, color: AppColors.primary, size: 32),
+        icon: Icon(AppIcons.logOut, color: ctx.buku.text, size: 32),
         title: Text(s.t('rep2.vis.exitTitle', {'name': v.name})),
         content: Text(s.t('rep2.vis.exitBody', {'time': hhmm(AppClock.now())}), textAlign: TextAlign.center),
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -79,6 +79,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
     final narrow = width < 600;
     final columns = width >= 900 ? 2 : 1;
     final now = AppClock.now();
+    final c = context.buku;
 
     return Scaffold(
       appBar: AppBar(title: Text(s.t('vis.title'))),
@@ -95,13 +96,13 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
               children: [
                 if (all.isNotEmpty) ...[
                   Row(children: [
-                    const IconTile(icon: AppIcons.idCard, color: AppColors.primary, size: 48),
+                    IconTile(icon: AppIcons.idCard, color: c.text, size: 48),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(s.t('rep2.vis.summary', {'n': inside.length}), style: Theme.of(context).textTheme.titleLarge),
                         const SizedBox(height: 2),
-                        Text(s.t('rep2.vis.recorded', {'n': all.length}), style: const TextStyle(fontSize: 14, color: AppColors.textMuted)),
+                        Text(s.t('rep2.vis.recorded', {'n': all.length}), style: TextStyle(fontSize: 14, color: c.muted)),
                       ]),
                     ),
                     if (!narrow)
@@ -120,7 +121,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
                   _Empty(onNew: _newVisitor)
                 else ...[
                   if (inside.isNotEmpty) ...[
-                    _GroupLabel(text: s.t('rep2.vis.insideN', {'n': inside.length}), color: AppColors.ok),
+                    _GroupLabel(text: s.t('rep2.vis.insideN', {'n': inside.length}), color: c.ok),
                     TileGrid(
                       columns: columns,
                       spacing: 12,
@@ -129,7 +130,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
                     const SizedBox(height: 24),
                   ],
                   if (left.isNotEmpty) ...[
-                    _GroupLabel(text: s.t('rep2.vis.leftN', {'n': left.length}), color: AppColors.textSubtle),
+                    _GroupLabel(text: s.t('rep2.vis.leftN', {'n': left.length}), color: c.muted),
                     TileGrid(
                       columns: columns,
                       spacing: 12,
@@ -158,7 +159,7 @@ class _GroupLabel extends StatelessWidget {
         child: Row(children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 8),
-          Text(text.toUpperCase(), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: AppColors.textMuted)),
+          Text(text.toUpperCase(), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: context.buku.muted)),
         ]),
       );
 }
@@ -174,11 +175,11 @@ class _Empty extends StatelessWidget {
     return SectionCard(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
       child: Column(children: [
-        const IconTile(icon: AppIcons.users, color: AppColors.textMuted, size: 72),
+        IconTile(icon: AppIcons.users, color: context.buku.muted, size: 72),
         const SizedBox(height: 16),
         Text(s.t('vis.empty'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 6),
-        Text(s.t('rep2.vis.emptyHint'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: AppColors.textMuted)),
+        Text(s.t('rep2.vis.emptyHint'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: context.buku.muted)),
         const SizedBox(height: 20),
         SizedBox(
           height: 56,
@@ -216,18 +217,19 @@ class _VisitorCard extends StatelessWidget {
     final v = visitor;
     final stay = (v.exitAt ?? now).difference(v.entryAt);
     final tt = Theme.of(context).textTheme;
+    final c = context.buku;
     return SectionCard(
       padding: const EdgeInsets.all(16),
-      color: v.inside ? null : AppColors.bg,
+      color: v.inside ? null : c.paper,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(builder: (context, c) {
-            final pill = v.inside ? Pill(text: s.t('vis.inside'), color: AppColors.ok, dot: true) : Pill(text: s.t('rep2.vis.out', {'time': _when(v.exitAt!)}), color: AppColors.textMuted);
+          LayoutBuilder(builder: (context, box) {
+            final pill = v.inside ? Pill(text: s.t('vis.inside'), color: c.ok, dot: true) : Pill(text: s.t('rep2.vis.out', {'time': _when(v.exitAt!)}), color: c.muted);
             // Narrow cards: status under the name so long names stay readable.
-            final stacked = c.maxWidth < 440;
+            final stacked = box.maxWidth < 440;
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Avatar(initials: _initials(v.name), size: 46, color: v.inside ? AppColors.primary : AppColors.textSubtle),
+              Avatar(initials: _initials(v.name), size: 46, color: v.inside ? null : c.muted),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -255,7 +257,6 @@ class _VisitorCard extends StatelessWidget {
               height: 52,
               child: OutlinedButton.icon(
                 onPressed: onExit,
-                style: OutlinedButton.styleFrom(foregroundColor: AppColors.primary700, side: const BorderSide(color: AppColors.primary100, width: 1.5)),
                 icon: const Icon(AppIcons.logOut),
                 label: Text(s.t('vis.exit')),
               ),
@@ -276,9 +277,9 @@ class _Meta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 18, color: AppColors.textSubtle),
+        Icon(icon, size: 18, color: context.buku.muted),
         const SizedBox(width: 6),
-        Text(text, style: TextStyle(fontSize: 14, fontWeight: strong ? FontWeight.w600 : FontWeight.w400, color: strong ? AppColors.text : AppColors.textMuted)),
+        Text(text, style: TextStyle(fontSize: 14, fontWeight: strong ? FontWeight.w600 : FontWeight.w400, color: strong ? context.buku.text : context.buku.muted)),
       ]);
 }
 
@@ -483,7 +484,7 @@ class _VisitorInScreenState extends State<VisitorInScreen> {
           SectionCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               StepHeading(number: 3, title: s.t('common.photo'), optional: true, done: _photo != null),
-              Text(s.t('vis.photoHint'), style: const TextStyle(fontSize: 14, color: AppColors.textMuted)),
+              Text(s.t('vis.photoHint'), style: TextStyle(fontSize: 14, color: context.buku.muted)),
               const SizedBox(height: 12),
               PhotoStrip(photos: [if (_photo != null) _photo!], max: 1, busy: _taking, onAdd: _takePhoto, onRemove: _removePhoto, size: narrow ? 120 : 140),
             ]),

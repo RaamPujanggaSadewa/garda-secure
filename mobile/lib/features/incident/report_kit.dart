@@ -51,6 +51,7 @@ class StepHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final c = context.buku;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Row(
@@ -60,15 +61,15 @@ class StepHeading extends StatelessWidget {
             width: 30,
             height: 30,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: done ? AppColors.ok : AppColors.primary50, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: done ? c.ok : c.paper, shape: BoxShape.circle, border: done ? null : Border.all(color: c.borderStrong)),
             child:
-                done ? const Icon(AppIcons.check, size: 18, color: Colors.white) : Text('$number', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary700)),
+                done ? Icon(AppIcons.check, size: 18, color: c.okBg) : Text('$number', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.text)),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text.rich(TextSpan(children: [
-              TextSpan(text: title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.text)),
-              if (optional) TextSpan(text: '  (${s.t('common.optional')})', style: const TextStyle(fontSize: 14, color: AppColors.textSubtle)),
+              TextSpan(text: title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: c.text)),
+              if (optional) TextSpan(text: '  (${s.t('common.optional')})', style: TextStyle(fontSize: 14, color: c.muted)),
             ])),
           ),
           if (trailing != null) trailing!,
@@ -88,17 +89,18 @@ class ReporterStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = context.watch<DeviceSession>();
     final now = AppClock.now();
+    final c = context.buku;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (subtitle != null) ...[
-          Text(subtitle!, style: const TextStyle(fontSize: 15, color: AppColors.textMuted, height: 1.4)),
+          Text(subtitle!, style: TextStyle(fontSize: 15, color: c.muted, height: 1.4)),
           const SizedBox(height: 12),
         ],
         Wrap(spacing: 8, runSpacing: 8, children: [
-          if (session.guard != null) Pill(text: session.guard!.name, color: AppColors.primary, icon: AppIcons.user),
-          if (session.site != null) Pill(text: session.site!.name, color: AppColors.textMuted, icon: AppIcons.mapPin),
-          Pill(text: hhmm(now), color: AppColors.textMuted, icon: AppIcons.clock),
+          if (session.guard != null) Pill(text: session.guard!.name, color: c.text, icon: AppIcons.user),
+          if (session.site != null) Pill(text: session.site!.name, color: c.muted, icon: AppIcons.mapPin),
+          Pill(text: hhmm(now), color: c.muted, icon: AppIcons.clock),
         ]),
       ],
     );
@@ -107,14 +109,15 @@ class ReporterStrip extends StatelessWidget {
 
 /// Large selectable tile: icon above a label, filled when selected.
 class ChoiceTile extends StatelessWidget {
-  const ChoiceTile({super.key, required this.label, required this.selected, required this.onTap, this.icon, this.caption, this.color = AppColors.primary, this.height = 96, this.dotColor});
+  const ChoiceTile({super.key, required this.label, required this.selected, required this.onTap, this.icon, this.caption, this.color, this.height = 96, this.dotColor});
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
   final IconData? icon;
   final String? caption;
-  final Color color;
+  /// A status colour (severity); null = ink.
+  final Color? color;
   final double height;
 
   /// Shows a coloured dot instead of an icon (severity).
@@ -122,17 +125,20 @@ class ChoiceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? Colors.white : AppColors.text;
+    final c = context.buku;
+    final fill = color ?? c.action;
+    final onFill = color == null ? c.actionFg : c.surface;
+    final fg = selected ? onFill : c.text;
     return Semantics(
       selected: selected,
       button: true,
       child: Container(
         height: height,
         decoration: BoxDecoration(
-          color: selected ? color : AppColors.surface,
+          color: selected ? fill : c.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? color : (dotColor != null ? color.withValues(alpha: 0.45) : AppColors.border), width: selected ? 2 : 1.2),
-          boxShadow: selected ? [BoxShadow(color: color.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 3))] : null,
+          border: Border.all(color: selected ? fill : (dotColor != null ? fill.withValues(alpha: 0.45) : c.border), width: selected ? 2 : 1.2),
+          boxShadow: selected ? [BoxShadow(color: fill.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 3))] : null,
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -144,12 +150,12 @@ class ChoiceTile extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (icon != null) Icon(icon, size: 32, color: selected ? Colors.white : color),
+                  if (icon != null) Icon(icon, size: 32, color: fg),
                   if (dotColor != null)
                     Container(
                       width: 16,
                       height: 16,
-                      decoration: BoxDecoration(color: selected ? Colors.white : dotColor, shape: BoxShape.circle, border: selected ? null : Border.all(color: Colors.white, width: 2)),
+                      decoration: BoxDecoration(color: selected ? onFill : dotColor, shape: BoxShape.circle),
                     ),
                   const SizedBox(height: 8),
                   Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: fg, height: 1.2)),
@@ -159,7 +165,7 @@ class ChoiceTile extends StatelessWidget {
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12.5, color: selected ? Colors.white.withValues(alpha: 0.9) : AppColors.textMuted)),
+                        style: TextStyle(fontSize: 12.5, color: selected ? onFill : c.muted)),
                   ],
                 ],
               ),
@@ -203,9 +209,11 @@ class PickChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.buku;
+    final fg = selected ? c.actionFg : c.text;
     return Material(
-      color: selected ? AppColors.primary : AppColors.surface,
-      shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.primary : const Color(0xFFCBD5E1), width: 1.2)),
+      color: selected ? c.action : c.surface,
+      shape: StadiumBorder(side: BorderSide(color: selected ? c.action : c.borderStrong, width: 1.2)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -215,10 +223,10 @@ class PickChip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (icon != null) ...[
-                Icon(icon, size: 22, color: selected ? Colors.white : AppColors.primary),
+                Icon(icon, size: 22, color: fg),
                 const SizedBox(width: 8),
               ],
-              Text(label, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: selected ? Colors.white : AppColors.text)),
+              Text(label, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: fg)),
             ]),
           ),
         ),
@@ -252,9 +260,9 @@ class PhotoStrip extends StatelessWidget {
               ? SizedBox(
                   width: size,
                   height: size,
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(color: AppColors.primary50, borderRadius: BorderRadius.all(Radius.circular(14))),
-                    child: Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5))),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: context.buku.paper, borderRadius: const BorderRadius.all(Radius.circular(14))),
+                    child: const Center(child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5))),
                   ),
                 )
               : PhotoThumb(size: size, label: addLabel ?? s.t('rep2.photo.add'), onTap: onAdd),
@@ -278,8 +286,9 @@ class BottomActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 600;
+    final c = context.buku;
     return Container(
-      decoration: const BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
+      decoration: BoxDecoration(color: c.surface, border: Border(top: BorderSide(color: c.border))),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -296,9 +305,9 @@ class BottomActionBar extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        const Icon(AppIcons.info, size: 18, color: AppColors.textMuted),
+                        Icon(AppIcons.info, size: 18, color: c.muted),
                         const SizedBox(width: 6),
-                        Flexible(child: Text(hint!, style: const TextStyle(fontSize: 14, color: AppColors.textMuted))),
+                        Flexible(child: Text(hint!, style: TextStyle(fontSize: 14, color: c.muted))),
                       ]),
                     ),
                   SizedBox(
@@ -306,7 +315,7 @@ class BottomActionBar extends StatelessWidget {
                     child: FilledButton.icon(
                       onPressed: busy ? null : onPressed,
                       style: FilledButton.styleFrom(textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-                      icon: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Icon(icon, size: 22),
+                      icon: busy ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: c.muted)) : Icon(icon, size: 22),
                       label: Text(label),
                     ),
                   ),
@@ -369,8 +378,8 @@ class ReportField extends StatelessWidget {
             hintText: hint,
             hintMaxLines: 3,
             counterText: '',
-            hintStyle: const TextStyle(color: AppColors.textSubtle, fontSize: 15, fontWeight: FontWeight.w400),
-            prefixIcon: icon == null ? null : Icon(icon, color: AppColors.textMuted),
+            hintStyle: TextStyle(color: context.buku.muted, fontSize: 15, fontWeight: FontWeight.w400),
+            prefixIcon: icon == null ? null : Icon(icon, color: context.buku.muted),
           ),
         ),
       ],
@@ -389,7 +398,7 @@ Future<bool> confirmDiscard(BuildContext context) async {
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       actions: [
         OutlinedButton(
-          style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+          style: OutlinedButton.styleFrom(foregroundColor: ctx.buku.danger),
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(s.t('rep2.discard.yes')),
         ),
