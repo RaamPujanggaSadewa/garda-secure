@@ -103,7 +103,7 @@ export function ReviewTab({ site, query, onOpenDay }: Props) {
           >
             <CalendarSearch className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => setTarget(r)} aria-label={`${t('att.markReviewed')} — ${r.guard_name ?? ''}`}>
+          <Button size="sm" variant="secondary" onClick={() => setTarget(r)} aria-label={`${t('ppl.att.markReviewedShort')} — ${r.guard_name ?? ''}`}>
             <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
             {t('ppl.att.markReviewedShort')}
           </Button>
