@@ -139,8 +139,8 @@ const double kMinTouch = 56;
 
 /// Legacy light-only constants kept so screens not yet moved to
 /// `context.buku` still compile and read as Buku Jaga in the light theme.
-/// New code must use `context.buku`; these do NOT follow dark mode (the
-/// remaining screens are migrated in TAQ-52/53 and a follow-up).
+/// New code must use `context.buku`; these do NOT follow dark mode. The setup
+/// and report screens may not use them (`test/screen_colors_test.dart`, D-090).
 class AppColors {
   static const ink = Color(0xFF1B2A4A);
   static const ink800 = Color(0xFF15213B);

@@ -1046,3 +1046,11 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
 - The download sends `X-Proofpack-Unpinned-Keys`; a kept copy stores it as object metadata. The list is cut at 5 ids of 80 characters.
 - No web page shows the online check, so the web notice is on Reports -> Proof pack, after a download.
 - A copy kept before this change has no warning, and a final copy is never rewritten.
+
+### D-090 - Mobile dark mode: setup and report screens (TAQ-63)
+- Status: accepted 2026-12-07. Closes the follow-up of D-085 for `mobile/lib/features/setup/` and `features/incident/`. Display only.
+- Those screens read `context.buku`. The onboarding brand panel is ink in both themes, so what sits on it uses `BukuColors.dark`.
+- Severity: low = muted, medium = warn, high = overdue, critical = danger. High and critical show the escalation note in that status pair.
+- `test/screen_colors_test.dart` fails on `AppColors`, a colour literal or a Material `Colors.*` (except transparent) in those two folders, and
+  renders each screen in light and dark: text at least 4.5:1, icons 3:1, disabled buttons exempt.
+- Not done: clock-in, outbox, SOS alerts, tablet info, and the supervisor and sign-out dialogs (also opened from the setup screens) still use `AppColors`.

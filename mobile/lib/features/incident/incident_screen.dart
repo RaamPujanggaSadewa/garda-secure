@@ -25,13 +25,15 @@ const incidentCategories = <(String, IconData)>[
   ('other', AppIcons.ellipsis),
 ];
 
-/// Severity levels (API `severity`) and their colours.
-const incidentSeverities = <(String, Color)>[
-  ('low', AppColors.textMuted),
-  ('medium', AppColors.warn),
-  ('high', AppColors.overdue),
-  ('critical', AppColors.danger),
-];
+/// Severity levels (API `severity`), mildest first.
+const incidentSeverities = ['low', 'medium', 'high', 'critical'];
+
+Color _severityColor(BukuColors c, String severity) => switch (severity) {
+      'medium' => c.warn,
+      'high' => c.overdue,
+      'critical' => c.danger,
+      _ => c.muted,
+    };
 
 const _maxPhotos = 5;
 
@@ -148,7 +150,8 @@ class _IncidentScreenState extends State<IncidentScreen> {
     final width = MediaQuery.sizeOf(context).width;
     final narrow = width < 600;
     final escalates = _severity == 'high' || _severity == 'critical';
-    final sevColor = incidentSeverities.where((e) => e.$1 == _severity).map((e) => e.$2).firstOrNull;
+    final c = context.buku;
+    final alert = escalates ? statusTone(c, _severityColor(c, _severity!)) : null;
 
     return PopScope(
       canPop: !_dirty && !_busy,
@@ -199,12 +202,12 @@ class _IncidentScreenState extends State<IncidentScreen> {
               TileGrid(
                 columns: narrow ? 2 : 4,
                 children: [
-                  for (final (code, color) in incidentSeverities)
+                  for (final code in incidentSeverities)
                     ChoiceTile(
                       label: s.t('sev.$code'),
                       caption: s.t('rep2.sev.d.$code'),
-                      dotColor: color,
-                      color: color,
+                      dotColor: _severityColor(c, code),
+                      color: _severityColor(c, code),
                       selected: _severity == code,
                       height: 100,
                       onTap: () => setState(() => _severity = code),
@@ -216,16 +219,16 @@ class _IncidentScreenState extends State<IncidentScreen> {
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: escalates ? sevColor!.withValues(alpha: 0.08) : AppColors.bg,
+                  color: alert?.bg ?? c.paper,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: escalates ? sevColor!.withValues(alpha: 0.35) : AppColors.border),
+                  border: Border.all(color: alert?.fg.withValues(alpha: 0.35) ?? c.border),
                 ),
                 child: Row(children: [
-                  Icon(escalates ? AppIcons.bellRing : AppIcons.info, size: 20, color: escalates ? Color.lerp(sevColor, Colors.black, 0.2) : AppColors.textMuted),
+                  Icon(escalates ? AppIcons.bellRing : AppIcons.info, size: 20, color: alert?.fg ?? c.muted),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(s.t('sev.hint'),
-                        style: TextStyle(fontSize: 14, fontWeight: escalates ? FontWeight.w600 : FontWeight.w400, color: escalates ? Color.lerp(sevColor, Colors.black, 0.35) : AppColors.textMuted)),
+                        style: TextStyle(fontSize: 14, fontWeight: escalates ? FontWeight.w600 : FontWeight.w400, color: alert?.fg ?? c.muted)),
                   ),
                 ]),
               ),
@@ -252,7 +255,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
                 title: s.t('common.photo'),
                 optional: true,
                 done: _photos.isNotEmpty,
-                trailing: Text(s.t('rep2.photo.count', {'n': _photos.length, 'max': _maxPhotos}), style: const TextStyle(fontSize: 13.5, color: AppColors.textMuted)),
+                trailing: Text(s.t('rep2.photo.count', {'n': _photos.length, 'max': _maxPhotos}), style: TextStyle(fontSize: 13.5, color: c.muted)),
               ),
               PhotoStrip(photos: _photos, max: _maxPhotos, busy: _taking, onAdd: _addPhoto, onRemove: _removePhoto, size: narrow ? 96 : 112),
             ]),
