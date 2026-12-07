@@ -9,7 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| *(nothing claimed - all earlier rows are merged, see Done)* | | | |
+| TAQ-64 unpinned new-key warning in web and proof-pack PDF | `mikbalt/margate` | 2026-12-07 | |
 
 ## Migration numbers
 
