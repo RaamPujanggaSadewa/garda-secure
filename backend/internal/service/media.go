@@ -42,14 +42,32 @@ func CheckReadableKey(key, siteID string) error {
 	return nil
 }
 
-// CheckObjectKeys verifies a list of photo keys.
-func CheckObjectKeys(keys []string, siteID string) error {
-	for i := range keys {
-		if err := CheckObjectKey(&keys[i], siteID); err != nil {
-			return err
+// isIncidentKey reports whether key names an incident photo of the site.
+// Incidents are readable by client-readonly users, who may not see other kinds.
+func isIncidentKey(key, siteID string) bool {
+	return objectKeyRe.MatchString(key) && strings.HasPrefix(key, "sites/"+siteID+"/incident/")
+}
+
+// CheckIncidentKeys verifies the photo keys of a new incident.
+func CheckIncidentKeys(keys []string, siteID string) error {
+	for _, k := range keys {
+		if k != "" && !isIncidentKey(k, siteID) {
+			return BadRequest("invalid_object_key", "photo key %q is not an incident photo of this site", k)
 		}
 	}
 	return nil
+}
+
+// IncidentKeys drops the keys an incident may not show. Reads need it too:
+// rows stored before CheckIncidentKeys are hash chained and stay as they are.
+func IncidentKeys(keys []string, siteID string) []string {
+	out := []string{}
+	for _, k := range keys {
+		if isIncidentKey(k, siteID) {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 // BackupObjectKey names a database dump in the backups bucket.

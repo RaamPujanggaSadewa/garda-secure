@@ -54,8 +54,6 @@ Audit 2026-11-21 (`muhamhad-pc1/claude-verify`; read-only audit by three agents,
 - [ ] **mobile, low** follow-up of D-065: the tablet says "SOS acknowledged" for an unverified response too, and sends no event time with the acknowledgement. Show "noted, confirm on the web" when the reply has no `acknowledged_at`.
 - [ ] **backend, medium** `handler/admin.go:322-344`, `repository/attendance.go:220`, `service/shifts.go:148-178`: moving a guard to another site (or deactivating one) leaves the old site's templates and future shifts; they are flagged absent and alert every day, and count as absent in the monthly recap. Fix in the `updateGuard` transaction: deactivate the guard's templates at the old site, delete future shifts without attendance.
 - [ ] **infra, medium** `infra/docker-compose.app.yml:236`, `.env.example:129`: default `ADMIN_ALLOW_CIDRS` contains `172.16.0.0/12`, which includes the stack's own bridge gateway; traffic relayed by docker-proxy (IPv6 on an IPv4-only bridge) passes the Keycloak admin allow-list. Fix: `deny <SP_DOCKER_SUBNET>` before the allows, or publish on `0.0.0.0:443` only.
-- [ ] **backend, low-medium** `handler/audit.go:17-21`: `GET /audit` is filtered by realm only; a site-limited admin reads other sites' audit rows. Needs a `site_id` on `audit_log` (migration) or refusing `/audit` to site-limited principals.
-- [ ] **backend, low** `handler/incidents.go:157`: incident `photo_object_keys` accept keys of any kind (selfie, visitor ID photo), which `getIncident` then presigns for client-readonly. Fix: require the matching kind segment per field.
 - [ ] **backend, low** `handler/shifts.go:255-258`: `updateShift` checks for attendance outside the transaction and treats a DB error as "none". Fix: `AND NOT EXISTS (...)` in the `UPDATE`, 0 rows -> 409.
 - [ ] **backend, low** `handler/app.go:96,100`: `POST /sos` passes the per-IP auth-failure limiter and the write limiter before its own exemption; a site behind one NAT IP can get SOS delayed by 429.
 - [ ] **backend + web, low** `handler/handler.go:107-110`: the `/devices` group requires `admin`, so the `platform-admin` grant on `POST /devices/:id/reset` (docs/api.md, `web/src/lib/roles.ts`) can never apply. Decide which side is right.
@@ -92,6 +90,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| Incident photos limited to the `incident` kind on write and read; `/audit` refused to site-limited users; no migration (D-090, TAQ-25 design PR 0) | `mokhataq/taq-25-build` | 2026-12-08 | this PR |
 | Unpinned new-key warning printed in the proof-pack PDF and shown on Reports -> Proof pack; no migration (D-089, TAQ-64) | `mikbalt/margate` | 2026-12-07 | this PR |
 | Per-record chain hash and check state in the web Evidence block: `GET .../chain` for attendance, scan, incident; no migration (D-086, TAQ-60) | `mikbalt/undine` | 2026-12-07 | #96 (in review) |
 | UI revamp (web): design tokens (TAQ-43, #61), IBM Plex fonts (TAQ-44, #77), flat icons (TAQ-45, #79), flat cards (TAQ-46, #83), muted status badges (TAQ-47, #84), Evidence block (TAQ-48, #85), action-first dashboard (TAQ-49, #86), visual pass (#88), glossary and banned-word tests (TAQ-54, #89), dark mode toggle + 360 px (TAQ-59, #90; D-081), copy fixes (TAQ-55, #91) | `mokhataq/*` | 2026-12-02 | see PRs |

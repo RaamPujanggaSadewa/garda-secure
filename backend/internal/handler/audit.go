@@ -13,10 +13,15 @@ import (
 
 // GET /audit?from=&to=&actor=&resource_type=&resource_id=&limit=&offset=
 // Audit entries of the caller's realm, newest first (NFR-05). from/to are
-// RFC 3339 timestamps or UTC dates (YYYY-MM-DD, to inclusive).
+// RFC 3339 timestamps or UTC dates (YYYY-MM-DD, to inclusive). Rows have no
+// site, so users limited to some sites get none of the log.
 func (h *Handler) listAudit(c *fiber.Ctx) error {
+	p := middleware.GetPrincipal(c)
+	if p.SitesRestricted {
+		return h.fail(c, service.Forbidden("audit_site_limited", "the audit log needs access to every site of the organisation"))
+	}
 	f := repository.AuditFilter{
-		Realm: middleware.GetPrincipal(c).Realm, Actor: c.Query("actor"),
+		Realm: p.Realm, Actor: c.Query("actor"),
 		ResourceType: c.Query("resource_type"), ResourceID: c.Query("resource_id"),
 	}
 	var err error
