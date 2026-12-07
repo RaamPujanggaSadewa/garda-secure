@@ -240,13 +240,20 @@ check). Responses always contain the full effective config.
 
 `GET /attendance/:id/chain`, `/patrol/scans/:id/chain`, `/incidents/:id/chain` (D-086). Roles and site scope are those of viewing the
 record (another realm or a site you may not see: 404). No record content is returned. `Cache-Control: no-store`.
+Limited per user (one running, 30 a minute) and in all (4 at a time): 429 `verify_busy`. One 10 s deadline: 400 `verify_too_large`.
 
 ```
-{state, checked_at, record: Check, amendments: Check[]}      // amendments: incidents only, else []
+{state, trust, checked_at, record: Check, amendments: Check[]}  // amendments: incidents only, else []
 Check = {kind: attendance|scan|incident|incident_amendment, record_id, state, reason?,
-         seq?, entry_hash?, chained_at?, origin?: live|backfill,      // absent when there is no entry
-         signed_seq?, signed_at?}                                     // only when state is signed
+         seq?, entry_hash?, chained_at?, origin?: live|backfill,
+         entries?,                                              // chain entries naming the record; > 1 = changed since first chained
+         signed_seq?, signed_at?}                               // only when state is signed
 ```
+
+`seq` and the following fields are absent when there is no entry.
+
+`trust`: `pinned` when the server has `CHAIN_KEY_PINS` (signer key fingerprints in its configuration, outside the database), else
+`unverified_trust`: the keyring in the database vouches for itself, so `signed` only means "signed by a key the database names".
 
 `state` (top level: the worst of the record and its amendments, `mismatch` > `no_entry` > `not_checked` > `unsigned` > `signed`):
 
@@ -256,13 +263,14 @@ Check = {kind: attendance|scan|incident|incident_amendment, record_id, state, re
 | `unsigned` | matches, no signed head at or after the entry | `overdue` when chained more than 26 h ago |
 | `mismatch` | the record, the chain or a signature disagree | `record_changed`, `entry_changed`, `chain_broken`, `signed_head_mismatch`, `signature_invalid` |
 | `no_entry` | no chain entry names the record | |
-| `not_checked` | could not be decided; never a success | `no_signer_key` (empty keyring), `key_untrusted` (the head's key is not trusted without a pin, e.g. after a new epoch), `too_far` (over 20 000 entries to the head) |
+| `not_checked` | could not be decided; never a success | `no_signer_key` (empty keyring), `key_untrusted` (a head's key is not reached from a pin, or is older than a new epoch that is not pinned), `too_far` (over 20 000 links to walk in the request) |
 
-**This is the server checking its own data with its own keyring; it is not independent proof** (use the proof pack or `garda-verify`
-with your own key fingerprint). It reads the record, its newest entry, the entry before it and the links up to the first signed head at
-or after it (else the chain's end). It does not walk the whole chain, so it does **not** see damage further back or after that head, such
-as a later entry of the record deleted and the old values put back, or a deleted amendment: `/sites/:id/chain/verify` and `garda-verify` do
-that. The signer is not contacted.
+**This is the server checking its own data; it is not independent proof** (use the proof pack or `garda-verify` with your own key
+fingerprint). It checks the record, its newest entry, the entry before it and the links up to the first signed head at or after it (else
+the chain's end); that no entry after it is missing, that the chain's end holds, and that the newest signed head still matches the chain.
+It does **not** walk the whole chain, so it does not see damage further back, a deleted amendment, or a rollback of entries that no head
+ever signed when the chain's end is moved back with them: `/sites/:id/chain/verify` and `garda-verify` check more. The signer is not
+contacted.
 
 ## Media (tablet)
 

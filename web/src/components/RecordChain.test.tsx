@@ -14,15 +14,16 @@ const get = vi.mocked(apiGet)
 const HASH = 'ab'.repeat(32)
 const check = (over: Partial<RecordCheck> = {}): RecordCheck => ({
   kind: 'incident', record_id: 'r1', state: 'signed', seq: 7, entry_hash: HASH,
-  chained_at: '2026-12-01T01:00:00Z', origin: 'live', signed_seq: 9, signed_at: '2026-12-01T02:00:00Z', ...over,
+  chained_at: '2026-12-01T01:00:00Z', origin: 'live', entries: 1, signed_seq: 9, signed_at: '2026-12-01T02:00:00Z', ...over,
 })
-const view = (record: RecordCheck, amendments: RecordCheck[] = [], state = record.state): RecordChainView => ({
-  state, checked_at: '2026-12-01T03:00:00Z', record, amendments,
+const view = (record: RecordCheck, amendments: RecordCheck[] = [], state = record.state, trust: RecordChainView['trust'] = 'pinned'): RecordChainView => ({
+  state, trust, checked_at: '2026-12-01T03:00:00Z', record, amendments,
 })
 
-const show = () =>
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const show = (client = newClient()) =>
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <I18nProvider>
         <RecordChain path="/incidents/r1/chain" timezone="Asia/Jakarta" />
       </I18nProvider>
@@ -85,6 +86,47 @@ describe('RecordChain', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('TIDAK cocok dengan rantai')
     expect(screen.getByText('Koreksi 1')).toBeInTheDocument()
     expect(screen.queryByText('Cocok dengan rantai, sudah ditandatangani')).toBeNull()
+  })
+
+  it('says when the signature rests on a key the server has not pinned', async () => {
+    get.mockResolvedValue(view(check(), [], 'signed', 'unverified_trust'))
+    show()
+    expect(await screen.findByText('Cocok dengan rantai, sudah ditandatangani (kunci belum ditetapkan di server)')).toBeInTheDocument()
+  })
+
+  it.each(['pinned', 'unverified_trust'] as const)('never styles signed as success (%s)', async (trust) => {
+    get.mockResolvedValue(view(check(), [], 'signed', trust))
+    const { container } = show()
+    await screen.findByText(HASH)
+    expect(container.innerHTML).not.toMatch(/\b(bg|text|ring)-(ok|green|emerald)\b/)
+  })
+
+  it('shows how many entries the record has and when it was checked', async () => {
+    get.mockResolvedValue(view(check({ entries: 3 })))
+    show()
+    expect(await screen.findByText('Entri untuk catatan ini')).toBeInTheDocument()
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(screen.getByText(/berubah setelah pertama kali masuk rantai/)).toBeInTheDocument()
+    expect(screen.getByText('Diperiksa')).toBeInTheDocument()
+    expect(screen.getByText(/01 Des 2026.*10[.:]00/)).toBeInTheDocument()
+  })
+
+  it('tells the reader what to do when there is no chain entry', async () => {
+    get.mockResolvedValue(view(check({ state: 'no_entry', entry_hash: undefined, seq: undefined, entries: undefined })))
+    show()
+    expect(await screen.findByText(/Beri tahu administrator Anda/)).toBeInTheDocument()
+  })
+
+  it('does not show the earlier answer while checking again on reopen', async () => {
+    const client = newClient()
+    get.mockResolvedValueOnce(view(check()))
+    const first = show(client)
+    await screen.findByText('Cocok dengan rantai, sudah ditandatangani')
+    first.unmount()
+    get.mockReturnValue(new Promise(() => {}))
+    show(client)
+    expect(screen.getByText('Memeriksa rantai…')).toBeInTheDocument()
+    expect(screen.queryByText(/Cocok dengan rantai/)).toBeNull()
   })
 
   it('has no "Verified" wording in the evidence strings of either language', () => {

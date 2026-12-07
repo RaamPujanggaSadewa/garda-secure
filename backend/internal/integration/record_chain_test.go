@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/securepatrol/backend/internal/chainproof"
+	"github.com/securepatrol/backend/internal/handler"
 	"github.com/securepatrol/backend/internal/signer"
 )
 
@@ -45,7 +46,7 @@ func seedRecords(t *testing.T, name string) *recordSite {
 		t.Fatal(err)
 	}
 	ownerExec(t, r.e.pool, `SELECT chain_append('incident_amendment', '`+r.am+`')`)
-	r.user = r.e.web(realm1, "rec-admin", "admin")
+	r.user = r.e.web(realm1, "rec-"+uuid.NewString(), "admin")
 	return r
 }
 
@@ -273,8 +274,8 @@ func TestRecordChainNoEntry(t *testing.T) {
 func TestRecordChainOverdueAndBounded(t *testing.T) {
 	ctx := context.Background()
 	r := seedRecords(t, "rec bounded")
-	got, err := chainproof.CheckRecord(ctx, r.e.pool, r.site, "scan", r.scanID, time.Now().Add(27*time.Hour))
-	if err != nil || got.State != chainproof.RecordUnsigned || got.Reason != chainproof.ReasonOverdue {
+	got, err := chainproof.CheckRecords(ctx, r.e.pool, r.site, []chainproof.RecordRef{{Kind: "scan", ID: r.scanID}}, nil, time.Now().Add(27*time.Hour))
+	if err != nil || got[0].State != chainproof.RecordUnsigned || got[0].Reason != chainproof.ReasonOverdue {
 		t.Fatalf("27 h without a head: %+v %v", got, err)
 	}
 	old := chainproof.RecordWalkLimit
@@ -316,5 +317,185 @@ func TestRecordChainAuthorization(t *testing.T) {
 	}
 	for _, p := range []string{"/attendance/", "/patrol/scans/", "/incidents/"} {
 		e.expect(e.do("GET", "/api/v1"+p+uuid.NewString()+"/chain", r.user, "", nil), http.StatusNotFound, p+" unknown id")
+	}
+}
+
+// pin sets the server's configured key pins (CHAIN_KEY_PINS), which live outside the database.
+func (r *recordSite) pin(keys ...ed25519.PrivateKey) {
+	r.e.cfg.ChainKeyPins = nil
+	for _, k := range keys {
+		r.e.cfg.ChainKeyPins = append(r.e.cfg.ChainKeyPins, pubID(k))
+	}
+}
+
+func (r *recordSite) wantTrust(t *testing.T, kind, state, reason, trust string) {
+	t.Helper()
+	r.want(t, kind, state, reason)
+	if got := r.check(t, kind)["trust"]; got != trust {
+		t.Fatalf("%s: trust %v, want %s", kind, got, trust)
+	}
+}
+
+// signerFor is a signer holding key, which must be the keyring's current key.
+func signerFor(t *testing.T, key ed25519.PrivateKey) *signer.Signer {
+	t.Helper()
+	s, err := signer.New(rolePool(t, "sp_signer"), key, stateFile(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Bootstrap(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// forgeHead stores a head over the chain entry at seq, signed by key at `at`.
+func (r *recordSite) forgeHead(t *testing.T, key ed25519.PrivateKey, seq int64, at time.Time) {
+	t.Helper()
+	var hash []byte
+	if err := r.e.pool.QueryRow(context.Background(), `SELECT entry_hash FROM record_chain WHERE site_id = $1 AND seq = $2`, r.site, seq).Scan(&hash); err != nil {
+		t.Fatal(err)
+	}
+	at = at.UTC().Truncate(time.Microsecond)
+	sig := ed25519.Sign(key, signer.HeadPayload(r.site, seq, hash, at, pubID(key)))
+	r.tamper(t, `INSERT INTO signed_heads (site_id, seq, entry_hash, signed_at, reason, key_id, signature) VALUES ($1, $2, $3, $4, 'hourly', $5, $6)`,
+		r.site, seq, hash, at, pubID(key), sig)
+}
+
+func TestRecordChainTrustNeedsAPin(t *testing.T) {
+	r := seedRecords(t, "rec trust")
+	r.sign(t)
+	r.wantTrust(t, "scan", "signed", "", "unverified_trust")
+	r.pin(r.key)
+	r.wantTrust(t, "scan", "signed", "", "pinned")
+}
+
+// The database owner replaces the keyring and the heads with a key of their own.
+func TestRecordChainReplacedGenesis(t *testing.T) {
+	r := seedRecords(t, "rec genesis")
+	r.sign(t)
+	evil, _ := newSigner(t) // empties keyring and signed_heads, then makes its own genesis
+	if _, err := evil.SignSite(context.Background(), r.site, "on_demand"); err != nil {
+		t.Fatal(err)
+	}
+	r.wantTrust(t, "scan", "signed", "", "unverified_trust") // all the server can say without a pin
+	r.pin(r.key)
+	r.wantTrust(t, "scan", "not_checked", "key_untrusted", "pinned")
+}
+
+func TestRecordChainOldKeyAfterNewEpoch(t *testing.T) {
+	ctx := context.Background()
+	r := seedRecords(t, "rec epoch")
+	r.sign(t)
+	next := newKey(t)
+	if err := signer.NewEpoch(ctx, r.e.pool, next, "compromised", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	// Unpinned new epoch: nothing signed by the earlier key reads as signed.
+	r.want(t, "scan", "not_checked", "key_untrusted")
+	r.pin(r.key)
+	r.want(t, "scan", "not_checked", "key_untrusted")
+	// Both pinned: what the old key signed before the new epoch holds again.
+	r.pin(r.key, next)
+	r.wantTrust(t, "scan", "signed", "", "pinned")
+	// A head the old key signs afterwards is refused.
+	late := r.scan(t, r.e.pool)
+	r.forgeHead(t, r.key, 5, time.Now().Add(time.Hour))
+	r.scanID = late
+	r.want(t, "scan", "mismatch", "signature_invalid")
+}
+
+func TestRecordChainRotationRetiresTheOldKey(t *testing.T) {
+	r := seedRecords(t, "rec rotation")
+	r.sign(t)
+	next := newKey(t)
+	if err := signer.Rotate(context.Background(), r.e.pool, r.key, next, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	r.pin(r.key) // the handover is followed from the pinned key
+	r.scanID = r.scan(t, r.e.pool)
+	if _, err := signerFor(t, next).SignSite(context.Background(), r.site, "on_demand"); err != nil {
+		t.Fatal(err)
+	}
+	r.wantTrust(t, "scan", "signed", "", "pinned")
+	r.scanID = r.scan(t, r.e.pool)
+	r.forgeHead(t, r.key, 6, time.Now().Add(time.Hour))
+	r.want(t, "scan", "mismatch", "signature_invalid")
+}
+
+// An override adds entry 5; the attacker puts the old values back and removes it.
+func rolledBack(t *testing.T, name string, signAfter bool, later int) *recordSite {
+	t.Helper()
+	r := seedRecords(t, name)
+	r.sign(t) // head at 4 covers the scan's first entry (seq 2)
+	ownerExec(t, r.e.pool, `UPDATE checkpoint_scans SET method = 'manual' WHERE id = '`+r.scanID+`'`,
+		`SELECT chain_append('scan', '`+r.scanID+`')`)
+	for range later {
+		r.incident(t, r.e.pool)
+	}
+	if signAfter {
+		r.sign(t)
+	}
+	ownerExec(t, r.e.pool, `UPDATE checkpoint_scans SET method = 'qr' WHERE id = '`+r.scanID+`'`)
+	r.tamper(t, `DELETE FROM record_chain WHERE site_id = $1 AND seq = 5`, r.site)
+	return r
+}
+
+func TestRecordChainRollbackOfALaterEntry(t *testing.T) {
+	t.Run("signed, tip left", func(t *testing.T) {
+		rolledBack(t, "rec rollback a", true, 0).want(t, "scan", "mismatch", "chain_broken")
+	})
+	t.Run("signed, tip moved back", func(t *testing.T) {
+		r := rolledBack(t, "rec rollback b", true, 0)
+		r.tamper(t, `UPDATE record_chain_heads h SET last_seq = c.seq, last_hash = c.entry_hash FROM record_chain c WHERE c.site_id = h.site_id AND c.seq = 4 AND h.site_id = $1`, r.site)
+		r.want(t, "scan", "mismatch", "chain_broken")
+	})
+	t.Run("unsigned, later entries follow", func(t *testing.T) {
+		rolledBack(t, "rec rollback c", false, 1).want(t, "scan", "mismatch", "chain_broken")
+	})
+}
+
+func TestRecordChainNewestHeadMustMatch(t *testing.T) {
+	r := seedRecords(t, "rec newest")
+	r.sign(t)
+	r.scan(t, r.e.pool)
+	r.sign(t) // newest head at 5, past the head that covers the first scan
+	// Rewrite entry 5 consistently, tip included: only the newest signature disagrees.
+	r.tamper(t, `UPDATE record_chain SET created_at = created_at + interval '1 second' WHERE site_id = $1 AND seq = 5`, r.site)
+	r.tamper(t, `UPDATE record_chain SET entry_hash = chain_entry_hash(site_id, seq, kind, record_id, record_hash, prev_hash, hash_version, origin, created_at) WHERE site_id = $1 AND seq = 5`, r.site)
+	r.tamper(t, `UPDATE record_chain_heads h SET last_hash = c.entry_hash FROM record_chain c WHERE c.site_id = h.site_id AND c.seq = 5 AND h.site_id = $1`, r.site)
+	r.want(t, "scan", "mismatch", "signed_head_mismatch")
+}
+
+func TestRecordChainCountsEntries(t *testing.T) {
+	r := seedRecords(t, "rec entries")
+	if got := r.want(t, "scan", "unsigned", "")["entries"]; got != float64(1) {
+		t.Fatalf("entries = %v, want 1", got)
+	}
+	// An edit that is chained again reads as matching; the count shows it happened.
+	ownerExec(t, r.e.pool, `UPDATE checkpoint_scans SET method = 'manual' WHERE id = '`+r.scanID+`'`,
+		`SELECT chain_append('scan', '`+r.scanID+`')`)
+	r.sign(t)
+	if got := r.want(t, "scan", "signed", "")["entries"]; got != float64(2) {
+		t.Fatalf("entries = %v, want 2", got)
+	}
+}
+
+func TestRecordChainIsRateLimitedAndHasADeadline(t *testing.T) {
+	r := seedRecords(t, "rec limits")
+	old := handler.ChainLimits
+	t.Cleanup(func() { handler.ChainLimits = old })
+	handler.ChainLimits.RecordPerUserPerMinute = 2
+	r.check(t, "scan")
+	r.check(t, "scan")
+	res := r.e.expect(r.e.do("GET", r.path("scan"), r.user, "", nil), http.StatusTooManyRequests, "third check in a minute")
+	if res.str("code") != "verify_busy" {
+		t.Fatalf("code = %s", res.str("code"))
+	}
+	handler.ChainLimits.RecordPerUserPerMinute = 1000
+	handler.ChainLimits.RecordTimeout = time.Nanosecond
+	res = r.e.expect(r.e.do("GET", r.path("scan"), r.user, "", nil), http.StatusBadRequest, "past the deadline")
+	if res.str("code") != "verify_too_large" {
+		t.Fatalf("code = %s", res.str("code"))
 	}
 }

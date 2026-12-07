@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -65,6 +67,7 @@ type Config struct {
 	GuardSessionTTL        time.Duration // GUARD_SESSION_TTL, default 12h
 	GuardTokenGrace        time.Duration // GUARD_TOKEN_GRACE, default 168h (= offline sync window)
 	SignerURL              string        // SIGNER_URL: the signer service (http://signer:9092); empty = exports do not ask for a fresh head (TAQ-58)
+	ChainKeyPins           []string      // CHAIN_KEY_PINS: signer key fingerprints the per-record check trusts, kept outside the database (D-086)
 	QRSigningSecret        string        // QR_SIGNING_SECRET (>= 32 bytes when set)
 	QRWindow               time.Duration // QR_WINDOW, default 720h: validity of a printed checkpoint QR (TAQ-19)
 	RateLimitGuardSessions int           // RATE_LIMIT_GUARD_SESSIONS_PER_MIN, PIN checks per tablet
@@ -195,6 +198,9 @@ func Load() (*Config, error) {
 	if err := cfg.loadField(); err != nil {
 		return nil, err
 	}
+	if err := cfg.loadChain(); err != nil {
+		return nil, err
+	}
 	if err := cfg.loadFeatures(); err != nil {
 		return nil, err
 	}
@@ -296,6 +302,18 @@ func (c *Config) loadField() error {
 	}
 	if c.QRWindow < time.Hour || c.QRWindow > 366*24*time.Hour {
 		return errors.New("QR_WINDOW must be between 1h and 8784h")
+	}
+	return nil
+}
+
+// loadChain reads CHAIN_KEY_PINS, a comma-separated list of 64-hex signer key fingerprints.
+func (c *Config) loadChain() error {
+	for _, p := range splitList(os.Getenv("CHAIN_KEY_PINS")) {
+		p = strings.ToLower(p)
+		if b, err := hex.DecodeString(p); err != nil || len(b) != sha256.Size {
+			return errors.New("CHAIN_KEY_PINS must be 64-character hex key fingerprints, comma-separated")
+		}
+		c.ChainKeyPins = append(c.ChainKeyPins, p)
 	}
 	return nil
 }

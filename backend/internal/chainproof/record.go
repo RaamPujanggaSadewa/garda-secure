@@ -1,9 +1,11 @@
 package chainproof
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,13 +15,18 @@ import (
 )
 
 // The check of one record (TAQ-60, D-086), for the record's detail view. It is
-// the server checking its own data with its own keyring, not independent proof.
+// the server checking its own data, not independent proof.
 //
-// It looks at the record, its newest chain entry, the entry before it, and the
-// links up to the first signed head at or after the entry (or to the chain's
-// end when nothing there is signed). It does NOT see damage further back, or
-// after that head: e.g. a later entry of this record deleted and the record put
-// back, or a deleted amendment. Only a full check (Verify) does.
+// For each record it looks at the record, its newest chain entry, the entry
+// before it and the links up to the first signed head at or after the entry (or
+// to the chain's end when nothing there is signed). Site-wide it checks that no
+// entry after the oldest of them is missing, that the chain's end is intact and
+// that the newest signed head still matches the chain. It does NOT see damage
+// further back, a deleted amendment, or a rollback of entries that no head ever
+// signed when the chain's end is moved back with them. Only a full check does.
+//
+// pins are the signer key fingerprints in the server's configuration, outside
+// the database. Without them the keyring in the database vouches for itself.
 
 // States of one record.
 const (
@@ -38,12 +45,12 @@ const (
 	ReasonHeadMismatch  = "signed_head_mismatch" // mismatch: a validly signed head names another hash
 	ReasonBadSignature  = "signature_invalid"    // mismatch: a head under a trusted key does not verify
 	ReasonNoSignerKey   = "no_signer_key"        // not_checked: the keyring is empty
-	ReasonKeyUntrusted  = "key_untrusted"        // not_checked: the head's key is not one this server trusts unpinned
-	ReasonTooFar        = "too_far"              // not_checked: more than RecordWalkLimit entries to the head
+	ReasonKeyUntrusted  = "key_untrusted"        // not_checked: a head's key is not trusted: not reached from a pin, or older than an unpinned new epoch
+	ReasonTooFar        = "too_far"              // not_checked: more than RecordWalkLimit entries to walk
 	ReasonOverdue       = "overdue"              // unsigned, for longer than the signer should take
 )
 
-// RecordWalkLimit bounds the entries read for one record; tests lower it.
+// RecordWalkLimit bounds the links walked in one request; tests lower it.
 var RecordWalkLimit = int64(20_000)
 
 // signOverdue is the verifier's default --max-age.
@@ -60,6 +67,8 @@ type RecordCheck struct {
 	EntryHash string     `json:"entry_hash,omitempty"`
 	ChainedAt *time.Time `json:"chained_at,omitempty"`
 	Origin    string     `json:"origin,omitempty"`
+	// Entries is how many chain entries name the record: more than one means it changed after it was first chained.
+	Entries   int        `json:"entries,omitempty"`
 	SignedSeq int64      `json:"signed_seq,omitempty"`
 	SignedAt  *time.Time `json:"signed_at,omitempty"`
 }
@@ -98,47 +107,190 @@ func (r chainRow) holds(siteID string) bool {
 	return err == nil && hex.EncodeToString(h) == r.EntryHash
 }
 
-// CheckRecord checks one record of a site. Call it in one repeatable-read
-// transaction, so a concurrent write is not seen half. The caller has already
-// established that the record exists and belongs to the site.
-func CheckRecord(ctx context.Context, db Querier, siteID, kind, recordID string, now time.Time) (RecordCheck, error) {
-	out := RecordCheck{Kind: kind, RecordID: recordID}
-	siteID = strings.ToLower(siteID)
-	state := func(s, reason string) (RecordCheck, error) {
-		out.State, out.Reason = s, reason
+// RecordRef names a record to check.
+type RecordRef struct{ Kind, ID string }
+
+type siteCheck struct {
+	ctx    context.Context
+	db     Querier
+	siteID string
+
+	rows     map[int64]chainRow // entries read so far, each once
+	walkedTo int64
+	walked   int64
+
+	tipSeq       int64
+	broken       bool // an entry after the oldest record is gone, or the chain's end does not hold
+	keys         int
+	trust        *signer.Trust
+	retiredEpoch map[string]bool // keys older than a new epoch that is not pinned
+	newest       verdict         // the newest signed head against the chain; zero without one
+}
+
+type verdict struct {
+	state, reason string
+	signedAt      *time.Time
+}
+
+// CheckRecords checks records of one site, in the order given. Call it in one
+// repeatable-read transaction, so a concurrent write is not seen half. The
+// caller has already established that the records exist and belong to the site.
+func CheckRecords(ctx context.Context, db Querier, siteID string, refs []RecordRef, pins []string, now time.Time) ([]RecordCheck, error) {
+	c := &siteCheck{ctx: ctx, db: db, siteID: strings.ToLower(siteID), rows: map[int64]chainRow{}}
+	out := make([]RecordCheck, len(refs))
+	entries := make([]chainRow, len(refs))
+	var pending []int // records that match their entry: the chain decides
+	for i, ref := range refs {
+		out[i] = RecordCheck{Kind: ref.Kind, RecordID: ref.ID}
+		matches, err := c.record(ref, &out[i], &entries[i])
+		if err != nil {
+			return nil, err
+		}
+		if matches {
+			pending = append(pending, i)
+		}
+	}
+	if len(pending) == 0 {
 		return out, nil
 	}
+	slices.SortFunc(pending, func(a, b int) int { return cmp.Compare(entries[a].Seq, entries[b].Seq) })
+	if err := c.site(entries[pending[0]].Seq, pins); err != nil {
+		return nil, err
+	}
+	for _, i := range pending {
+		if err := c.chain(entries[i], &out[i], now); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
 
-	e, err := scanChainRow(db.QueryRow(ctx, `SELECT `+chainRowCols+` FROM record_chain
-		WHERE kind = $2 AND record_id = $3::uuid AND site_id = $1::uuid ORDER BY seq DESC LIMIT 1`, siteID, kind, recordID))
+// record compares the live record with its newest entry. false: decided here.
+func (c *siteCheck) record(ref RecordRef, out *RecordCheck, e *chainRow) (bool, error) {
+	var n int
+	err := c.db.QueryRow(c.ctx, `SELECT `+chainRowCols+`, count(*) OVER () FROM record_chain
+		WHERE kind = $2 AND record_id = $3::uuid AND site_id = $1::uuid ORDER BY seq DESC LIMIT 1`, c.siteID, ref.Kind, ref.ID).
+		Scan(&e.Seq, &e.Kind, &e.RecordID, &e.RecordHash, &e.PrevHash, &e.EntryHash, &e.HashVersion, &e.Origin, &e.at, &n)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return state(RecordNoEntry, "")
+		out.State = RecordNoEntry
+		return false, nil
 	}
 	if err != nil {
-		return out, err
+		return false, err
 	}
+	e.CreatedAt = e.at.UTC().Format(tsLayout)
 	at := e.at.UTC()
-	out.Seq, out.EntryHash, out.ChainedAt, out.Origin = e.Seq, e.EntryHash, &at, e.Origin
+	out.Seq, out.EntryHash, out.ChainedAt, out.Origin, out.Entries = e.Seq, e.EntryHash, &at, e.Origin, n
 
 	var live *string
-	if err := db.QueryRow(ctx, `SELECT encode(chain_record_hash($1, $2::uuid), 'hex')`, kind, recordID).Scan(&live); err != nil {
-		return out, err
+	if err := c.db.QueryRow(c.ctx, `SELECT encode(chain_record_hash($1, $2::uuid), 'hex')`, ref.Kind, ref.ID).Scan(&live); err != nil {
+		return false, err
 	}
-	if live == nil || *live != e.RecordHash {
-		return state(RecordMismatch, ReasonRecordChanged)
+	switch {
+	case live == nil || *live != e.RecordHash:
+		out.State, out.Reason = RecordMismatch, ReasonRecordChanged
+	case !e.holds(c.siteID):
+		out.State, out.Reason = RecordMismatch, ReasonEntryChanged
+	default:
+		return true, nil
 	}
-	if !e.holds(siteID) {
-		return state(RecordMismatch, ReasonEntryChanged)
+	return false, nil
+}
+
+// site loads what every record of the request shares: the chain's end, the
+// keys, the newest signed head, and whether entries after oldest are missing.
+func (c *siteCheck) site(oldest int64, pins []string) error {
+	var tipHash string
+	err := c.db.QueryRow(c.ctx, `SELECT last_seq, encode(last_hash, 'hex') FROM record_chain_heads WHERE site_id = $1::uuid`, c.siteID).Scan(&c.tipSeq, &tipHash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		c.broken = true
+	} else if err != nil {
+		return err
 	}
-	prev := hex.EncodeToString(Genesis(siteID))
+	var after int64
+	if err := c.db.QueryRow(c.ctx, `SELECT count(*) FROM record_chain WHERE site_id = $1::uuid AND seq > $2`, c.siteID, oldest).Scan(&after); err != nil {
+		return err
+	}
+	if !c.broken {
+		tip, ok, err := c.at(c.tipSeq)
+		if err != nil {
+			return err
+		}
+		c.broken = after != c.tipSeq-oldest || !ok || tip.EntryHash != tipHash
+	}
+
+	if err := c.keyring(pins); err != nil {
+		return err
+	}
+	var newest *int64
+	if err := c.db.QueryRow(c.ctx, `SELECT max(seq) FROM signed_heads WHERE site_id = $1::uuid`, c.siteID).Scan(&newest); err != nil {
+		return err
+	}
+	if newest != nil && c.keys > 0 {
+		c.newest, err = c.judge(*newest)
+	}
+	return err
+}
+
+func (c *siteCheck) keyring(pins []string) error {
+	ks, err := (&Bundle{}).withKeyring(c.ctx, c.db)
+	if err != nil {
+		return err
+	}
+	ring := make([]signer.KeyringEntry, 0, len(ks.Keyring))
+	unpinnedEpoch := 0
+	for _, k := range ks.Keyring {
+		e, err := k.toSigner()
+		if err != nil {
+			return err
+		}
+		ring = append(ring, e)
+		if e.Kind == signer.KindNewEpoch && !slices.Contains(pins, e.KeyID) {
+			unpinnedEpoch = max(unpinnedEpoch, e.Epoch)
+		}
+	}
+	c.keys, c.trust, c.retiredEpoch = len(ring), signer.NewTrust(ring, pins), map[string]bool{}
+	for _, e := range ring {
+		// D-077: an unpinned new epoch does not retire the old key for the
+		// verifier, but that key may be the compromised one, so it cannot
+		// make a record read as signed.
+		c.retiredEpoch[e.KeyID] = e.Epoch < unpinnedEpoch
+	}
+	return nil
+}
+
+// at reads one entry; ok is false when it is gone.
+func (c *siteCheck) at(seq int64) (chainRow, bool, error) {
+	if r, ok := c.rows[seq]; ok {
+		return r, true, nil
+	}
+	r, err := scanChainRow(c.db.QueryRow(c.ctx, `SELECT `+chainRowCols+` FROM record_chain WHERE site_id = $1::uuid AND seq = $2`, c.siteID, seq))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return r, false, nil
+	}
+	if err != nil {
+		return r, false, err
+	}
+	c.rows[seq] = r
+	return r, true, nil
+}
+
+// chain decides a record whose entry matches it.
+func (c *siteCheck) chain(e chainRow, out *RecordCheck, now time.Time) error {
+	state := func(s, reason string) error {
+		out.State, out.Reason = s, reason
+		return nil
+	}
+	prev := hex.EncodeToString(Genesis(c.siteID))
 	if e.Seq > 1 {
-		err := db.QueryRow(ctx, `SELECT encode(entry_hash, 'hex') FROM record_chain WHERE site_id = $1::uuid AND seq = $2`, siteID, e.Seq-1).Scan(&prev)
-		if errors.Is(err, pgx.ErrNoRows) {
+		before, ok, err := c.at(e.Seq - 1)
+		if err != nil {
+			return err
+		}
+		if !ok {
 			return state(RecordMismatch, ReasonChainBroken)
 		}
-		if err != nil {
-			return out, err
-		}
+		prev = before.EntryHash
 	}
 	if e.PrevHash != prev {
 		return state(RecordMismatch, ReasonChainBroken)
@@ -146,138 +298,132 @@ func CheckRecord(ctx context.Context, db Querier, siteID, kind, recordID string,
 
 	// The end of the walk: the first signed seq at or after the entry, else the chain's end.
 	var headSeq *int64
-	if err := db.QueryRow(ctx, `SELECT min(seq) FROM signed_heads WHERE site_id = $1::uuid AND seq >= $2`, siteID, e.Seq).Scan(&headSeq); err != nil {
-		return out, err
+	if err := c.db.QueryRow(c.ctx, `SELECT min(seq) FROM signed_heads WHERE site_id = $1::uuid AND seq >= $2`, c.siteID, e.Seq).Scan(&headSeq); err != nil {
+		return err
 	}
-	var tipSeq int64
-	var tipHash string
-	err = db.QueryRow(ctx, `SELECT last_seq, encode(last_hash, 'hex') FROM record_chain_heads WHERE site_id = $1::uuid`, siteID).Scan(&tipSeq, &tipHash)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return state(RecordMismatch, ReasonChainBroken)
-	}
-	if err != nil {
-		return out, err
-	}
-	end := tipSeq
+	end := c.tipSeq
 	if headSeq != nil {
 		end = *headSeq
 	}
-	if end-e.Seq > RecordWalkLimit {
-		return state(RecordNotChecked, ReasonTooFar)
-	}
-
-	last, broken, err := walk(ctx, db, siteID, e, end)
+	tooFar, linked, err := c.walk(e, end)
 	if err != nil {
-		return out, err
+		return err
 	}
-	if broken {
+	switch {
+	case c.broken || (!tooFar && !linked):
 		return state(RecordMismatch, ReasonChainBroken)
-	}
-
-	var keys int
-	if err := db.QueryRow(ctx, `SELECT count(*) FROM keyring`).Scan(&keys); err != nil {
-		return out, err
-	}
-	if headSeq == nil {
-		switch {
-		case last.Seq != tipSeq || last.EntryHash != tipHash:
-			return state(RecordMismatch, ReasonChainBroken)
-		case keys == 0:
-			return state(RecordNotChecked, ReasonNoSignerKey)
-		case now.Sub(at) > signOverdue:
-			return state(RecordUnsigned, ReasonOverdue)
-		}
-		return state(RecordUnsigned, "")
-	}
-	if keys == 0 {
+	case tooFar:
+		return state(RecordNotChecked, ReasonTooFar)
+	case c.keys == 0:
 		return state(RecordNotChecked, ReasonNoSignerKey)
 	}
-	return checkHeads(ctx, db, siteID, *headSeq, last, out)
+
+	var covering verdict
+	if headSeq != nil {
+		if covering, err = c.judge(*headSeq); err != nil {
+			return err
+		}
+	}
+	for _, want := range []string{RecordMismatch, RecordNotChecked} {
+		for _, v := range []verdict{covering, c.newest} {
+			if v.state == want {
+				return state(v.state, v.reason)
+			}
+		}
+	}
+	if headSeq != nil {
+		out.SignedSeq, out.SignedAt = *headSeq, covering.signedAt
+		return state(RecordSigned, "")
+	}
+	if now.Sub(e.at) > signOverdue {
+		return state(RecordUnsigned, ReasonOverdue)
+	}
+	return state(RecordUnsigned, "")
 }
 
-// walk follows the links from e up to seq end, and returns the last entry that
-// held. broken: an entry in between is gone, changed or does not link.
-func walk(ctx context.Context, db Querier, siteID string, e chainRow, end int64) (chainRow, bool, error) {
-	last := e
-	rows, err := db.Query(ctx, `SELECT `+chainRowCols+` FROM record_chain
-		WHERE site_id = $1::uuid AND seq > $2 AND seq <= $3 ORDER BY seq`, siteID, e.Seq, end)
-	if err != nil {
-		return last, false, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		n, err := scanChainRow(rows)
-		if err != nil {
-			return last, false, err
+// walk checks the links from e up to seq end. Entries are read once per
+// request, and no more than RecordWalkLimit of them in all.
+func (c *siteCheck) walk(e chainRow, end int64) (tooFar, linked bool, err error) {
+	if from := max(e.Seq, c.walkedTo); end > from {
+		if c.walked+end-from > RecordWalkLimit {
+			return true, false, nil
 		}
-		if n.Seq != last.Seq+1 || n.PrevHash != last.EntryHash || !n.holds(siteID) {
-			return last, true, nil
+		rows, err := c.db.Query(c.ctx, `SELECT `+chainRowCols+` FROM record_chain
+			WHERE site_id = $1::uuid AND seq > $2 AND seq <= $3 ORDER BY seq`, c.siteID, from, end)
+		if err != nil {
+			return false, false, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			r, err := scanChainRow(rows)
+			if err != nil {
+				return false, false, err
+			}
+			c.rows[r.Seq] = r
+		}
+		if err := rows.Err(); err != nil {
+			return false, false, err
+		}
+		c.walked, c.walkedTo = c.walked+end-from, end
+	}
+	last := e
+	for seq := e.Seq + 1; seq <= end; seq++ {
+		n, ok := c.rows[seq]
+		if !ok || n.PrevHash != last.EntryHash || !n.holds(c.siteID) {
+			return false, false, nil
 		}
 		last = n
 	}
-	if err := rows.Err(); err != nil {
-		return last, false, err
-	}
-	return last, last.Seq < end, nil
+	return false, last.Seq == end, nil
 }
 
-// checkHeads judges the signed heads at headSeq against the entry there.
-func checkHeads(ctx context.Context, db Querier, siteID string, headSeq int64, at chainRow, out RecordCheck) (RecordCheck, error) {
-	ks, err := (&Bundle{}).withKeyring(ctx, db)
+// judge checks the signed heads at seq against the chain entry there.
+func (c *siteCheck) judge(seq int64) (verdict, error) {
+	entry, ok, err := c.at(seq)
 	if err != nil {
-		return out, err
+		return verdict{}, err
 	}
-	ring := make([]signer.KeyringEntry, 0, len(ks.Keyring))
-	for _, k := range ks.Keyring {
-		e, err := k.toSigner()
-		if err != nil {
-			return out, err
-		}
-		ring = append(ring, e)
-	}
-	// No pins: the server has none, which is why this is not independent proof.
-	trust := signer.NewTrust(ring, nil)
-
-	rows, err := db.Query(ctx, `SELECT seq, encode(entry_hash, 'hex'), signed_at, key_id, signature
-		FROM signed_heads WHERE site_id = $1::uuid AND seq = $2 ORDER BY id`, siteID, headSeq)
+	rows, err := c.db.Query(c.ctx, `SELECT seq, encode(entry_hash, 'hex'), signed_at, key_id, signature
+		FROM signed_heads WHERE site_id = $1::uuid AND seq = $2 ORDER BY id`, c.siteID, seq)
 	if err != nil {
-		return out, err
+		return verdict{}, err
 	}
 	defer rows.Close()
 	var good *time.Time
-	var other, bad bool
+	var gone, other, bad bool
 	for rows.Next() {
-		h := signer.SignedHead{SiteID: siteID}
+		h := signer.SignedHead{SiteID: c.siteID}
 		var hash string
 		if err := rows.Scan(&h.Seq, &hash, &h.SignedAt, &h.KeyID, &h.Signature); err != nil {
-			return out, err
+			return verdict{}, err
 		}
 		if h.EntryHash, err = hex.DecodeString(hash); err != nil {
-			return out, err
+			return verdict{}, err
 		}
 		switch {
-		case !trust.Trusted(h.KeyID):
-		case trust.HeadProblem(h) != "":
+		case !c.trust.Trusted(h.KeyID):
+		case c.trust.HeadProblem(h) != "":
 			bad = true
-		case hash != at.EntryHash:
+		case !ok:
+			gone = true
+		case hash != entry.EntryHash:
 			other = true
-		default:
+		case !c.retiredEpoch[h.KeyID]:
 			signedAt := h.SignedAt.UTC()
 			good = &signedAt
 		}
 	}
-	if err := rows.Err(); err != nil {
-		return out, err
-	}
 	switch {
+	case rows.Err() != nil:
+		return verdict{}, rows.Err()
+	case gone:
+		return verdict{state: RecordMismatch, reason: ReasonChainBroken}, nil
 	case other:
-		out.State, out.Reason = RecordMismatch, ReasonHeadMismatch
+		return verdict{state: RecordMismatch, reason: ReasonHeadMismatch}, nil
 	case bad:
-		out.State, out.Reason = RecordMismatch, ReasonBadSignature
+		return verdict{state: RecordMismatch, reason: ReasonBadSignature}, nil
 	case good != nil:
-		out.State, out.SignedSeq, out.SignedAt = RecordSigned, headSeq, good
-	default:
-		out.State, out.Reason = RecordNotChecked, ReasonKeyUntrusted
+		return verdict{state: RecordSigned, signedAt: good}, nil
 	}
-	return out, nil
+	return verdict{state: RecordNotChecked, reason: ReasonKeyUntrusted}, nil
 }

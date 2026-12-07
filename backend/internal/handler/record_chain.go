@@ -1,12 +1,14 @@
 package handler
 
 import (
+	"context"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/securepatrol/backend/internal/chainproof"
 	"github.com/securepatrol/backend/internal/repository"
+	"github.com/securepatrol/backend/internal/service"
 )
 
 // Per-record chain check (TAQ-60, D-086). Each route has the roles and the
@@ -14,7 +16,10 @@ import (
 
 type recordChainView struct {
 	// State is the worst of the record and its amendments.
-	State      string                   `json:"state"`
+	State string `json:"state"`
+	// Trust is "pinned" when the server has key pins configured (CHAIN_KEY_PINS),
+	// else "unverified_trust": the keyring in the database vouches for itself.
+	Trust      string                   `json:"trust"`
 	CheckedAt  time.Time                `json:"checked_at"`
 	Record     chainproof.RecordCheck   `json:"record"`
 	Amendments []chainproof.RecordCheck `json:"amendments"`
@@ -55,31 +60,46 @@ func (h *Handler) incidentChain(c *fiber.Ctx) error {
 	return h.recordChain(c, inc.SiteID, repository.ChainIncident, inc.ID, ids)
 }
 
-// recordChain checks the caller's access to the site, then the record and its
-// amendments in one read-only snapshot.
+// recordChain checks the caller's access to the site, takes the caller's turn,
+// then checks the record and its amendments in one read-only snapshot under one
+// deadline.
 func (h *Handler) recordChain(c *fiber.Ctx, siteID, kind, id string, amendmentIDs []string) error {
 	site, err := h.siteFor(c, siteID)
 	if err != nil {
 		return h.fail(c, err)
 	}
-	tx, err := h.chainSnapshot(c, ChainLimits.VerifyTimeout)
+	release, err := h.chainGate(c, "record", recordSlots, ChainLimits.RecordPerUserPerMinute)
 	if err != nil {
 		return h.fail(c, err)
 	}
-	defer func() { _ = tx.Rollback(c.Context()) }()
+	defer release()
+	refs := []chainproof.RecordRef{{Kind: kind, ID: id}}
+	for _, a := range amendmentIDs {
+		refs = append(refs, chainproof.RecordRef{Kind: repository.ChainIncidentAmendment, ID: a})
+	}
 	now := time.Now().UTC()
-	view := recordChainView{CheckedAt: now, Amendments: []chainproof.RecordCheck{}}
-	if view.Record, err = chainproof.CheckRecord(c.Context(), tx, site.ID, kind, id, now); err != nil {
+	checks, err := h.checkRecords(c.Context(), site.ID, refs, now)
+	if chainproof.IsTimeout(err) {
+		err = service.BadRequest("verify_too_large", "the check took too long: export the bundle and check it offline with garda-verify")
+	}
+	if err != nil {
 		return h.fail(c, err)
 	}
-	for _, a := range amendmentIDs {
-		check, err := chainproof.CheckRecord(c.Context(), tx, site.ID, repository.ChainIncidentAmendment, a, now)
-		if err != nil {
-			return h.fail(c, err)
-		}
-		view.Amendments = append(view.Amendments, check)
+	view := recordChainView{State: chainproof.WorstState(checks...), Trust: "unverified_trust", CheckedAt: now, Record: checks[0], Amendments: checks[1:]}
+	if len(h.Cfg.ChainKeyPins) > 0 {
+		view.Trust = "pinned"
 	}
-	view.State = chainproof.WorstState(append(view.Amendments, view.Record)...)
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	return c.JSON(view)
+}
+
+func (h *Handler) checkRecords(parent context.Context, siteID string, refs []chainproof.RecordRef, now time.Time) ([]chainproof.RecordCheck, error) {
+	ctx, cancel := context.WithTimeout(parent, ChainLimits.RecordTimeout)
+	defer cancel()
+	tx, err := h.snapshot(ctx, ChainLimits.RecordTimeout)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(parent) }()
+	return chainproof.CheckRecords(ctx, tx, siteID, refs, h.Cfg.ChainKeyPins, now)
 }

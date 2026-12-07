@@ -372,12 +372,16 @@ export interface RecordCheck {
   entry_hash?: string
   chained_at?: string
   origin?: 'live' | 'backfill'
+  /** Chain entries naming the record: more than one means it changed after it was first chained. */
+  entries?: number
   signed_seq?: number
   signed_at?: string
 }
 
 export interface RecordChainView {
   state: ChainState
+  /** `pinned`: the server has signer key pins configured outside the database. */
+  trust: 'pinned' | 'unverified_trust'
   checked_at: string
   record: RecordCheck
   amendments: RecordCheck[]

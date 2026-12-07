@@ -391,12 +391,12 @@ const demoCheck = (kind: string, id: string, at: string) => {
   const entry_hash = Array.from({ length: 64 }, (_, i) => ((id.charCodeAt(i % id.length) * (i + 7)) % 16).toString(16)).join('')
   return {
     kind, record_id: id, state: signed ? 'signed' : 'unsigned', seq: (id.charCodeAt(id.length - 1) % 90) + 10,
-    entry_hash, chained_at: at, origin: 'live', ...(signed && { signed_at: new Date(Date.parse(at) + 3_600_000).toISOString() }),
+    entry_hash, chained_at: at, origin: 'live', entries: 1, ...(signed && { signed_at: new Date(Date.parse(at) + 3_600_000).toISOString() }),
   }
 }
 const demoChain = (record: ReturnType<typeof demoCheck>, amendments: ReturnType<typeof demoCheck>[] = []) => ({
   state: [record, ...amendments].some((c) => c.state === 'unsigned') ? 'unsigned' : 'signed',
-  checked_at: iso(now()), record, amendments,
+  trust: 'unverified_trust', checked_at: iso(now()), record, amendments,
 })
 on('GET', '/attendance/:id/chain', ({ params }) => {
   const a = byId(w.attendance, params.id)
