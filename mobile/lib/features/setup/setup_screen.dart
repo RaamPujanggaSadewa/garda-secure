@@ -10,7 +10,7 @@ import '../../l10n/strings.dart';
 import '../../shared/widgets/brand.dart';
 import '../../theme/app_theme.dart';
 import '../auth/supervisor_gate.dart';
-import '../device/device_info_screen.dart';
+import '../device/sign_out.dart';
 import '../../theme/app_icons.dart';
 
 /// Split layout of the onboarding screens: brand panel with the three

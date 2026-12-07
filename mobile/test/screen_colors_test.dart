@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:bcrypt/bcrypt.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:securepatrol/core/auth/auth_provider.dart';
@@ -8,6 +9,7 @@ import 'package:securepatrol/features/incident/incident_screen.dart';
 import 'package:securepatrol/features/incident/visitors_screen.dart';
 import 'package:securepatrol/features/setup/pending_screen.dart';
 import 'package:securepatrol/features/setup/setup_screen.dart';
+import 'package:securepatrol/shared/models/models.dart';
 import 'package:securepatrol/theme/app_icons.dart';
 
 import 'support/harness.dart';
@@ -15,20 +17,47 @@ import 'theme_test.dart' show contrast;
 
 /// TAQ-63: the setup and report screens follow the system theme.
 void main() {
-  test('setup and report screens use theme tokens, not fixed colours', () {
-    // AppColors is light-only; a literal or Material colour cannot follow the
-    // theme either. For an always-dark panel use BukuColors.dark.
-    final fixed = RegExp(r'AppColors|Color\(0x|Color\.from|\bColors\.(?!transparent\b)');
+  test('setup, report and dialog code uses theme tokens, not fixed colours', () {
+    // AppColors and BukuColors.light never change with the theme; a literal or
+    // Material colour cannot either. For an always-dark panel use
+    // BukuColors.dark.
+    final fixed = RegExp(r'AppColors|BukuColors\.light|Color\(0x|Color\.from|\bColors\.(?!transparent\b)');
+    // Deliberate uses, matched as whole lines. A stale entry fails too.
+    final allowed = <String>[
+      // statusTone and IconTile map the constants other screens still pass.
+      'if (legacy == AppColors.ok || legacy == c.ok) return (fg: c.ok, bg: c.okBg);',
+      'if (legacy == AppColors.warn || legacy == c.warn) return (fg: c.warn, bg: c.warnBg);',
+      'if (legacy == AppColors.overdue || legacy == c.overdue) return (fg: c.overdue, bg: c.overdueBg);',
+      'if (legacy == AppColors.danger || legacy == AppColors.sos || legacy == c.danger) return (fg: c.danger, bg: c.dangerBg);',
+      'final isStatus = color == AppColors.ok || color == AppColors.warn || color == AppColors.overdue || color == AppColors.danger || color == AppColors.sos;',
+      // Over a photo, not over the theme.
+      'color: has ? Colors.black : c.paper,',
+      'color: Colors.black54,',
+      'child: const Padding(padding: EdgeInsets.all(4), child: Icon(AppIcons.x, size: 16, color: Colors.white))),',
+      // The brand panel is ink in both themes.
+      'Widget build(BuildContext context) => ColoredBox(color: BukuColors.light.action, child: child);',
+    ];
+    final files = [
+      for (final dir in ['lib/features/setup', 'lib/features/incident', 'lib/features/auth', 'lib/shared/widgets'])
+        ...Directory(dir).listSync(recursive: true).whereType<File>(),
+      File('lib/features/device/sign_out.dart'),
+    ];
     final hits = <String>[];
-    for (final dir in ['lib/features/setup', 'lib/features/incident']) {
-      for (final f in Directory(dir).listSync(recursive: true).whereType<File>()) {
-        final lines = f.readAsLinesSync();
-        for (var i = 0; i < lines.length; i++) {
-          if (fixed.hasMatch(lines[i])) hits.add('${f.path}:${i + 1}: ${lines[i].trim()}');
+    final used = <String>{};
+    for (final f in files) {
+      final lines = f.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i].trim();
+        if (line.startsWith('//') || !fixed.hasMatch(line)) continue;
+        if (allowed.contains(line)) {
+          used.add(line);
+        } else {
+          hits.add('${f.path}:${i + 1}: $line');
         }
       }
     }
     expect(hits, isEmpty, reason: hits.join('\n'));
+    expect(allowed.where((a) => !used.contains(a)), isEmpty, reason: 'remove allowlist entries that no longer match');
   });
 
   late Harness h;
@@ -56,8 +85,76 @@ void main() {
     await settle(tester);
   }
 
+  /// Waits for work on real I/O (sqflite, PIN hashing) until [f] shows.
+  Future<void> waitFor(WidgetTester tester, Finder f) async {
+    // Wall-clock limit: a loaded machine needs longer, not more pumps.
+    final waited = Stopwatch()..start();
+    while (f.evaluate().isEmpty && waited.elapsed < const Duration(seconds: 30)) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(f, findsWidgets);
+    await settle(tester);
+  }
+
   for (final dark in [false, true]) {
     final mode = dark ? 'dark' : 'light';
+
+    testWidgets('supervisor dialog behind "Ganti server" is readable ($mode)', (tester) async {
+      await open(tester, const DeviceLoginScreen(), dark: dark);
+      // A cheap hash: the seeded cost 12 one takes seconds to reject a PIN.
+      final hash = BCrypt.hashpw('4826', BCrypt.gensalt(logRounds: 4));
+      h.session.roster = [RosterGuard(id: 'g-1', name: 'Budi Santoso', role: 'supervisor', pinHash: hash)];
+      await tester.tap(find.text('Ganti server'));
+      await waitFor(tester, find.byType(AlertDialog));
+      expectReadable(tester);
+
+      // The one supervisor is preselected. Checked directly as well: a chip
+      // paints its fill through Ink, which is easy to miss.
+      final chip = tester.widget<ChoiceChip>(find.byType(ChoiceChip));
+      expect(chip.selected, isTrue);
+      final name = tester.widget<RichText>(find.descendant(of: find.byType(ChoiceChip), matching: find.byType(RichText)));
+      final theme = Theme.of(tester.element(find.byType(ChoiceChip)));
+      final fill = chip.selectedColor ?? theme.chipTheme.selectedColor ?? theme.colorScheme.secondaryContainer;
+      expect(contrast(name.text.style!.color!, fill), greaterThanOrEqualTo(4.5));
+
+      await tester.enterText(find.byKey(const ValueKey('gate-pin')), '999999');
+      await tester.pump();
+      await tester.tap(find.text('Konfirmasi'));
+      await waitFor(tester, find.textContaining('PIN salah'));
+      expectReadable(tester);
+    });
+
+    testWidgets('supervisor dialog without a supervisor is readable ($mode)', (tester) async {
+      await open(tester, const DeviceLoginScreen(), dark: dark);
+      h.session.roster = h.session.roster.where((g) => !g.isSupervisor).toList();
+      await tester.tap(find.text('Ganti server'));
+      await waitFor(tester, find.byType(AlertDialog));
+      expect(find.byKey(const ValueKey('gate-user')), findsOneWidget);
+      expectReadable(tester);
+    });
+
+    testWidgets('sign-out confirm behind "Keluar" is readable ($mode)', (tester) async {
+      h = (await tester.runAsync(Harness.create))!;
+      h.seedSite();
+      h.session.roster = const [];
+      h.session.phase = Phase.pending;
+      await setSurface(tester, tabletSize);
+      await tester.pumpWidget(wrap(h, const PendingScreen(), dark: dark));
+      await settle(tester);
+      await tester.tap(find.text('Keluar'));
+      await waitFor(tester, find.byType(AlertDialog));
+      expectReadable(tester);
+    });
+
+    testWidgets('blocked-by-queued-data dialog is readable ($mode)', (tester) async {
+      await open(tester, const DeviceLoginScreen(), dark: dark);
+      await tester.runAsync(() => h.actions.visitorIn(name: 'Andi Wijaya'));
+      await tester.tap(find.text('Ganti server'));
+      await waitFor(tester, find.byType(AlertDialog));
+      expect(find.byIcon(AppIcons.cloudUpload), findsOneWidget);
+      expectReadable(tester);
+    });
 
     for (final (shape, size) in [('tablet', tabletSize), ('phone', phoneSize)]) {
       testWidgets('server setup is readable ($mode, $shape)', (tester) async {
@@ -159,6 +256,9 @@ void expectReadable(WidgetTester tester) {
         return false;
       }
       final color = switch (w) {
+        // Chips paint their fill as ink on the Material, not as a box.
+        Ink(decoration: final ShapeDecoration d) => d.color,
+        Ink(decoration: final BoxDecoration d) => d.color,
         ColoredBox() => w.color,
         PhysicalModel() => w.color,
         PhysicalShape() => w.color,

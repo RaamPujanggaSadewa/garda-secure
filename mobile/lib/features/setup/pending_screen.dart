@@ -5,7 +5,7 @@ import '../../core/auth/auth_provider.dart';
 import '../../l10n/strings.dart';
 import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
-import '../device/device_info_screen.dart';
+import '../device/sign_out.dart';
 import 'setup_screen.dart';
 import '../../theme/app_icons.dart';
 
