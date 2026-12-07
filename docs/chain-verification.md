@@ -180,5 +180,7 @@ pin it, the old key still counts**, so heads that anyone holding the old key sig
 The warning changes neither the result nor the exit code, so do not rely on exit 0 alone. **Confirm the new fingerprint out of
 band** (from the vendor, by a channel that is not this server or the bundle), then add it as a `--pin` (`pin=`) beside any
 pin you already have. If the vendor started no new epoch, do not pin it: anyone who can write the database can add such a key.
+After a compromise, a signature made with the old key can be backdated to before the new epoch and still verifies while you
+keep the old pin (D-077).
 The monthly proof pack and the `--trust-first-use` mode are not a substitute: the pack does not show this warning, and first
 use pins nothing. See D-077, D-087.
