@@ -39,6 +39,7 @@ Run `node .claude/skills/verify/verify.mjs drive .claude/skills/verify/journeys/
 
 - `openAs` mutes the alarm (`sp.sos.muted`). To prove the sound toggle, check the button `Suara mati` and its `aria-pressed` value, not audio.
 - The banner is site-independent on purpose. Switching the site selector must not change it.
+- With more than 2 open alerts (5 on desktop) the rest sit behind a `+N peringatan lagi` button; click it before counting `Tanggapi` buttons.
 - `hr` and `client-readonly` get no banner. Prove that as those roles.
 - The demo cannot make an unverified tablet response; the sample data carries one at `Kantor Pusat Sudirman`. The tablet side is proven by `go test -tags integration` (`api_test.go`, `push_test.go`).
 - Not driven: `sos-sound`, the rest of `sos-history`, the keyboard-only entry point. See `web/e2e/keyboard.spec.ts` and `web/e2e/features.spec.ts`.

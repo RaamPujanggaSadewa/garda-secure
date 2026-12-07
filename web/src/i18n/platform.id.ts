@@ -22,7 +22,8 @@ export const platformId: Record<keyof typeof platformEn, string> = {
   'sos.soundOff': 'Suara mati',
   'sos.notifyEnable': 'Notifikasi desktop',
   'sos.notifyOn': 'Notifikasi desktop aktif',
-  'sos.more': '{n} peringatan lain masih terbuka — lihat semua',
+  'sos.more': '+{n} peringatan lagi',
+  'sos.showLess': 'Ringkas',
   'sos.windowNote': 'Menampilkan {n} hari terakhir. Peringatan yang belum ditanggapi selalu tampil.',
 
   // keluar otomatis (WEB-4)

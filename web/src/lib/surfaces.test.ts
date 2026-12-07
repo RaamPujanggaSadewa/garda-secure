@@ -11,7 +11,6 @@ const SRC = resolve(__dirname, '..')
 export const ALLOWED: Record<string, string> = {
   'components/Layout.tsx': 'sidebar is the always-dark ink shell in both themes (white-on-ink)',
   'components/DemoBar.tsx': 'demo banner sits on bg-ink-900 (always dark)',
-  'components/SosBanner.tsx': 'SOS banner is solid red in both themes (white-on-red)',
   'bootstrap/RealmPicker.tsx': 'login hero panel is bg-ink-900; the light variant of the toggle uses tokens',
   'components/RequireSite.tsx': 'hero card is bg-ink-900 (always dark)',
   'components/BrandMark.tsx': 'logo tile ring on the brand colour',
