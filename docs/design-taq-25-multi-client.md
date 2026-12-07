@@ -33,24 +33,27 @@ ALTER TABLE push_users ADD COLUMN client_org_id uuid,
 ```
 
 New setting `VENDOR_REALM`, read by the API **and the worker** (it targets pushes). **Empty = today's behaviour**, and
-the client management API answers `clients_disabled`.
+the client management API answers `clients_disabled`. When set, it must be listed in `KEYCLOAK_REALMS` (a typo would
+leave the real vendor realm treated as "any other realm") and `PLATFORM_ADMIN_REALMS` must equal it (empty means any
+realm, and backups are whole-install dumps). The API checks both at startup and `infra/scripts/preflight.sh` mirrors them,
+so `deploy.sh` fails before it touches anything.
 
 `sites.keycloak_realm` keeps its meaning, "where this site's tablets and local users live", and never changes. So no
 tablet re-registers and no user moves. `home_realm` never changes either.
 
-Invariants, enforced on every write:
+Invariants, enforced on every write (disabling a user is always allowed):
 
 | # | Rule | Why |
 |---|---|---|
 | I1 | A site of client C is in `C.home_realm`, or in V when that is NULL | client users and tablets can reach it |
-| I2 | A dedicated realm holds no other client's site; `home_realm` is listed in `KEYCLOAK_REALMS` and is not V | its users see the whole realm |
+| I2 | A dedicated realm holds no other client's site; `home_realm` is not V and, for an **active** client, is listed in `KEYCLOAK_REALMS` | its users see the whole realm |
 | I3 | A tablet is assigned only to a site of its own realm | `updateDevice` (`handler/admin.go`) checks only `siteFor`; once vendor staff see across realms, a tablet of client A could be put on a site of client B and download its roster and PIN hashes |
 | I4 | `client_org` is set only on a V user whose single web role is `client-readonly` | a client never holds a staff role |
 | I5 | A user with `client_org` always has a non-empty `sites`: `["by-client"]`, or site IDs of that client | rollback safety, below |
 
-I1 and I2 are checked when a client is created as well as on site writes. While `VENDOR_REALM` is set, the API also
-refuses to start if the stored data breaks them (someone changed `VENDOR_REALM` or `KEYCLOAK_REALMS`). With it empty
-there is no such check, so turning the feature off still starts.
+I1 and I2 are checked when a client is created as well as on site writes. Stored data that breaks them (someone changed
+`VENDOR_REALM` or `KEYCLOAK_REALMS`) is logged as an error at startup and **never stops the API**, which would stop SOS
+for every client; the access table below fails closed for the affected users.
 
 ### Who may write the binding
 
@@ -81,17 +84,19 @@ The first matching row wins. A `sites` claim with site IDs can only narrow the r
 | Token **carries a `client_org` claim**, whatever its value | roles other than `client-readonly` are dropped. Sites: the client's sites in the caller's realm, only if the claim is exactly one existing, active client **and** `sites` is exactly `["by-client"]` or a list of site IDs. Anything else (empty, malformed, two values, missing or mixed `sites`) = **nothing** |
 | Realm V, `admin` / `supervisor` / `hr` | every site of every realm (owner choice C) |
 | Realm V, anyone else | only the sites listed in `sites`; none listed = **nothing** |
-| Dedicated realm of an **inactive** client, `client-readonly` only | nothing |
-| Any other realm | the whole realm (unchanged) |
+| Dedicated realm of an **inactive** client, `client-readonly` only | nothing (also with `VENDOR_REALM` empty) |
+| Any other realm | staff: the whole realm (unchanged). `client-readonly` only: sites of the realm with no client, or with the realm's own client, so a changed `VENDOR_REALM` or a stray assignment shows them nothing foreign |
 
 `extractSites` today turns `["by-client"]` and `["garbage"]` into the same empty restricted list. The principal therefore
-parses `by-client` explicitly, and the push snapshot stores it as `all_client_sites = true` next to `sites = '{}'`. An
-empty list without that flag means nothing.
+parses `by-client` explicitly, and the push snapshot stores it as `all_client_sites = true` next to `sites = '{}'`.
+**Every "nothing" result is stored as `sites = '{}'`, `all_client_sites = false`**, never as the claim's site IDs. The
+refresh fingerprint in `RefreshPushAudience` (`handler/push.go`) includes `client_org`, so a rebind is not throttled.
 
 ### Keycloak
 
 Same realms, same roles. One new user attribute `client_org` (admin-edit only) mapped to a claim on `securepatrol-web`,
-added by `infra/scripts/keycloak-config.sh` the way `configure_sites` adds `sites`. Dedicated realms do not need it: their
+added by `infra/scripts/keycloak-config.sh` the way `configure_sites` adds `sites`. The mapper must be **multivalued**: a
+single-valued one sends one of two values and hides the error. Dedicated realms do not need it: their
 users already see exactly their client's sites.
 
 `/users` in V requires `client_org` for a `client-readonly` user and **always writes `sites`** for one: an empty list (the
@@ -107,8 +112,13 @@ can remove the attribute at any time. Rollback therefore starts with a check (§
 
 A client can be deactivated only when all its sites are deactivated first (D-060, which already refuses future shifts and
 active tablets). That stops the monthly recap, proof-pack and absence jobs for those sites, so e-mail and WhatsApp rules
-fall silent without touching them. Its users see nothing and get no push (table above). Sites of an inactive client cannot
-be reactivated or created. Vendor staff keep the history and can still export it.
+fall silent without touching them. For sites of an inactive client the API also refuses reactivation, creation, tablet
+assignment and new shifts or templates, and the shift generator skips deactivated sites (`GenerateAllShifts` does not
+today). Its users see nothing and get no push (table above). Vendor staff keep the history and can still export it.
+
+For a dedicated realm, the table row is not enough: old code has no such row and `siteFor` ignores `sites.active`. So
+offboarding also **disables logins in Keycloak**, which survives any rollback: every client-held account of that realm
+(any role), or the whole realm once V staff can see its sites (PR 4).
 
 ### Existing installs
 
@@ -118,8 +128,7 @@ be reactivated or created. Vendor staff keep the history and can still export it
   and tablets behave as before.
 - Do not set `VENDOR_REALM` on a realm with client users before PR 5 is deployed: PR 3 hides the sites from unbound ones,
   and only PR 5 can bind them.
-- Both: the operator needs a `platform-admin` account in V first (the runbook lets it live in a client realm today), and
-  `PLATFORM_ADMIN_REALMS` must then be V. The API checks this at startup: backups are whole-install dumps.
+- Both: the operator needs a `platform-admin` account in V first (the runbook lets it live in a client realm today).
 
 Sites in V are grouped by hand, on a screen that shows the old `client_id` text as a hint. Nothing is backfilled in SQL:
 merging two spellings wrongly would show one client another's data.
@@ -144,15 +153,21 @@ change a site ID or a record row, add no `hash_version`.
 LOST FROM THE DATABASE" (D-071). Today both `infra/scripts/deploy.sh` (its failure message) and runbook §7 say to restore
 it after a migration, so **PR 2 changes both in the same PR as the migration**.
 
-Step 0, for an image rollback **and** for turning off `VENDOR_REALM`, while the new code still runs: one command lists
-(a) V `client-readonly` users without `sites` and (b) users with `client_org` and without `sites`. Disable each through
-`/users`, which also logs them out and deletes their push subscriptions. If disabled in the console instead, delete their
-`push_users` rows too, or pushes continue until the snapshot ages out (30 days). Before client logins exist (PR 5) the
-command is a `kcadm.sh` query in the runbook; PR 5 ships it as a script.
+Step 0, for **every** image rollback and for turning off `VENDOR_REALM`, while the new code still runs. Disable:
+
+- (a) V `client-readonly` users without `sites`;
+- (b) users with `client_org` whose `sites` is missing or holds an ID that is not that client's (old code would show it);
+- (c) if the target release predates PR 5, **every** `client_org` user: PR 3 and 4 code lets them in without the field
+  rules of choice B;
+- (d) client-held accounts still enabled in the realm of an inactive client.
+
+Disable through `/users`, which also logs the user out and deletes their push subscriptions. If disabled in the console
+instead, delete their `push_users` rows too, or pushes continue until the snapshot ages out (30 days). Before PR 5 the
+lists are `kcadm.sh` queries in the runbook; PR 5 ships them as a script.
 
 Turning off only `VENDOR_REALM`: step 0, unset, restart.
 
-Image rollback to a release without migration 017 (between releases that both have it, step 0 alone is enough):
+Image rollback to a release without migration 017 (between releases that both have it, there is no schema step):
 
 1. Step 0.
 2. Stop `api` and `notification-worker`.
@@ -184,7 +199,7 @@ One `Scope` value, built from the principal by the table in §2, replaces every 
 | `/sites/:id/chain/exports` | rows where `realm = p.Realm` (`chain_verify.go`) | write the **site's** realm in `auditExport` and list by site; store the actor as `realm/username` so `admin` of V and `admin` of the client stay distinct |
 | `/push/*`, `/me` | caller's own data | `/me` also returns the client |
 | `/device/*`, tablet `POST`s, `/media` | `deviceSite` | none, given I3 |
-| `/notifications/{event-types,channels}`, `/notifications/ops-*`, `/settings/*`, `/backups` | static, or `platform-admin` | startup check `PLATFORM_ADMIN_REALMS` = V (empty means any realm) |
+| `/notifications/{event-types,channels}`, `/notifications/ops-*`, `/settings/*`, `/backups` | static, or `platform-admin` | `PLATFORM_ADMIN_REALMS` = V when V is set (§2) |
 | `GET /health`, `/ready`, `/metrics` | no tenant data; `/metrics` not proxied | none |
 
 New `/clients` routes: unrestricted V admin only.
@@ -220,16 +235,18 @@ sites and records carrying a unique marker string:
 3. **Exports.** Assert on decoded content: unzip XLSX and bundles; for PDF, whose text is not searchable, assert the rows
    handed to the renderer. The own marker must be present, so an empty file cannot pass.
 4. **Principal table.** §2, with `by-client`, `garbage`, mixed, empty and two-value claims, missing `sites`, an inactive
-   client, and `client_org` plus `admin`. The same strings through the push snapshot.
+   client, and `client_org` plus `admin`. The same strings through the push snapshot, stored as in §2.
 5. **Push and mail.** Raise each event at each site; assert the exact recipients in `notification_log`, including stale
    snapshots (user unbound, rebound or disabled outside the API; snapshot written before `VENDOR_REALM` was set).
 6. **Invariants and writers.** I1-I5; a cross-realm tablet assignment; a site-limited V admin trying `client_org`,
    `by-client` and `client_org_id`; a dedicated-realm admin naming another client; reassignment A → NULL → B on a site
-   that has only a visitor log; `PUT /sites/:id` without any client field leaves it set.
+   that has only a visitor log; `PUT /sites/:id` without any client field leaves it set; disabling an unbound V
+   `client-readonly` user succeeds; offboarding a client and removing its realm from `KEYCLOAK_REALMS` still starts the
+   API; a tablet or shift on a site of an inactive client is refused.
 7. **Evidence.** Seed at schema 16, save chain tables, signed heads and a bundle; apply 017: tables byte-identical,
    `chain_first_break` empty, the old bundle still verifies, a new export verifies. Repeat after the down script.
-8. **Keycloak** (`keycloak-smoke.sh`, `ci-e2e-stack.yml`): the claim is in the token, a user cannot edit it, and the
-   second factor of choice I is demanded.
+8. **Keycloak** (`keycloak-smoke.sh`, `ci-e2e-stack.yml`): the claim is in the token with both values when two are set, a
+   user cannot edit it, and the second factor of choice I is demanded.
 
 Each PR shows its tests failing with the guarded predicate removed, **one predicate at a time**: `siteFor`, list
 queries, push, devices, audit, binding writers.
@@ -240,10 +257,10 @@ queries, push, devices, audit, binding writers.
 |---|---|---|
 | 0 | Incident photo kind on write and read; `/audit` for site-limited users | none |
 | 1 | `Scope` refactor, no behaviour change; route-matrix test | none |
-| 2 | Migration 017 and down script; `VENDOR_REALM` and I1/I2 startup check; `/clients`; assigning V sites, auto-assigning a dedicated realm's sites, the no-reassignment rule; evidence test; **runbook rollback section and `deploy.sh` message**. No access change, no write to another realm except that grouping column | none (D defaults to refuse) |
-| 3 | Enforcement: `client_org` and `by-client` parsing, role stripping, the fail-closed V row, push predicate and snapshot columns, client deactivation. Takes effect only with `VENDOR_REALM` or a claim, and no product path can issue the claim yet | none |
-| 4 | Vendor staff across realms: sites (incl. creating one in a dedicated realm), devices (I3 in the same PR), push, guard employee ID, export log, audit, platform realm check | C |
-| 5 | **Client logins:** Keycloak attribute and mapper, `/users` writes with I4/I5, field rules of B on the server (JSON, CSV/XLSX, recap), second factor of I (`MFA_ROLES` in `keycloak-config.sh`, `kcadmin.StaffRoles`), the rollback check script | **B and I** |
+| 2 | Migration 017 and down script; `VENDOR_REALM` with its startup and preflight checks, I1/I2 error log; `/clients`; assigning V sites, auto-assigning a dedicated realm's sites, the no-reassignment rule; evidence test; **runbook rollback section and `deploy.sh` message**. No access change, no write to another realm except that grouping column | none (D defaults to refuse) |
+| 3 | Enforcement: `client_org` and `by-client` parsing, role stripping, the fail-closed V row, push predicate and snapshot columns, client deactivation with its site refusals and the shift generator fix. Takes effect only with `VENDOR_REALM` or a claim, and no product path can issue the claim yet | none |
+| 4 | Vendor staff across realms: sites (incl. creating one in a dedicated realm), devices (I3 in the same PR), push, guard employee ID, export log, audit | C; G (default 1) |
+| 5 | **Client logins:** Keycloak attribute and mapper, `/users` writes with I4/I5, field rules of B on the server (JSON, CSV/XLSX, recap; push and e-mail bodies too if B(3)), second factor of I (`MFA_ROLES` in `keycloak-config.sh`, `kcadmin.StaffRoles`, and `keycloak-smoke.sh`, which logs a `client-readonly` user in without OTP today), the rollback check script | **B and I** |
 | 6 | Web: clients screen, site and user pickers, per-client realm link, demo mock, i18n | B, H |
 | 7 | Enable guide; rehearsal of enable and rollback on the Docker stack | none |
 
@@ -257,11 +274,11 @@ None of these is decided here.
 | | Question | Options | Recommendation |
 |---|---|---|---|
 | A | Who administers a dedicated realm? `/users` and `/device-accounts` work only in the caller's own realm, so someone needs an `admin` account **there** to create tablet accounts and users and reset passwords (D-005 says these accounts are vendor staff) | (1) the vendor keeps its own `admin` accounts in each dedicated realm, the client gets `client-readonly`; (2) V admins manage those realms from V (extra PR with its own checks and tests); (3) the client holds an `admin` account in its realm | (1): works today. Check who holds the accounts before go-live; (2) if juggling logins hurts |
-| B | What may a client user see? Today: attendance with guard names and employee IDs (API, CSV/XLSX, monthly recap e-mail), patrol routes with QR codes (D-066), incidents and photos | (1) as today; (2) hide employee IDs from client users and drop them from the recap of a client's sites; (3) counts only, no names | (2). Guard personal data going to a third party needs a UU PDP check |
+| B | What may a client user see? Today: attendance with guard names and employee IDs (API, CSV/XLSX, monthly recap e-mail), patrol routes with QR codes (D-066), incidents and photos | (1) as today; (2) hide employee IDs from client users and drop them from the recap of a client's sites; (3) counts only, no names (guard names also leave in push and e-mail bodies) | (2). Guard personal data going to a third party needs a UU PDP check |
 | C | Which vendor roles see every client? | (1) admin only; (2) admin, supervisor, hr, narrowed per person with `sites` | (2) |
 | D | A site with any record changes client company, or was assigned wrongly | (1) refuse; a new site for a new client, operator correction for a mistake; (2) move with all history; (3) split visibility by date | (1) |
-| E | Client contract ends (legal) | (1) deactivate its sites and the client (§2), hand over proof packs and bundles, keep data per retention; (2) also delete (breaks the append-only chain by design) | (1); legal sets the period |
+| E | Client contract ends (legal) | (1) disable its logins, deactivate its sites and the client (§2), hand over proof packs and bundles, keep data per retention; (2) also delete (breaks the append-only chain by design) | (1); legal sets the period |
 | F | Pricing per client | (1) no metering in the product; (2) count active sites or guards per client | (1) now; (2) can be derived from this model later |
 | G | Guards shared between clients, payroll and overtime (TAQ-30, 33) | (1) guards belong to the vendor: staff may move one between clients' sites, recap stays per site; (2) forbid moves between clients; (3) vendor-wide payroll recap across clients | (1) now, decide (3) in TAQ-33 |
 | H | Where do **new** clients live? (changes PRD OQ-6 / FR-AUTH-06) | (1) a realm each, as today; (2) inside V with `client_org` | (2): one place to manage users, no new realm to publish. Existing realms stay |
-| I | Second factor for client users (today only staff enrol OTP) | (1) none; (2) required | (2) |
+| I | Second factor for client users (today only staff enrol OTP) | (1) none; (2) required | (2). Through `MFA_ROLES` it applies to every existing `client-readonly` user in every realm at the PR 5 deploy, even with `VENDOR_REALM` empty: tell them first |
