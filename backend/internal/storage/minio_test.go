@@ -51,30 +51,33 @@ func TestPutPackIsWriteOnceOnARealStore(t *testing.T) {
 			key := "proof-packs/site/2026-10.pdf"
 			first, second := []byte("%PDF-1 signed pack"), []byte("%PDF-1 replaced?")
 
-			if err := c.PutPack(ctx, bucket, key, first, "signed", false); err != nil {
+			if err := c.PutPack(ctx, bucket, key, first, "signed", "", false); err != nil {
 				t.Fatalf("first write: %v", err)
 			}
-			if err := c.PutPack(ctx, bucket, key, second, "unsigned_tail", false); !errors.Is(err, ErrExists) {
+			if err := c.PutPack(ctx, bucket, key, second, "unsigned_tail", "", false); !errors.Is(err, ErrExists) {
 				t.Fatalf("second write-once: %v, want ErrExists", err)
 			}
-			data, status, ok, err := c.GetPack(ctx, bucket, key, 1<<20)
+			data, status, _, ok, err := c.GetPack(ctx, bucket, key, 1<<20)
 			if err != nil || !ok || status != "signed" || !bytes.Equal(data, first) {
 				t.Fatalf("after the refused write: %q %q %v %v, want the first pack untouched", data, status, ok, err)
 			}
 
 			// The open copy is replaced on purpose.
 			open := "proof-packs/site/2026-10.open.pdf"
-			if err := c.PutPack(ctx, bucket, open, first, "unsigned_tail", true); err != nil {
+			if err := c.PutPack(ctx, bucket, open, first, "unsigned_tail", "", true); err != nil {
 				t.Fatal(err)
 			}
-			if err := c.PutPack(ctx, bucket, open, second, "failed", true); err != nil {
+			if err := c.PutPack(ctx, bucket, open, second, "failed", "abc, +2", true); err != nil {
 				t.Fatalf("replace: %v", err)
 			}
-			data, status, ok, err = c.GetPack(ctx, bucket, open, 1<<20)
+			data, status, unpinned, ok, err := c.GetPack(ctx, bucket, open, 1<<20)
+			if unpinned != "abc, +2" {
+				t.Fatalf("unpinned keys not kept: %q", unpinned)
+			}
 			if err != nil || !ok || status != "failed" || !bytes.Equal(data, second) {
 				t.Fatalf("after replace: %q %q %v %v", data, status, ok, err)
 			}
-			if _, _, ok, err := c.GetPack(ctx, bucket, "proof-packs/site/none.pdf", 1<<20); err != nil || ok {
+			if _, _, _, ok, err := c.GetPack(ctx, bucket, "proof-packs/site/none.pdf", 1<<20); err != nil || ok {
 				t.Fatalf("missing key: ok=%v err=%v", ok, err)
 			}
 		})
@@ -91,7 +94,7 @@ func TestPutPackRaceHasOneWinner(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			results[i] = c.PutPack(context.Background(), bucket, "race.pdf", []byte(fmt.Sprintf("pack %d", i)), "signed", false)
+			results[i] = c.PutPack(context.Background(), bucket, "race.pdf", []byte(fmt.Sprintf("pack %d", i)), "signed", "", false)
 		}()
 	}
 	wg.Wait()

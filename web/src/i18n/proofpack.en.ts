@@ -14,5 +14,6 @@ export const proofpackEn = {
   'pp.bundle': 'Download export bundle (ZIP)',
   'pp.bundleHint': 'The file the reader checks with garda-verify. It contains the records of the month, so share it only with people who may see them.',
   'pp.unsigned': 'If the PDF says UNSIGNED TAIL, no signature made after the month ended covers the last records yet. Make it again after the next signature; it is never shown as fully verified.',
+  'pp.newKey': 'An unknown new signing key exists ({keys}). Until you pin it, the old key still counts. Confirm the new fingerprint out of band, not from this server, then add it as a pin beside any pin you already have.',
   'pp.openMonth': 'This month is not over yet, so the pack cannot be signed after its end.',
 } as const

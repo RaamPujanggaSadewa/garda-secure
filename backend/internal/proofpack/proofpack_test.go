@@ -198,3 +198,32 @@ func TestUnverifiedRecordsAreShownAsWhatTheyAre(t *testing.T) {
 		t.Error("the line is always shown")
 	}
 }
+
+// The warning is printed beside any status and changes none of it (TAQ-64).
+func TestUnpinnedNewKeyIsPrintedInBothLanguages(t *testing.T) {
+	for lang, want := range map[string]string{"en": "Until you pin it, the old key still counts.", "id": "kunci lama masih berlaku"} {
+		for _, st := range []Status{StatusSigned, StatusFailed} {
+			d := sample(st)
+			if l := Compose(d, lang); strings.Contains(l.Text(), want) {
+				t.Fatalf("%s %s: warning without a new key", lang, st)
+			}
+			d.Chain.UnpinnedKeys = []string{keyID}
+			first := Compose(d, lang).FirstPageText()
+			if !strings.Contains(first, want) || !strings.Contains(first, keyID) {
+				t.Fatalf("%s %s: no warning on the first page:\n%s", lang, st, first)
+			}
+		}
+	}
+}
+
+// Junk keyring rows must not blow up the page, the header or the object metadata.
+func TestUnpinnedKeyListIsBounded(t *testing.T) {
+	keys := []string{strings.Repeat("x", 500), "b", "c", "d", "e", "f", "g"}
+	got := boundKeys(keys)
+	if len(got) != 6 || len(got[0]) > 80 || got[5] != "+2" {
+		t.Fatalf("%q", got)
+	}
+	if boundKeys(nil) != nil {
+		t.Fatal("empty list must stay empty")
+	}
+}

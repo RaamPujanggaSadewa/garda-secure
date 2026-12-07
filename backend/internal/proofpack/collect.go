@@ -88,6 +88,9 @@ type Chain struct {
 	BundleName        string // file name the export gets
 	ExpectFrom        string // first and last day of the month, site time
 	ExpectTo          string
+	// UnpinnedKeys are new signing keys nobody pinned (D-087): a warning beside
+	// the status, never part of it.
+	UnpinnedKeys []string
 }
 
 // Data is everything the pack says.
@@ -119,7 +122,7 @@ func BundleName(siteID, from, to string) string {
 // Collect reads the month of a site. b is the chain bundle for the month
 // (chainproof.Export of [first day, first day of next month)), or nil when it
 // could not be read: the pack then says the chain was not checked.
-func Collect(ctx context.Context, db repository.DBTX, site *model.Site, month string, b *chainproof.Bundle, now time.Time) (*Data, error) {
+func Collect(ctx context.Context, db repository.DBTX, site *model.Site, month string, b *chainproof.Bundle, now time.Time, pins ...string) (*Data, error) {
 	loc := site.Location()
 	from, to, err := service.MonthRange(month, loc)
 	if err != nil {
@@ -249,7 +252,7 @@ func Collect(ctx context.Context, db repository.DBTX, site *model.Site, month st
 		return d.Flags[i].Flag < d.Flags[j].Flag
 	})
 
-	d.Chain = chainSection(b, site, from, to, first, last, now)
+	d.Chain = chainSection(b, site, from, to, first, last, now, pins...)
 	return d, nil
 }
 
@@ -257,7 +260,7 @@ func round1(v float64) float64 { return float64(int(v*10+0.5)) / 10 }
 
 // chainSection judges the bundle with the same verifier garda-verify runs,
 // for the range the reader is told to expect (the whole month, site time).
-func chainSection(b *chainproof.Bundle, site *model.Site, from, to time.Time, first, last string, now time.Time) Chain {
+func chainSection(b *chainproof.Bundle, site *model.Site, from, to time.Time, first, last string, now time.Time, pins ...string) Chain {
 	c := Chain{ExpectFrom: first, ExpectTo: last, BundleName: BundleName(site.ID, first, last)}
 	if b == nil {
 		c.Status, c.VerifyStatus, c.Detail = StatusNotProven, "not_checked", "the chain was not checked when this pack was made (too large to read here, or unreadable): check the export offline with garda-verify"
@@ -269,7 +272,8 @@ func chainSection(b *chainproof.Bundle, site *model.Site, from, to time.Time, fi
 			c.Entries++
 		}
 	}
-	res := chainproof.Verify(b, chainproof.Options{MaxAge: 26 * time.Hour, Now: now, ExpectFrom: first, ExpectTo: last})
+	res := chainproof.Verify(b, chainproof.Options{MaxAge: 26 * time.Hour, Now: now, ExpectFrom: first, ExpectTo: last, Pins: pins})
+	c.UnpinnedKeys = boundKeys(res.UnpinnedKeys)
 	c.VerifyStatus = res.Status
 	c.RecordsNotChecked = res.RecordsNotChecked
 	if res.Break != nil {
@@ -308,6 +312,26 @@ func chainSection(b *chainproof.Bundle, site *model.Site, from, to time.Time, fi
 	}
 	return c
 }
+
+// boundKeys keeps the list short enough for a page, a header and object
+// metadata: anyone who can write the keyring can add rows with any id.
+func boundKeys(keys []string) []string {
+	const maxKeys, maxLen = 5, 80
+	var out []string
+	for _, k := range keys {
+		if len(out) == maxKeys {
+			return append(out, "+"+itoa(len(keys)-maxKeys))
+		}
+		if len(k) > maxLen {
+			k = k[:maxLen]
+		}
+		out = append(out, k)
+	}
+	return out
+}
+
+// UnpinnedList is that list as one line ("" when there is nothing to warn about).
+func (c Chain) UnpinnedList() string { return strings.Join(c.UnpinnedKeys, ", ") }
 
 func newestSignedAt(c Chain) string {
 	if c.Head == nil {
