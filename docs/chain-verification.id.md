@@ -139,6 +139,6 @@ lolos pada pemeriksaan Anda. Kedua pemeriksaan memberi tahu:
 
 Peringatan ini tidak mengubah hasil maupun kode keluar, jadi jangan hanya mengandalkan kode keluar 0. **Pastikan sidik jari
 baru lewat jalur terpisah** (dari vendor, bukan dari server ini atau dari berkas ekspor), lalu tambahkan sebagai `--pin`
-(`pin=`) kedua di samping yang sudah Anda pegang. Bila vendor tidak memulai epoch baru, jangan di-pin: siapa pun yang bisa
+(`pin=`) di samping pin yang sudah Anda pegang, bila ada. Bila vendor tidak memulai epoch baru, jangan di-pin: siapa pun yang bisa
 menulis ke basis data dapat menambahkan kunci seperti itu. Paket bukti bulanan tidak menampilkan peringatan ini, dan mode
 `--trust-first-use` tidak mem-pin apa pun. Lihat D-077, D-087.

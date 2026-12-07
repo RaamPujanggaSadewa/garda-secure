@@ -519,16 +519,17 @@ const WarningUnpinnedNewKey = "unpinned_new_key"
 // Summarize maps a verification of the server's own export to the state a
 // client shows. Nothing but StateBroken has the "broken" tone.
 func Summarize(r Result, pinned bool) Summary {
-	sum := verdict(r, pinned)
+	sum := stateSummary(r, pinned)
 	if len(r.UnpinnedKeys) > 0 {
 		sum.Warning = WarningUnpinnedNewKey
 		sum.WarningMessage = "An unknown new signing key exists (" + strings.Join(r.UnpinnedKeys, ", ") + "). Until you pin it, the old key still counts. " +
-			"Confirm the new fingerprint out of band, not from this server, then add it as a pin beside the one you have."
+			"Confirm the new fingerprint out of band, not from this server, then add it as a pin beside any pin you already have."
 	}
 	return sum
 }
 
-func verdict(r Result, pinned bool) Summary {
+// stateSummary is the state of a result, before any warning.
+func stateSummary(r Result, pinned bool) Summary {
 	switch r.Status {
 	case StatusValid:
 		if pinned {

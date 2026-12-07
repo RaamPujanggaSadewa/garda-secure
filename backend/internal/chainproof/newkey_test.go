@@ -42,7 +42,7 @@ func TestForgedNewEpochOnlyWarns(t *testing.T) {
 			t.Fatalf("%s: warnings %v, keys %v", name, after.KeyWarnings, after.UnpinnedKeys)
 		}
 		sum, was := Summarize(after, true), Summarize(before, true)
-		if sum.Warning != WarningUnpinnedNewKey || !strings.Contains(sum.WarningMessage, row.KeyID) || !strings.Contains(sum.WarningMessage, "out of band") {
+		if sum.Warning != WarningUnpinnedNewKey || !strings.Contains(sum.WarningMessage, row.KeyID) || !strings.Contains(sum.WarningMessage, "out of band") || !strings.Contains(sum.WarningMessage, "beside any pin you already have") {
 			t.Fatalf("%s: summary %+v", name, sum)
 		}
 		sum.Warning, sum.WarningMessage = "", ""
