@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Bell, BellRing, MapPin, Siren, Volume2, VolumeX } from 'lucide-react'
 import apiClient from '../api/client'
@@ -20,6 +20,29 @@ const PHONE_ROWS = 2
 const DESKTOP_ROWS = 5
 const HEADER_BUTTON =
   'inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg bg-sos-fg/15 px-2 text-xs font-medium hover:bg-sos-fg/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-sos-fg'
+
+// Latest arrival first: an SOS synced late has an old `fired_at` but must not land behind "+N".
+const byArrival = (a: SosAlert, b: SosAlert) => b.received_at.localeCompare(a.received_at)
+
+/**
+ * Keeps alerts that arrive after the first load in view: the list goes back to the
+ * top, and opens when more arrived at once than the collapsed rows hold.
+ */
+function useShowArrivals(data: SosAlert[] | undefined, expand: () => void) {
+  const list = useRef<HTMLUListElement>(null)
+  const known = useRef<Set<string>>()
+  useEffect(() => {
+    if (!data) return
+    const before = known.current
+    known.current = new Set(data.map((a) => a.id))
+    if (!before) return
+    const rows = [...data].sort(byArrival)
+    if (rows.every((a) => before.has(a.id))) return
+    if (list.current) list.current.scrollTop = 0
+    if (rows.slice(PHONE_ROWS).some((a) => !before.has(a.id))) expand()
+  }, [data, expand])
+  return list
+}
 
 /** Alarm side effects: beep until acknowledged or muted, flash the title, notify new alerts. */
 function useAlarm(alerts: SosAlert[], muted: boolean, describe: (a: SosAlert) => { title: string; body: string }) {
@@ -66,8 +89,12 @@ function useAlarm(alerts: SosAlert[], muted: boolean, describe: (a: SosAlert) =>
     const fresh = alerts.filter((a) => !seen.current.has(a.id))
     seen.current = new Set(alerts.map((a) => a.id))
     if (fresh.length === 0) return
-    const latest = describeRef.current(fresh[0])
-    setAnnounce(`${latest.title}. ${latest.body}`)
+    setAnnounce(
+      fresh
+        .map((a) => describeRef.current(a))
+        .map((d) => `${d.title}. ${d.body}`)
+        .join('. ')
+    )
     for (const a of fresh) {
       const d = describeRef.current(a)
       notify(d.title, d.body, `sos-${a.id}`)
@@ -94,6 +121,8 @@ export function SosBanner() {
   const [muted, setMutedState] = useState(() => readStored(STORAGE_KEYS.sosMuted) === '1')
   const [perm, setPerm] = useState(notificationPermission)
   const [expanded, setExpanded] = useState(false)
+  const expand = useCallback(() => setExpanded(true), [])
+  const list = useShowArrivals(data, expand)
 
   const alerts = can('viewSos') ? data ?? [] : []
   const siteOf = (a: SosAlert) => sites.find((s) => s.id === a.site_id)
@@ -105,6 +134,7 @@ export function SosBanner() {
     body: t('sos.notifyBody', { guard: a.guard_name || '—', time: formatDateTime(a.fired_at, tzOf(a), lang) }),
   })
   const announce = useAlarm(alerts, muted, describe)
+  const rows = [...alerts].sort(byArrival)
 
   const setMuted = (v: boolean) => {
     setMutedState(v)
@@ -159,8 +189,8 @@ export function SosBanner() {
                 )}
               </div>
             </div>
-            <ul className={expanded ? 'max-h-[50vh] overflow-y-auto' : undefined}>
-              {alerts.map((a, i) => (
+            <ul ref={list} className={expanded ? 'max-h-[50vh] overflow-y-auto' : undefined}>
+              {rows.map((a, i) => (
                 <li
                   key={a.id}
                   className={`flex items-center gap-2 border-t border-sos-fg/25 py-1.5 text-sm ${
@@ -168,7 +198,7 @@ export function SosBanner() {
                   }`}
                 >
                   <div className="flex min-w-0 flex-1 flex-col leading-snug sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
-                    <span className="truncate font-semibold">{t('sos.firedBy', { guard: a.guard_name || '—' })}</span>
+                    <span className="break-words font-semibold">{t('sos.firedBy', { guard: a.guard_name || '—' })}</span>
                     <span className="flex flex-wrap gap-x-2 text-xs sm:gap-x-4 sm:text-sm">
                       {multiSite && <span className="font-medium">{siteOf(a)?.name ?? '—'}</span>}
                       <span className="whitespace-nowrap">{formatDateTime(a.fired_at, tzOf(a), lang)}</span>

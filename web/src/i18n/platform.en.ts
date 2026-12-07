@@ -23,7 +23,7 @@ export const platformEn = {
   'sos.soundOff': 'Sound off',
   'sos.notifyEnable': 'Desktop alerts',
   'sos.notifyOn': 'Desktop alerts on',
-  'sos.more': '+{n} more alerts',
+  'sos.more': '+{n} more',
   'sos.showLess': 'Show fewer',
   'sos.windowNote': 'Showing the last {n} days. Open alerts are always shown.',
 
