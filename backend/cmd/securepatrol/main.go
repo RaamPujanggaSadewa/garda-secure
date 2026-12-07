@@ -68,6 +68,9 @@ func main() {
 		Level(level).
 		With().Timestamp().Str("service", "securepatrol").Str("mode", mode).Logger()
 	log.Logger = logger
+	if bad := cfg.BadChainKeyPins(); len(bad) > 0 {
+		logger.Error().Strs("values", bad).Msg("CHAIN_KEY_PINS holds values that are not 64-character hex fingerprints: the per-record chain check answers \"not checked\" until it is fixed")
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()

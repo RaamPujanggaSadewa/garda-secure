@@ -187,6 +187,7 @@ check). Responses always contain the full effective config.
 | POST | `/attendance/:id/review` | admin, supervisor | `{note?}` |
 | PUT | `/attendance/shifts/:shiftId/override` | admin | `{status: present\|late\|absent, reason (required), clock_in_at?, clock_out_at?}` — every override also writes a history row (F6) |
 | GET | `/attendance/:id/history` | admin, supervisor, hr | `{attendance, overrides:[{id, attendance_id, shift_id?, site_id, before_status? (null = no record before), before_clock_in_at?, before_clock_out_at?, before_reason?, after_status, after_clock_in_at?, after_clock_out_at?, reason, actor, created_at}]}` oldest first |
+| GET | `/attendance/:id/chain` | admin, supervisor, hr | chain check of the record, see [Record chain check](#record-chain-check) |
 | GET | `/attendance/shifts/:shiftId/history` | admin, supervisor, hr | same, by shift (`{attendance: null, overrides: []}` without a record) |
 | POST | `/attendance/clock-in` | field | `{id?, clock_in_at?, selfie_object_key?, gps_lat?, gps_lng?}` → record incl. `received_at`, `flags` — 400 `no_shift`, 409 `already_clocked_in` (another record exists for the shift), `id_conflict`; concurrent retries with the same `id` all get the stored record (one 201, the rest 200) |
 | POST | `/attendance/clock-out` | field | `{attendance_id?, clock_out_at?, gps_lat?, gps_lng?}` — 409 `not_clocked_in`, `clock_out_window_closed`. An `attendance_id` the server does not know closes the guard's open record at the site (an offline clock-in that replaced an auto-absent record keeps that record's id) |
@@ -207,6 +208,7 @@ check). Responses always contain the full effective config.
 | GET (WebSocket) | `/ws/patrol?ticket=` | ticket | Upgrade only (plain GET → 426 `upgrade_required`). Pushes `{"type":"patrol_changed","site_id"}` when a patrol of that site starts, is scanned (new scans only) or ends; the client then refetches `/patrol/live`. 401 `invalid_ticket`, 503 `ws_site_full` (50 sockets/site). Server pings every 25 s. In-process: single API instance only |
 | GET | `/patrol/sessions?site_id=&from=&to=` | admin, supervisor, client | session summaries (same rows as the patrol report) incl. `flagged_scans` (scans with a flag other than `qr_unsigned`), session `flags`, `expectation_id`, `due_at`, `late_start` |
 | GET | `/patrol/sessions/:id` | web or field | progress (against the route **as it was when the session started** — F9 snapshot; older sessions use the current route; summaries, reports and SLA likewise): `{session, route_name, checkpoints:[{…checkpoint, scanned_at?, method?, scan_flags?, due_at?, status: on_time\|late\|overdue\|missed\|pending}], total, scanned, completion_pct, next_index?}` — for tablets signed checkpoints have `qr_code: ""` |
+| GET | `/patrol/scans/:id/chain` | admin, supervisor, client-readonly (no tablets) | chain check of one checkpoint scan, see [Record chain check](#record-chain-check) |
 | POST | `/patrol/sessions` | field | `{id?, route_id, started_at?}` → session incl. `flags` (`guard_unverified`). Satisfies a scheduled patrol of the route by `started_at` (see *Patrol schedules*) |
 | POST | `/patrol/sessions/:id/scans` | field | `{id?, qr_payload? \| qr_code? \| checkpoint_id?, method: qr\|manual, photo_object_key? (required for manual), scanned_at?, gps_lat?, gps_lng?}` → scan incl. `flags`. `qr_payload` = the raw scanned text: a signed `SP2:<id>:<from>:<to>:<sig>` (or the older `SP1:<id>:<sig>`) names the checkpoint (400 `unknown_checkpoint` if not on the session's route) and is verified against its current version and window — a mismatch (also a tampered window) is **accepted** but flagged `qr_invalid`; a genuine code whose window (±10 min) does not contain `scanned_at`, or that is received more than 24 h (+10 min) after the window ended, or a windowless `SP1`, is **accepted** but flagged `qr_stale` (offline scans made inside the window verify when they sync, up to a day after expiry); plain text is matched against legacy codes (`qr_unsigned`). `qr_code` (legacy, still accepted; an `SP1:`/`SP2:` value is treated as `qr_payload`) → `qr_unsigned`; `checkpoint_id` with `method: qr` → `qr_unsigned`. Manual check-ins get no QR flag. Other flags: `gps_far`, `too_fast`, `late_sync`, `clock_ahead`, `guard_unverified` |
 | POST | `/patrol/sessions/:id/end` | field | `{ended_at?, abandoned?}` |
@@ -218,6 +220,7 @@ check). Responses always contain the full effective config.
 | GET | `/incidents?site_id=&from=&to=&type=&severity=&status=&limit=&offset=` | admin, supervisor, client | paged (see *Paged lists*). `type`/`severity` match the **effective** values |
 | GET | `/incidents/:id` | same | `{incident, guard_name, amendments[], photos:[{key, url?, uploaded}]}` |
 | GET | `/incidents/:id/pdf` | same | printable PDF: effective values with the filed originals of amended fields, GPS, amendment history, photos (scaled; "not available" when not uploaded) |
+| GET | `/incidents/:id/chain` | same | chain check of the incident and its amendments, see [Record chain check](#record-chain-check) |
 | POST | `/incidents` | field | `{id?, type, severity: low\|medium\|high\|critical, description?, location?, photo_object_keys[≤5], occurred_at?, gps_lat?, gps_lng?}` — GPS both or none, lat −90..90, lng −180..180 (400 `invalid_gps`). Stages `incident_filed` (every incident) and, for high/critical, `incident_high` |
 | PUT | `/incidents/:id/status` | admin, supervisor | `{status: open\|in_progress\|resolved}` |
 | POST | `/incidents/:id/amendments` | admin, supervisor | `{changes:{type?,severity?,description?,location?}, reason}` — original stays immutable |
@@ -232,6 +235,42 @@ check). Responses always contain the full effective config.
 | GET | `/visitors/:id` | admin, supervisor | `{visitor (full id_number), photos:[{key, url?, uploaded}]}` |
 | POST | `/visitors` | field | `{id?, visitor_name, id_type?, id_number?, plate?, host_name?, entry_at?, purpose?, photo_object_key?}` — `id_number` is stored encrypted (AES-GCM); responses to tablets show it masked |
 | POST | `/visitors/:id/exit` | field | `{exit_at?}` |
+
+## Record chain check
+
+`GET /attendance/:id/chain`, `/patrol/scans/:id/chain`, `/incidents/:id/chain` (D-086). Roles and site scope are those of viewing the
+record (another realm or a site you may not see: 404). No record content is returned. `Cache-Control: no-store`.
+Limited per user (one running, 30 a minute) and in all (4 at a time): 429 `verify_busy`. One 10 s deadline: 400 `verify_too_large`.
+
+```
+{state, trust, checked_at, record: Check, amendments: Check[]}  // amendments: incidents only, else []
+Check = {kind: attendance|scan|incident|incident_amendment, record_id, state, reason?,
+         seq?, entry_hash?, chained_at?, origin?: live|backfill,
+         entries?,                                              // chain entries naming the record; > 1 = changed since first chained
+         signed_seq?, signed_at?}                               // only when state is signed
+```
+
+`seq` and the following fields are absent when there is no entry.
+
+`trust`: `pinned` when the server has `CHAIN_KEY_PINS` (signer key fingerprints in its configuration, outside the database), else
+`unverified_trust`: the keyring in the database vouches for itself, so `signed` only means "signed by a key the database names".
+
+`state` (top level: the worst of the record and its amendments, `mismatch` > `no_entry` > `not_checked` > `unsigned` > `signed`):
+
+| state | meaning | reason |
+|---|---|---|
+| `signed` | the record matches its newest entry, which a signed head covers with a signature that verifies | |
+| `unsigned` | matches, no signed head at or after the entry | `overdue` when chained more than 26 h ago |
+| `mismatch` | the record, the chain or a signature disagree | `record_changed`, `entry_changed`, `chain_broken`, `signed_head_mismatch`, `signature_invalid` |
+| `no_entry` | no chain entry names the record | |
+| `not_checked` | could not be decided; never a success | `no_signer_key` (empty keyring), `key_untrusted` (a head's key is not reached from a pin, or is older than a new epoch that is not pinned, or a configured pin is not a trusted key in the keyring), `too_far` (over 20 000 links to walk in the request) |
+
+**This is the server checking its own data; it is not independent proof** (use the proof pack or `garda-verify` with your own key
+fingerprint). It checks the record, its newest entry, the entry before it and the links up to the first signed head at or after it (else
+the chain's end); that no entry after it is missing, that the chain's end holds, and that the newest signed head still matches the chain.
+It does **not** walk the whole chain, so it does not see damage further back, a deleted amendment, or a rollback of entries that no head
+ever signed when the chain's end is moved back with them: `/sites/:id/chain/verify` and `garda-verify` check more. The signer is not
+contacted.
 
 ## Media (tablet)
 

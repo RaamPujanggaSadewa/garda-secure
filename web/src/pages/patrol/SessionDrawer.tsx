@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Circle, Clock, Flag, Hand, Play, QrCode, TimerOff, XCircle, type LucideIcon } from 'lucide-react'
 import { apiGet } from '../../api/client'
 import { FlagBadges } from '../../components/FlagBadges'
+import { RecordChain } from '../../components/RecordChain'
 import { Evidence } from '../../components/ui/Evidence'
 import { TableSkeleton } from '../../components/LoadingSkeleton'
 import { StatusBadge } from '../../components/ui/Badge'
@@ -32,6 +33,32 @@ function Node({ icon: Icon, cls }: { icon: LucideIcon; cls: string }) {
   )
 }
 
+/** The scan's evidence and chain check, read only when opened. */
+function ScanEvidence({ cp, scanId, tz }: { cp: CheckpointProgress; scanId: string; tz: string }) {
+  const { t, lang } = useI18n()
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mt-1.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={t('ev.chain.scanToggleFor', { name: cp.name })}
+        onClick={() => setOpen(!open)}
+        className="rounded-md text-xs font-medium text-primary-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+      >
+        {t('ev.chain.scanToggle')}
+      </button>
+      {open && (
+        <div className="mt-2">
+          <Evidence id={scanId} at={cp.scanned_at ? formatDateTime(cp.scanned_at, tz, lang) : undefined}>
+            <RecordChain path={`/patrol/scans/${scanId}/chain`} timezone={tz} />
+          </Evidence>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function CheckpointRow({ cp, tz, last }: { cp: CheckpointProgress; tz: string; last: boolean }) {
   const { t } = useI18n()
   const tone = cpTone[cp.status] ?? cpTone.pending
@@ -58,6 +85,7 @@ function CheckpointRow({ cp, tz, last }: { cp: CheckpointProgress; tz: string; l
         {cp.due_at ? <span>{t('pat.due', { time: formatTime(cp.due_at, tz) })}</span> : <span>{t('ops.pat.noLimit')}</span>}
         {lateMs >= 60_000 && <span className={`font-medium ${tone.text}`}>{t('ops.pat.lateBy', { d: fmtDuration(lateMs, t) })}</span>}
       </div>
+      {cp.scan_id && <ScanEvidence cp={cp} scanId={cp.scan_id} tz={tz} />}
     </li>
   )
 }

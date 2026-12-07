@@ -37,7 +37,10 @@ var ChainLimits = struct {
 	VerifyTimeout, ExportTimeout       time.Duration
 	ExportMaxBytes                     int64 // size of the zip held in memory
 	PerUserPerMinute                   int
-}{20_000, 250_000, 15 * time.Second, 60 * time.Second, 256 << 20, 6}
+	// The per-record check (D-086): cheaper and opened from a drawer, so more per minute.
+	RecordPerUserPerMinute int
+	RecordTimeout          time.Duration // for the whole request
+}{20_000, 250_000, 15 * time.Second, 60 * time.Second, 256 << 20, 6, 30, 10 * time.Second}
 
 // Chain reads are heavy and rarely needed: two verifications and two exports
 // at a time per API process, in separate slots so that a client-readonly user
@@ -46,6 +49,7 @@ var ChainLimits = struct {
 var (
 	verifySlots = make(chan struct{}, 2)
 	exportSlots = make(chan struct{}, 2)
+	recordSlots = make(chan struct{}, 4)
 	chainUsers  = &userGate{running: map[string]bool{}, starts: map[string][]time.Time{}}
 )
 
@@ -121,9 +125,9 @@ func chainRange(c *fiber.Ctx, site *model.Site) (from, to time.Time, err error) 
 
 // chainGate takes the caller's per-user turn and one of the slots of a kind of
 // chain read; release must be called when the read is done. 429 verify_busy otherwise.
-func (h *Handler) chainGate(c *fiber.Ctx, kind string, slots chan struct{}) (release func(), err error) {
+func (h *Handler) chainGate(c *fiber.Ctx, kind string, slots chan struct{}, perMinute int) (release func(), err error) {
 	user, _ := c.Locals("userID").(string)
-	releaseUser, ok := chainUsers.enter(user, kind, ChainLimits.PerUserPerMinute)
+	releaseUser, ok := chainUsers.enter(user, kind, perMinute)
 	if !ok {
 		return nil, &service.Error{Status: fiber.StatusTooManyRequests, Code: "verify_busy", Msg: "you have one running or started too many in the last minute, try again in a minute"}
 	}
@@ -138,7 +142,10 @@ func (h *Handler) chainGate(c *fiber.Ctx, kind string, slots chan struct{}) (rel
 
 // chainSnapshot begins one read-only repeatable-read transaction with a statement timeout.
 func (h *Handler) chainSnapshot(c *fiber.Ctx, timeout time.Duration) (pgx.Tx, error) {
-	ctx := c.Context()
+	return h.snapshot(c.Context(), timeout)
+}
+
+func (h *Handler) snapshot(ctx context.Context, timeout time.Duration) (pgx.Tx, error) {
 	tx, err := h.DB.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return nil, err
@@ -169,7 +176,7 @@ func exportErr(err error) error {
 // snapshot sees it and the bundle ends on a signed head. When the signer does
 // not sign, the bundle is still made and says why in its manifest.
 func (h *Handler) exportChain(c *fiber.Ctx, kind string, slots chan struct{}, site *model.Site, from, to time.Time, limit int64, timeout time.Duration, sign bool) (*chainproof.Bundle, error) {
-	release, err := h.chainGate(c, kind, slots)
+	release, err := h.chainGate(c, kind, slots, ChainLimits.PerUserPerMinute)
 	if err != nil {
 		return nil, err
 	}

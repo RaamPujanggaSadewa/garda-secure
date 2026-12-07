@@ -138,6 +138,7 @@ func (h *Handler) Register(api fiber.Router) {
 	att.Put("/shifts/:shiftId/override", web(rolesAdmin...), h.overrideAttendance)
 	att.Get("/shifts/:shiftId/history", web(rolesStaff...), h.shiftAttendanceHistory)
 	att.Get("/:id/history", web(rolesStaff...), h.attendanceHistory)
+	att.Get("/:id/chain", web(rolesStaff...), h.attendanceChain)
 	att.Post("/clock-in", append(field, h.clockIn)...)
 	att.Post("/clock-out", append(field, h.clockOut)...)
 
@@ -153,6 +154,7 @@ func (h *Handler) Register(api fiber.Router) {
 	api.Post("/ws/ticket", web(rolesOpsCli...), h.wsTicket)
 	pat.Get("/sessions", web(rolesOpsCli...), h.listSessions)
 	pat.Get("/sessions/:id", webOrField(rolesOpsCli...), h.getSession)
+	pat.Get("/scans/:id/chain", web(rolesOpsCli...), h.scanChain)
 	pat.Post("/sessions", append(field, h.startSession)...)
 	pat.Post("/sessions/:id/scans", append(field, h.recordScan)...)
 	pat.Post("/sessions/:id/end", append(field, h.endSession)...)
@@ -160,6 +162,7 @@ func (h *Handler) Register(api fiber.Router) {
 	inc := api.Group("/incidents")
 	inc.Get("/", web(rolesOpsCli...), h.listIncidents)
 	inc.Get("/:id", web(rolesOpsCli...), h.getIncident)
+	inc.Get("/:id/chain", web(rolesOpsCli...), h.incidentChain)
 	inc.Get("/:id/pdf", web(rolesOpsCli...), h.incidentPDF)
 	inc.Post("/", append(field, h.createIncident)...)
 	inc.Put("/:id/status", web(rolesOps...), h.updateIncidentStatus)

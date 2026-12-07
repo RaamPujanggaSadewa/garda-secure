@@ -360,6 +360,33 @@ export interface IncidentAmendment {
   created_at: string
 }
 
+/** Chain check of one record (D-086); `state` of the view is the worst of its records. */
+export type ChainState = 'signed' | 'unsigned' | 'mismatch' | 'no_entry' | 'not_checked'
+
+export interface RecordCheck {
+  kind: 'attendance' | 'scan' | 'incident' | 'incident_amendment'
+  record_id: string
+  state: ChainState
+  reason?: string
+  seq?: number
+  entry_hash?: string
+  chained_at?: string
+  origin?: 'live' | 'backfill'
+  /** Chain entries naming the record: more than one means it changed after it was first chained. */
+  entries?: number
+  signed_seq?: number
+  signed_at?: string
+}
+
+export interface RecordChainView {
+  state: ChainState
+  /** `pinned`: the server has signer key pins configured outside the database. */
+  trust: 'pinned' | 'unverified_trust'
+  checked_at: string
+  record: RecordCheck
+  amendments: RecordCheck[]
+}
+
 /** GET /media/url and incident photos. */
 export interface Photo {
   key: string

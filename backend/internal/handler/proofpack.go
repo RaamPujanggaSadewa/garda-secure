@@ -61,7 +61,7 @@ func (h *Handler) proofPack(c *fiber.Ctx) error {
 	}
 
 	// The chain and the figures are read inside one slot and one snapshot, under the export's limits.
-	release, err := h.chainGate(c, "export", exportSlots)
+	release, err := h.chainGate(c, "export", exportSlots, ChainLimits.PerUserPerMinute)
 	if err != nil {
 		return h.fail(c, err)
 	}
@@ -108,7 +108,7 @@ func (h *Handler) proofPack(c *fiber.Ctx) error {
 // (signed) copy, else the open one. Reads take the user's turn and a slot like the other chain reads.
 func (h *Handler) storedPack(c *fiber.Ctx, site *model.Site, from, to time.Time, month, lang string) error {
 	siteID := site.ID
-	release, err := h.chainGate(c, "stored", storedSlots)
+	release, err := h.chainGate(c, "stored", storedSlots, ChainLimits.PerUserPerMinute)
 	if err != nil {
 		return h.fail(c, err)
 	}

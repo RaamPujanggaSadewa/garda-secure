@@ -215,7 +215,7 @@ func chainedAttendance(ctx context.Context, db DBTX, write func(DBTX) (model.Att
 		if out, err = write(db); err != nil {
 			return err
 		}
-		return chainAppend(ctx, db, chainAttendance, out.ID)
+		return chainAppend(ctx, db, ChainAttendance, out.ID)
 	})
 	if err != nil {
 		return nil, err
@@ -257,7 +257,7 @@ func FlagAbsentees(ctx context.Context, db DBTX, siteID string, defaultAbsentAft
 			return err
 		}
 		for _, f := range flags {
-			if err := chainAppend(ctx, db, chainAttendance, f.RecordID); err != nil {
+			if err := chainAppend(ctx, db, ChainAttendance, f.RecordID); err != nil {
 				return err
 			}
 		}

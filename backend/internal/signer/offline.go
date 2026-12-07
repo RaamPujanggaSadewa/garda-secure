@@ -11,6 +11,13 @@ func NewTrust(ring []KeyringEntry, pins []string) *Trust {
 	return &Trust{keys: verifyKeyring(ring, pins)}
 }
 
+// Trusted says whether the key is one of the ring's trusted keys, to tell "the
+// key cannot be relied on" apart from "the signature does not hold".
+func (t *Trust) Trusted(keyID string) bool {
+	k := t.keys[keyID]
+	return k != nil && k.trusted
+}
+
 // HeadProblem says why a signed head cannot be relied on ("" = it can): key
 // unknown or not reachable from a pin, bad signature, or signed after its key
 // was retired. It does not look at the chain.

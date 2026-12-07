@@ -92,6 +92,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| Per-record chain hash and check state in the web Evidence block: `GET .../chain` for attendance, scan, incident; no migration (D-086, TAQ-60) | `mikbalt/undine` | 2026-12-07 | #96 (in review) |
 | UI revamp (web): design tokens (TAQ-43, #61), IBM Plex fonts (TAQ-44, #77), flat icons (TAQ-45, #79), flat cards (TAQ-46, #83), muted status badges (TAQ-47, #84), Evidence block (TAQ-48, #85), action-first dashboard (TAQ-49, #86), visual pass (#88), glossary and banned-word tests (TAQ-54, #89), dark mode toggle + 360 px (TAQ-59, #90; D-081), copy fixes (TAQ-55, #91) | `mokhataq/*` | 2026-12-02 | see PRs |
 | UI revamp (mobile): Buku Jaga theme (TAQ-51, #78; D-083), shared widgets and Lucide icons (TAQ-52, #92; D-084), guard home / patrol / scan-success screens (TAQ-53, #93; D-085) | `mokhataq/*` | 2026-12-02 | see PRs |
 | Signer and chain follow-ups: PR A hardening (#80), PR B retention, proof pack, export log page (TAQ-57, #87); no migration | `mokhataq/taq-57` | 2026-12-02 | #80, #87 |

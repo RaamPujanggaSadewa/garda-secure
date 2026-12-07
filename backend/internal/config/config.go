@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -65,6 +67,7 @@ type Config struct {
 	GuardSessionTTL        time.Duration // GUARD_SESSION_TTL, default 12h
 	GuardTokenGrace        time.Duration // GUARD_TOKEN_GRACE, default 168h (= offline sync window)
 	SignerURL              string        // SIGNER_URL: the signer service (http://signer:9092); empty = exports do not ask for a fresh head (TAQ-58)
+	ChainKeyPins           []string      // CHAIN_KEY_PINS: signer key fingerprints the per-record check trusts, kept outside the database (D-086)
 	QRSigningSecret        string        // QR_SIGNING_SECRET (>= 32 bytes when set)
 	QRWindow               time.Duration // QR_WINDOW, default 720h: validity of a printed checkpoint QR (TAQ-19)
 	RateLimitGuardSessions int           // RATE_LIMIT_GUARD_SESSIONS_PER_MIN, PIN checks per tablet
@@ -195,6 +198,7 @@ func Load() (*Config, error) {
 	if err := cfg.loadField(); err != nil {
 		return nil, err
 	}
+	cfg.loadChain()
 	if err := cfg.loadFeatures(); err != nil {
 		return nil, err
 	}
@@ -298,6 +302,27 @@ func (c *Config) loadField() error {
 		return errors.New("QR_WINDOW must be between 1h and 8784h")
 	}
 	return nil
+}
+
+// loadChain reads CHAIN_KEY_PINS, a comma-separated list of 64-hex signer key
+// fingerprints. A malformed value is kept and never fatal: the worker (SOS
+// delivery) shares Load, and a value that matches no key already makes the
+// per-record check answer "not checked" (D-086).
+func (c *Config) loadChain() {
+	for _, p := range splitList(os.Getenv("CHAIN_KEY_PINS")) {
+		c.ChainKeyPins = append(c.ChainKeyPins, strings.ToLower(p))
+	}
+}
+
+// BadChainKeyPins lists the configured pins that are not fingerprints.
+func (c *Config) BadChainKeyPins() []string {
+	var bad []string
+	for _, p := range c.ChainKeyPins {
+		if b, err := hex.DecodeString(p); err != nil || len(b) != sha256.Size {
+			bad = append(bad, p)
+		}
+	}
+	return bad
 }
 
 func envInt(key string, def int) (int, error) {

@@ -60,7 +60,7 @@ func ClearSelfie(ctx context.Context, db DBTX, id string) error {
 		if _, err := db.Exec(ctx, `UPDATE attendance_records SET selfie_object_key = NULL WHERE id = $1`, id); err != nil {
 			return fmt.Errorf("ClearSelfie: %w", err)
 		}
-		return chainAppend(ctx, db, chainAttendance, id)
+		return chainAppend(ctx, db, ChainAttendance, id)
 	})
 }
 
@@ -68,7 +68,7 @@ func ClearSelfie(ctx context.Context, db DBTX, id string) error {
 // created before cutoff; it returns how many were cleared. The records are
 // picked and chained site by site (see clearChained).
 func ClearAttendanceGPS(ctx context.Context, db DBTX, cutoff time.Time, limit int) (int64, error) {
-	return clearChained(ctx, db, "ClearAttendanceGPS", chainAttendance, `
+	return clearChained(ctx, db, "ClearAttendanceGPS", ChainAttendance, `
 		WITH picked AS (
 		    SELECT id, site_id FROM attendance_records
 		    WHERE created_at < $1 AND (gps_lat IS NOT NULL OR clock_out_gps_lat IS NOT NULL
@@ -120,7 +120,7 @@ func clearChained(ctx context.Context, db DBTX, op, kind, sql string, args ...an
 // ClearScanGPS nulls the positions of up to limit checkpoint scans made
 // before cutoff, site by site.
 func ClearScanGPS(ctx context.Context, db DBTX, cutoff time.Time, limit int) (int64, error) {
-	return clearChained(ctx, db, "ClearScanGPS", chainScan, `
+	return clearChained(ctx, db, "ClearScanGPS", ChainScan, `
 		WITH picked AS (
 		    SELECT s.id, r.site_id FROM checkpoint_scans s JOIN routes r ON r.id = s.route_id
 		    WHERE s.scanned_at < $1 AND (s.gps_lat IS NOT NULL OR s.gps_lng IS NOT NULL)
@@ -174,7 +174,7 @@ func ClearIncidentPhotos(ctx context.Context, db DBTX, id string) error {
 		if _, err := db.Exec(ctx, `UPDATE incidents SET photo_object_keys = '[]'::jsonb WHERE id = $1`, id); err != nil {
 			return fmt.Errorf("ClearIncidentPhotos: %w", err)
 		}
-		return chainAppend(ctx, db, chainIncident, id)
+		return chainAppend(ctx, db, ChainIncident, id)
 	})
 }
 
@@ -208,7 +208,7 @@ func ClearScanPhoto(ctx context.Context, db DBTX, id string) error {
 		if _, err := db.Exec(ctx, `UPDATE checkpoint_scans SET photo_object_key = NULL WHERE id = $1`, id); err != nil {
 			return fmt.Errorf("ClearScanPhoto: %w", err)
 		}
-		return chainAppend(ctx, db, chainScan, id)
+		return chainAppend(ctx, db, ChainScan, id)
 	})
 }
 

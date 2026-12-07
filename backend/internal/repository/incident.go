@@ -123,7 +123,7 @@ func CreateIncident(ctx context.Context, db DBTX, i model.Incident, clientID *st
 		if out, created, err = createIncident(ctx, db, i, clientID); err != nil || !created {
 			return err
 		}
-		return chainAppend(ctx, db, chainIncident, out.ID)
+		return chainAppend(ctx, db, ChainIncident, out.ID)
 	})
 	if err != nil {
 		return nil, false, err
@@ -170,7 +170,7 @@ func UpdateIncidentStatus(ctx context.Context, db DBTX, id, status string) (*mod
 		if tag.RowsAffected() == 0 {
 			return ErrNotFound
 		}
-		return chainAppend(ctx, db, chainIncident, id)
+		return chainAppend(ctx, db, ChainIncident, id)
 	})
 	if err != nil {
 		return nil, err
@@ -193,7 +193,7 @@ func CreateAmendment(ctx context.Context, db DBTX, incidentID string, changes []
 		if err != nil {
 			return fmt.Errorf("CreateAmendment: %w", err)
 		}
-		return chainAppend(ctx, db, chainIncidentAmendment, a.ID)
+		return chainAppend(ctx, db, ChainIncidentAmendment, a.ID)
 	})
 	if err != nil {
 		return nil, err

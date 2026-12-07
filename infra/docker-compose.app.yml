@@ -79,6 +79,8 @@ x-backend-env: &backend-env
   QR_WINDOW: ${QR_WINDOW:-720h}
   # Exports ask the signer (inside this network only) for a fresh signed head first (TAQ-58, D-075).
   SIGNER_URL: ${SIGNER_URL:-http://signer:9092}
+  # Signer key fingerprints the per-record chain check trusts, kept outside the database (D-086).
+  CHAIN_KEY_PINS: ${CHAIN_KEY_PINS:-}
   SMTP_HOST: ${SMTP_HOST:-}
   SMTP_PORT: ${SMTP_PORT:-587}
   SMTP_USER: ${SMTP_USER:-}

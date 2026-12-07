@@ -385,6 +385,33 @@ on('GET', '/attendance/shifts/:shiftId/history', ({ params }) => {
   return { attendance: a ?? null, overrides: a ? (fx.attendance_overrides ?? []).filter((o) => o.attendance_id === a.id) : [] }
 })
 
+// Chain check (D-086). Demo data: no chain exists, the states only show the UI.
+const demoCheck = (kind: string, id: string, at: string) => {
+  const signed = now().getTime() - Date.parse(at) > 3_600_000
+  const entry_hash = Array.from({ length: 64 }, (_, i) => ((id.charCodeAt(i % id.length) * (i + 7)) % 16).toString(16)).join('')
+  return {
+    kind, record_id: id, state: signed ? 'signed' : 'unsigned', seq: (id.charCodeAt(id.length - 1) % 90) + 10,
+    entry_hash, chained_at: at, origin: 'live', entries: 1, ...(signed && { signed_at: new Date(Date.parse(at) + 3_600_000).toISOString() }),
+  }
+}
+const demoChain = (record: ReturnType<typeof demoCheck>, amendments: ReturnType<typeof demoCheck>[] = []) => ({
+  state: [record, ...amendments].some((c) => c.state === 'unsigned') ? 'unsigned' : 'signed',
+  trust: 'unverified_trust', checked_at: iso(now()), record, amendments,
+})
+on('GET', '/attendance/:id/chain', ({ params }) => {
+  const a = byId(w.attendance, params.id)
+  return demoChain(demoCheck('attendance', a.id, a.clock_in_at ?? iso(now())))
+})
+on('GET', '/patrol/scans/:id/chain', ({ params }) => {
+  const scan = w.sessions.flatMap((s) => progress(s).checkpoints).find((c) => c.scan_id === params.id)
+  return demoChain(demoCheck('scan', params.id!, scan?.scanned_at ?? iso(now())))
+})
+on('GET', '/incidents/:id/chain', ({ params }) => {
+  const i = byId(w.incidents, params.id)
+  const amendments = w.amendments.filter((a) => a.incident_id === i.id).map((a) => demoCheck('incident_amendment', a.id, a.created_at))
+  return demoChain(demoCheck('incident', i.id, i.created_at), amendments)
+})
+
 // Patrol
 on('GET', '/patrol/routes', ({ query }) => w.routes.filter((r) => r.site_id === query.site_id && (query.active !== 'true' || r.active)))
 on('GET', '/patrol/routes/:id', ({ params }) => byId(w.routes, params.id))
