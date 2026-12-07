@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, History, Quote, UserRound } from 'lucide-react'
 import { apiGet } from '../../api/client'
 import { TableSkeleton } from '../../components/LoadingSkeleton'
+import { RecordChain } from '../../components/RecordChain'
 import { Badge, StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Evidence } from '../../components/ui/Evidence'
@@ -104,7 +105,9 @@ export function HistoryDrawer({ site, row, onClose }: { site: Site; row: DailyAt
       </p>
       {row.attendance_id && (
         <div className="mb-4">
-          <Evidence id={row.attendance_id} at={row.clock_in_at ? formatDateTime(row.clock_in_at, tz, lang) : undefined} flags={row.flags} />
+          <Evidence id={row.attendance_id} at={row.clock_in_at ? formatDateTime(row.clock_in_at, tz, lang) : undefined} flags={row.flags}>
+            <RecordChain path={`/attendance/${row.attendance_id}/chain`} timezone={tz} />
+          </Evidence>
         </div>
       )}
       {isLoading ? (

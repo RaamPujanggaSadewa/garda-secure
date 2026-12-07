@@ -23,11 +23,4 @@ describe('Evidence', () => {
     expect(writeText).toHaveBeenCalledWith('ab12cd34')
     await waitFor(() => expect(screen.getByText(/Tersalin/)).toBeInTheDocument())
   })
-
-  it('shows the verified seal only when verified', () => {
-    const { rerender } = show(<Evidence id="a" at="x" verified />)
-    expect(screen.getByText('Terverifikasi')).toBeInTheDocument()
-    rerender(<I18nProvider><Evidence id="a" at="x" /></I18nProvider>)
-    expect(screen.queryByText('Terverifikasi')).toBeNull()
-  })
 })

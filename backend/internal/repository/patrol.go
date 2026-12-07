@@ -189,7 +189,7 @@ func InsertScan(ctx context.Context, db DBTX, s model.CheckpointScan, clientID *
 		if out, created, err = insertScan(ctx, db, s, clientID); err != nil || !created {
 			return err
 		}
-		return chainAppend(ctx, db, chainScan, out.ID)
+		return chainAppend(ctx, db, ChainScan, out.ID)
 	})
 	if err != nil {
 		return nil, false, err

@@ -12,11 +12,20 @@ import (
 
 // Kinds of records in the per-site hash chain (migration 011, TAQ-17).
 const (
-	chainAttendance        = "attendance"
-	chainScan              = "scan"
-	chainIncident          = "incident"
-	chainIncidentAmendment = "incident_amendment"
+	ChainAttendance        = "attendance"
+	ChainScan              = "scan"
+	ChainIncident          = "incident"
+	ChainIncidentAmendment = "incident_amendment"
 )
+
+// ScanSite is a checkpoint scan's canonical id and the site of its route.
+func ScanSite(ctx context.Context, db DBTX, id string) (scanID, siteID string, err error) {
+	err = db.QueryRow(ctx, `SELECT s.id::text, r.site_id::text FROM checkpoint_scans s JOIN routes r ON r.id = s.route_id WHERE s.id = $1`, id).Scan(&scanID, &siteID)
+	if err != nil {
+		return "", "", mapNoRows(err)
+	}
+	return scanID, siteID, nil
+}
 
 // ChainBreak is the first broken link of a site's record chain.
 type ChainBreak struct {

@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { Check, Copy, Stamp } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import { useI18n } from '../../i18n/context'
 import { FlagBadges } from '../FlagBadges'
 
-function Copyable({ value, what }: { value: string; what: string }) {
+export function Copyable({ value, what }: { value: string; what: string }) {
   const { t } = useI18n()
   const [done, setDone] = useState(false)
   const copy = async () => {
@@ -31,7 +31,7 @@ function Copyable({ value, what }: { value: string; what: string }) {
   )
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5">
       <dt className="w-28 shrink-0 text-xs text-gray-500">{label}</dt>
@@ -42,8 +42,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * Evidence block of a record (TAQ-48): reference (hash or record id) in mono with copy,
- * time, device, GPS and the plausibility flags inline, plus a "Verified" seal when the
- * record is known to be verified. Shown open in detail drawers; FlagBadges stay in table rows.
+ * time, device, GPS and the plausibility flags inline; `children` holds the record's chain
+ * check (RecordChain, D-086). Shown open in detail drawers; FlagBadges stay in table rows.
  */
 export function Evidence({
   hash,
@@ -52,7 +52,7 @@ export function Evidence({
   device,
   gps,
   flags,
-  verified = false,
+  children,
 }: {
   hash?: string
   id?: string
@@ -60,21 +60,13 @@ export function Evidence({
   device?: string
   gps?: string | null
   flags?: string[] | null
-  verified?: boolean
+  children?: ReactNode
 }) {
   const { t } = useI18n()
   const ref = hash ?? id
   return (
     <section aria-label={t('ev.title')} className="rounded-xl border border-gray-200 bg-surface px-4 py-2">
-      <div className="flex items-center justify-between gap-2 border-b border-gray-200 py-2">
-        <h3 className="text-sm font-semibold text-gray-900">{t('ev.title')}</h3>
-        {verified && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-ok-bg px-2 py-0.5 text-xs font-medium text-ok ring-1 ring-inset ring-ok/25">
-            <Stamp className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-            {t('ev.verified')}
-          </span>
-        )}
-      </div>
+      <h3 className="border-b border-gray-200 py-2 text-sm font-semibold text-gray-900">{t('ev.title')}</h3>
       <dl className="divide-y divide-gray-200/70">
         {ref && (
           <Row label={hash ? t('ev.hash') : t('ev.id')}>
@@ -102,6 +94,7 @@ export function Evidence({
           </Row>
         )}
       </dl>
+      {children}
     </section>
   )
 }

@@ -5,6 +5,7 @@ import apiClient, { apiGet, downloadFile } from '../../api/client'
 import { AmendedBadge } from '../../components/AmendedBadge'
 import { AMENDABLE, amendedFields, gpsText } from '../../lib/incidents'
 import { TableSkeleton } from '../../components/LoadingSkeleton'
+import { RecordChain } from '../../components/RecordChain'
 import { Evidence } from '../../components/ui/Evidence'
 import { canOpenInTab, mediaUrl } from '../../lib/media'
 import { SeverityBadge, StatusBadge } from '../../components/ui/Badge'
@@ -297,7 +298,9 @@ export function IncidentDrawer({ site, id, onClose }: { site: Site; id: string; 
             at={formatDateTime(inc.created_at, tz, lang)}
             device={inc.device_id}
             flags={inc.flags}
-          />
+          >
+            <RecordChain path={`/incidents/${inc.id}/chain`} timezone={tz} version={`${inc.updated_at}/${data.amendments.length}`} />
+          </Evidence>
 
           {manage && (
             <section aria-labelledby="inc-status">
