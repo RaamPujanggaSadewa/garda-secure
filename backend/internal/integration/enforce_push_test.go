@@ -227,3 +227,15 @@ func TestPushReachesAClientUsersLaterSites(t *testing.T) {
 		t.Fatalf("push to %v, want the early subscriber", got)
 	}
 }
+
+// A claim naming another realm's client is stored as "nothing".
+func TestPushSnapshotOfAForeignClaimIsEmpty(t *testing.T) {
+	w := pushWorld(t)
+	for realm, client := range map[string]string{realmD: w.a, realmV: w.d} {
+		id := "foreign-" + realm + w.run
+		w.subscribe(w.claims(realm, id, bound([]string{client}, []string{"by-client"}), "client-readonly"))
+		if got := w.snapshotOf(id); got != client+"||false" {
+			t.Errorf("snapshot in %s = %q", realm, got)
+		}
+	}
+}

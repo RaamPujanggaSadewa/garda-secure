@@ -169,12 +169,14 @@ func TestCreateAndRenameClients(t *testing.T) {
 		409, "client_name_taken", "name in another case")
 	e.wantCode(e.do("POST", "/api/v1/clients", admin, "", map[string]any{"name": "y", "home_realm": realmD}),
 		409, "client_realm_taken", "same realm twice")
+	e.wantCode(e.do("GET", "/api/v1/clients/preview?home_realm="+realmD, admin, "", nil), 409, "client_realm_taken", "preview of a taken realm")
 
 	// A realm that already holds another client's site (stored data gone wrong).
 	local := e.newClient(admin, "Local", "")
 	ownerExec(t, e.pool, `UPDATE sites SET client_org_id = '`+local+`' WHERE id = '`+elsewhere+`'`)
 	e.wantCode(e.do("POST", "/api/v1/clients", admin, "", map[string]any{"name": "R1", "home_realm": realm1}),
 		409, "client_realm_in_use", "realm with another client's site")
+	e.wantCode(e.do("GET", "/api/v1/clients/preview?home_realm="+realm1, admin, "", nil), 409, "client_realm_in_use", "preview of it")
 
 	e.expect(e.do("PUT", "/api/v1/clients/"+local, admin, "", map[string]any{"name": "Local Renamed", "home_realm": realm2}), 200, "rename")
 	list := e.expect(e.do("GET", "/api/v1/clients", admin, "", nil), 200, "list")

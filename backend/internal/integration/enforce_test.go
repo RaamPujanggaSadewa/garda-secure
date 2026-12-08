@@ -335,6 +335,16 @@ func TestInactiveClient(t *testing.T) {
 		t.Fatalf("%d shifts generated for a deactivated site", n)
 	}
 
+	// A deactivated site still takes a tablet and a shift while its client is
+	// active; the client cannot close over them (their SOS would reach it).
+	e.expect(e.do("PUT", "/api/v1/devices/"+device, w.admin, "", map[string]any{"status": "active", "site_id": fs.site}), 200, "tablet back")
+	e.wantCode(e.do("PATCH", deactivate, w.admin, "", nil), 409, "client_has_active_devices", "with an active tablet")
+	e.expect(e.do("PUT", "/api/v1/devices/"+device, w.admin, "", map[string]any{"status": "revoked", "site_id": fs.site}), 200, "revoke")
+	late := e.expect(e.do("POST", "/api/v1/shifts", w.admin, "", map[string]any{"site_id": fs.site, "guard_id": fs.guard,
+		"start_time": rfc(time.Now().Add(24 * time.Hour)), "end_time": rfc(time.Now().Add(32 * time.Hour))}), 201, "late shift").str("id")
+	e.wantCode(e.do("PATCH", deactivate, w.admin, "", nil), 409, "client_has_future_shifts", "with a future shift")
+	e.expect(e.do("DELETE", "/api/v1/shifts/"+late, w.admin, "", nil), 204, "delete it")
+
 	r := e.expect(e.do("PATCH", deactivate, w.admin, "", nil), 200, "deactivate client")
 	if r.obj()["active"] != false {
 		t.Fatalf("client = %s", r.raw)
@@ -370,7 +380,9 @@ func TestInactiveClient(t *testing.T) {
 	// A dedicated realm's admin cannot add sites for an inactive client either.
 	e.expect(e.do("PATCH", "/api/v1/sites/"+w.d1+"/deactivate", w.dedAdmin, "", nil), 200, "deactivate d1")
 	// Sites other tests left in the shared realm became D's too.
-	ownerExec(t, e.pool, `UPDATE sites SET active = false WHERE client_org_id = '`+w.d+`'`)
+	ownerExec(t, e.pool, `UPDATE sites SET active = false WHERE client_org_id = '`+w.d+`'`,
+		`UPDATE devices SET status = 'revoked' WHERE site_id IN (SELECT id FROM sites WHERE client_org_id = '`+w.d+`')`,
+		`DELETE FROM shifts WHERE start_time > now() AND site_id IN (SELECT id FROM sites WHERE client_org_id = '`+w.d+`')`)
 	e.expect(e.do("PATCH", "/api/v1/clients/"+w.d+"/deactivate", w.admin, "", nil), 200, "deactivate D")
 	refused("site in an inactive client's realm", e.do("POST", "/api/v1/sites", w.dedAdmin, "", map[string]any{"name": "more " + w.run}))
 
@@ -380,4 +392,57 @@ func TestInactiveClient(t *testing.T) {
 		400, "client_realm_unknown", "realm no longer listed")
 	e.expect(e.do("PATCH", "/api/v1/clients/"+w.a+"/activate", w.admin, "", nil), 200, "activate client")
 	e.expect(e.do("PATCH", "/api/v1/sites/"+w.a1+"/activate", w.admin, "", nil), 200, "activate site")
+}
+
+// A tablet or shift being added while the client is deactivated waits for it,
+// and is then refused.
+func TestOpeningWaitsForADeactivation(t *testing.T) {
+	w := newWorld(clientsEnv(t))
+	e := w.env
+	ctx := context.Background()
+	fs := e.newFieldSite(realmV, w.admin, "race "+w.run)
+	e.expect(e.setClient(w.admin, fs.site, w.a), 200, "group")
+	var device string
+	if err := e.pool.QueryRow(ctx, `SELECT id FROM devices WHERE site_id = $1`, fs.site).Scan(&device); err != nil {
+		t.Fatal(err)
+	}
+	shift := map[string]any{"site_id": fs.site, "guard_id": fs.guard,
+		"start_time": rfc(time.Now().Add(24 * time.Hour)), "end_time": rfc(time.Now().Add(32 * time.Hour))}
+	existing := e.expect(e.do("POST", "/api/v1/shifts", w.admin, "", shift), 201, "shift").str("id")
+	tpl := map[string]any{"site_id": fs.site, "guard_id": fs.guard, "start_time": "09:00", "end_time": "17:00",
+		"weekdays": []int{1}, "valid_from": time.Now().UTC().Format("2006-01-02")}
+	template := e.expect(e.do("POST", "/api/v1/shift-templates", w.admin, "", tpl), 201, "template").
+		obj()["template"].(map[string]any)["id"].(string)
+
+	for _, c := range []struct {
+		method, path string
+		body         any
+	}{
+		{"PUT", "/api/v1/devices/" + device, map[string]any{"status": "active", "site_id": fs.site}},
+		{"POST", "/api/v1/shifts", shift},
+		{"PUT", "/api/v1/shifts/" + existing, shift},
+		{"POST", "/api/v1/shift-templates", tpl},
+		{"PUT", "/api/v1/shift-templates/" + template, tpl},
+	} {
+		tx, err := e.pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE client_orgs SET active = false WHERE id = $1`, w.a); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan resp, 1)
+		go func() { done <- e.do(c.method, c.path, w.admin, "", c.body) }()
+		select {
+		case r := <-done:
+			t.Errorf("%s %s did not wait: %d", c.method, c.path, r.status)
+			done <- r
+		case <-time.After(300 * time.Millisecond):
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		e.wantCode(<-done, 409, "client_inactive", c.method+" "+c.path)
+		ownerExec(t, e.pool, `UPDATE client_orgs SET active = true WHERE id = '`+w.a+`'`)
+	}
 }

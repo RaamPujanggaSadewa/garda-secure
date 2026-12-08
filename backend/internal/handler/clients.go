@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -168,11 +169,31 @@ func (h *Handler) previewClientRealm(c *fiber.Ctx) error {
 	if err := h.homeRealm(realm, vendor); err != nil {
 		return h.fail(c, err)
 	}
-	g, err := repository.GetRealmGrouping(c.Context(), h.DB, realm)
+	g, err := freeRealm(c.Context(), h.DB, realm)
 	if err != nil {
 		return h.fail(c, err)
 	}
 	return c.JSON(g)
+}
+
+// freeRealm is what a client taking this realm as its own would group; a 409
+// when the realm already belongs to one.
+func freeRealm(ctx context.Context, db repository.DBTX, realm string) (*repository.RealmGrouping, error) {
+	taken, err := repository.HomeClientID(ctx, db, realm)
+	if err != nil {
+		return nil, err
+	}
+	if taken != nil {
+		return nil, service.Conflict("client_realm_taken", "another client company already has this realm").WithField("home_realm")
+	}
+	g, err := repository.GetRealmGrouping(ctx, db, realm)
+	if err != nil {
+		return nil, err
+	}
+	if g.Assigned {
+		return nil, service.Conflict("client_realm_in_use", "this realm holds locations of another client company").WithField("home_realm")
+	}
+	return g, nil
 }
 
 type clientBody struct {
@@ -224,19 +245,8 @@ func (h *Handler) createClient(c *fiber.Ctx) error {
 		if b.HomeRealm == nil {
 			return repository.CreateClient(ctx, tx, id, b.Name, nil)
 		}
-		taken, err := repository.HomeClientID(ctx, tx, *b.HomeRealm)
-		if err != nil {
+		if _, err := freeRealm(ctx, tx, *b.HomeRealm); err != nil {
 			return err
-		}
-		if taken != nil {
-			return service.Conflict("client_realm_taken", "another client company already has this realm").WithField("home_realm")
-		}
-		g, err := repository.GetRealmGrouping(ctx, tx, *b.HomeRealm)
-		if err != nil {
-			return err
-		}
-		if g.Assigned {
-			return service.Conflict("client_realm_in_use", "this realm holds locations of another client company").WithField("home_realm")
 		}
 		if err := repository.CreateClient(ctx, tx, id, b.Name, b.HomeRealm); err != nil {
 			return err
@@ -282,8 +292,8 @@ var errClientInactive = service.Conflict("client_inactive", "this location belon
 
 // siteClientOpen refuses a write that would add work to a site of an inactive
 // client. Deactivating and revoking stay possible and do not call it.
-func (h *Handler) siteClientOpen(c *fiber.Ctx, siteID string) error {
-	inactive, err := repository.SiteClientInactive(c.Context(), h.DB, siteID)
+func siteClientOpen(ctx context.Context, tx pgx.Tx, siteID string) error {
+	inactive, err := repository.SiteClientInactive(ctx, tx, siteID)
 	if err != nil {
 		return err
 	}
@@ -310,8 +320,8 @@ func (h *Handler) withOpenClient(c *fiber.Ctx, clientID *string, fn func(tx pgx.
 	})
 }
 
-// deactivateClient needs every site of the client deactivated first (D-060
-// already refuses that while shifts or active tablets remain).
+// deactivateClient needs every site of the client deactivated first, and no
+// tablet or future shift left on them.
 func (h *Handler) deactivateClient(c *fiber.Ctx) error { return h.setClientActive(c, false) }
 
 func (h *Handler) activateClient(c *fiber.Ctx) error { return h.setClientActive(c, true) }
@@ -343,6 +353,16 @@ func (h *Handler) setClientActive(c *fiber.Ctx, active bool) error {
 			}
 			if n > 0 {
 				return service.Conflict("client_has_active_sites", "%d location(s) of this client are still active", n)
+			}
+			devices, shifts, err := repository.CountClientWork(ctx, tx, client.ID)
+			if err != nil {
+				return err
+			}
+			if devices > 0 {
+				return service.Conflict("client_has_active_devices", "%d active tablet(s) are still assigned to this client's locations", devices)
+			}
+			if shifts > 0 {
+				return service.Conflict("client_has_future_shifts", "%d upcoming shift(s) exist at this client's locations", shifts)
 			}
 		}
 		return repository.SetClientActive(ctx, tx, client.ID, active)

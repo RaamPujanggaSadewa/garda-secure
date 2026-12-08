@@ -75,7 +75,7 @@ func (h *Handler) clientAccess(ctx context.Context, p *middleware.Principal, a *
 	if !p.SitesExact {
 		return nil
 	}
-	ids, active, err := repository.ClientSiteIDs(ctx, h.DB, p.ClientOrg, p.Realm)
+	ids, belongs, err := repository.ClientSiteIDs(ctx, h.DB, p.ClientOrg, p.Realm, h.Cfg.VendorRealm)
 	if err != nil {
 		return err
 	}
@@ -85,7 +85,7 @@ func (h *Handler) clientAccess(ctx context.Context, p *middleware.Principal, a *
 	}
 	a.scope.Sites = ids
 	// True also before the client has a site: sending checks the site's client.
-	a.push.AllClientSites = p.SitesByClient && active
+	a.push.AllClientSites = p.SitesByClient && belongs
 	return nil
 }
 

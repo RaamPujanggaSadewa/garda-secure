@@ -444,11 +444,6 @@ func (h *Handler) updateDevice(c *fiber.Ctx) error {
 		if _, err := h.siteFor(c, *b.SiteID); err != nil {
 			return h.fail(c, err)
 		}
-		if b.Status != "revoked" {
-			if err := h.siteClientOpen(c, *b.SiteID); err != nil {
-				return h.fail(c, err)
-			}
-		}
 	}
 	if b.Status == "active" && b.SiteID == nil {
 		return h.fail(c, service.BadRequest("site_required", "assign a site before activating the device"))
@@ -458,6 +453,11 @@ func (h *Handler) updateDevice(c *fiber.Ctx) error {
 	var staged notification.Staged
 	err = pgx.BeginFunc(ctx, h.DB, func(tx pgx.Tx) error {
 		var err error
+		if b.SiteID != nil && b.Status != "revoked" {
+			if err := siteClientOpen(ctx, tx, *b.SiteID); err != nil {
+				return err
+			}
+		}
 		if out, err = repository.UpdateDevice(ctx, tx, d.ID, b.Name, b.SiteID, b.Status, actor(c)); err != nil {
 			return err
 		}

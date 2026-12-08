@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -38,17 +39,21 @@ func VendorRealm(ctx context.Context, db DBTX, configured string) (string, error
 	return configured, nil
 }
 
-// ClientSiteIDs are the sites of an active client in a realm. active is false,
-// and there are none, when the client does not exist or is inactive.
-func ClientSiteIDs(ctx context.Context, db DBTX, clientID, realm string) (ids []string, active bool, err error) {
+// ClientSiteIDs are the sites of an active client in a realm. belongs says the
+// client is that realm's: it has a site there, the realm is its own, or it has
+// none and the realm is the vendor's. Both are empty for an unknown or inactive
+// client.
+func ClientSiteIDs(ctx context.Context, db DBTX, clientID, realm, vendorRealm string) (ids []string, belongs bool, err error) {
 	err = db.QueryRow(ctx, `
-		SELECT coalesce(array_agg(s.id::text) FILTER (WHERE s.id IS NOT NULL), '{}'), count(c.id) > 0
+		SELECT coalesce(array_agg(s.id::text) FILTER (WHERE s.id IS NOT NULL), '{}'),
+		       coalesce(bool_or(s.id IS NOT NULL OR c.home_realm = $2 OR (c.home_realm IS NULL AND $2 = $3
+		           AND NOT EXISTS (SELECT 1 FROM client_orgs h WHERE h.home_realm = $2))), false)
 		FROM client_orgs c LEFT JOIN sites s ON s.client_org_id = c.id AND s.keycloak_realm = $2
-		WHERE c.id = $1 AND c.active`, clientID, realm).Scan(&ids, &active)
+		WHERE c.id = $1 AND c.active`, clientID, realm, vendorRealm).Scan(&ids, &belongs)
 	if err != nil {
 		return nil, false, fmt.Errorf("ClientSiteIDs: %w", err)
 	}
-	return ids, active, nil
+	return ids, belongs, nil
 }
 
 // RealmReaderSites is what a client-readonly user of a realm other than the
@@ -79,15 +84,19 @@ func LockClient(ctx context.Context, tx pgx.Tx, id string, forUpdate bool) (acti
 	return active, mapNoRows(err)
 }
 
-// SiteClientInactive reports whether the site belongs to an inactive client.
-func SiteClientInactive(ctx context.Context, db DBTX, siteID string) (bool, error) {
-	var inactive bool
-	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sites s JOIN client_orgs c ON c.id = s.client_org_id
-		WHERE s.id = $1 AND NOT c.active)`, siteID).Scan(&inactive)
+// SiteClientInactive reports whether the site belongs to an inactive client. It
+// holds the client row FOR SHARE, so the answer stays until the transaction ends.
+func SiteClientInactive(ctx context.Context, tx pgx.Tx, siteID string) (bool, error) {
+	var active bool
+	err := tx.QueryRow(ctx, `SELECT c.active FROM sites s JOIN client_orgs c ON c.id = s.client_org_id
+		WHERE s.id = $1 FOR SHARE OF c`, siteID).Scan(&active)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil // no client
+	}
 	if err != nil {
 		return false, fmt.Errorf("SiteClientInactive: %w", err)
 	}
-	return inactive, nil
+	return !active, nil
 }
 
 // CountActiveClientSites counts the sites of a client that are not deactivated.
@@ -98,6 +107,19 @@ func CountActiveClientSites(ctx context.Context, db DBTX, clientID string) (int,
 		return 0, fmt.Errorf("CountActiveClientSites: %w", err)
 	}
 	return n, nil
+}
+
+// CountClientWork counts the active tablets and future shifts at any site of a
+// client. A deactivated site can still hold both.
+func CountClientWork(ctx context.Context, db DBTX, clientID string) (devices, shifts int, err error) {
+	err = db.QueryRow(ctx, `SELECT
+		(SELECT count(*) FROM devices d JOIN sites s ON s.id = d.site_id WHERE s.client_org_id = $1 AND d.status = 'active'),
+		(SELECT count(*) FROM shifts h JOIN sites s ON s.id = h.site_id WHERE s.client_org_id = $1 AND h.start_time > now())`,
+		clientID).Scan(&devices, &shifts)
+	if err != nil {
+		return 0, 0, fmt.Errorf("CountClientWork: %w", err)
+	}
+	return devices, shifts, nil
 }
 
 // SetClientActive activates or deactivates a client.

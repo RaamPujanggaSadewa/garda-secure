@@ -165,10 +165,10 @@ Only an admin of the **vendor realm** (`VENDOR_REALM`) without a `sites` claim: 
 | Method | Path | Body / notes |
 |---|---|---|
 | GET | `/clients` | `[{id, name, home_realm?, active, created_at, site_count}]` by name. `home_realm` = the client's own Keycloak realm; absent = the client lives in the vendor realm |
-| GET | `/clients/preview?home_realm=` | what creating a client with this realm would group: `{site_count, client_ids: [distinct client_id texts of those sites]}`. Writes nothing |
+| GET | `/clients/preview?home_realm=` | what creating a client with this realm would group: `{site_count, client_ids: [distinct client_id texts of those sites]}`. Writes nothing. Refuses a realm as `POST /clients` does (400 `client_realm_unknown` / `client_realm_vendor`, 409 `client_realm_taken` / `client_realm_in_use`) |
 | POST | `/clients` | `{name, home_realm?}` → 201. With `home_realm`, all of that realm's sites without a client become this client's, in the same transaction. 400 `name_required`, `client_realm_unknown` (not in `KEYCLOAK_REALMS`), `client_realm_vendor`; 409 `client_name_taken`, `client_realm_taken`, `client_realm_in_use` (the realm has sites of another client) |
 | PUT | `/clients/:id` | `{name}` → client. The home realm never changes |
-| PATCH | `/clients/:id/deactivate` | → client. 409 `client_has_active_sites` until every site of the client is deactivated (D-060) |
+| PATCH | `/clients/:id/deactivate` | → client. 409 `client_has_active_sites` until every site of the client is deactivated (D-060), then `client_has_active_devices` / `client_has_future_shifts` while a tablet or shift is still on one of them |
 | PATCH | `/clients/:id/activate` | → client. 400 `client_realm_unknown` when its home realm is no longer configured |
 
 While a client is inactive, its client users see nothing and get no push, and its sites cannot be opened again: 409

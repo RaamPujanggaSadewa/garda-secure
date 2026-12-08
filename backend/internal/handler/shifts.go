@@ -62,9 +62,6 @@ func (h *Handler) createTemplate(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
-	if err := h.siteClientOpen(c, site.ID); err != nil {
-		return h.fail(c, err)
-	}
 	t := model.ShiftTemplate{
 		SiteID: site.ID, GuardID: b.GuardID, StartTime: b.StartTime, EndTime: b.EndTime,
 		Weekdays: b.Weekdays, ValidFrom: b.ValidFrom, ValidUntil: b.ValidUntil, Active: b.Active == nil || *b.Active,
@@ -79,6 +76,9 @@ func (h *Handler) createTemplate(c *fiber.Ctx) error {
 	var out *model.ShiftTemplate
 	var generated int
 	err = pgx.BeginFunc(c.Context(), h.DB, func(tx pgx.Tx) error {
+		if err := siteClientOpen(c.Context(), tx, site.ID); err != nil {
+			return err
+		}
 		var err error
 		if out, err = repository.CreateShiftTemplate(c.Context(), tx, t); err != nil {
 			return err
@@ -120,11 +120,6 @@ func (h *Handler) updateTemplate(c *fiber.Ctx) error {
 	if b.Active != nil {
 		t.Active = *b.Active
 	}
-	if t.Active { // an active template generates shifts; disabling one is always allowed
-		if err := h.siteClientOpen(c, site.ID); err != nil {
-			return h.fail(c, err)
-		}
-	}
 	if err := service.ValidateTemplate(t); err != nil {
 		return h.fail(c, err)
 	}
@@ -135,6 +130,11 @@ func (h *Handler) updateTemplate(c *fiber.Ctx) error {
 	var out *model.ShiftTemplate
 	var generated int
 	err = pgx.BeginFunc(c.Context(), h.DB, func(tx pgx.Tx) error {
+		if t.Active { // an active template generates shifts; disabling one is always allowed
+			if err := siteClientOpen(c.Context(), tx, site.ID); err != nil {
+				return err
+			}
+		}
 		var err error
 		if out, err = repository.UpdateShiftTemplate(c.Context(), tx, *t); err != nil {
 			return err
@@ -216,16 +216,21 @@ func (h *Handler) createShift(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
-	if err := h.siteClientOpen(c, site.ID); err != nil {
-		return h.fail(c, err)
-	}
 	if err := validateShiftTimes(b.StartTime, b.EndTime); err != nil {
 		return h.fail(c, err)
 	}
 	if err := h.checkGuardAtSite(c, b.GuardID, site.ID); err != nil {
 		return h.fail(c, err)
 	}
-	s, err := repository.CreateShift(c.Context(), h.DB, b.GuardID, site.ID, b.StartTime.UTC(), b.EndTime.UTC())
+	var s *model.Shift
+	err = pgx.BeginFunc(c.Context(), h.DB, func(tx pgx.Tx) error {
+		if err := siteClientOpen(c.Context(), tx, site.ID); err != nil {
+			return err
+		}
+		var err error
+		s, err = repository.CreateShift(c.Context(), tx, b.GuardID, site.ID, b.StartTime.UTC(), b.EndTime.UTC())
+		return err
+	})
 	if err != nil {
 		return h.fail(c, err)
 	}
@@ -249,9 +254,6 @@ func (h *Handler) updateShift(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
-	if err := h.siteClientOpen(c, s.SiteID); err != nil {
-		return h.fail(c, err)
-	}
 	middleware.SetAuditBefore(c, s)
 	var b shiftBody
 	if err := parse(c, &b); err != nil {
@@ -269,7 +271,15 @@ func (h *Handler) updateShift(c *fiber.Ctx) error {
 	if _, err := repository.GetAttendanceByShift(c.Context(), h.DB, s.ID); err == nil {
 		return h.fail(c, service.Conflict("shift_has_attendance", "shift already has attendance; use an attendance override instead"))
 	}
-	out, err := repository.UpdateShift(c.Context(), h.DB, s.ID, b.GuardID, b.StartTime.UTC(), b.EndTime.UTC())
+	var out *model.Shift
+	err = pgx.BeginFunc(c.Context(), h.DB, func(tx pgx.Tx) error {
+		if err := siteClientOpen(c.Context(), tx, s.SiteID); err != nil {
+			return err
+		}
+		var err error
+		out, err = repository.UpdateShift(c.Context(), tx, s.ID, b.GuardID, b.StartTime.UTC(), b.EndTime.UTC())
+		return err
+	})
 	if err != nil {
 		return h.fail(c, err)
 	}
