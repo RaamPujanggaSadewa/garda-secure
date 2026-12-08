@@ -14,7 +14,7 @@ case "${1:-cron}" in
     case "$schedule" in
       *[!0-9\ \*,/-]*) echo "invalid OFFSITE_SCHEDULE: $schedule" >&2; exit 1 ;;
     esac
-    # Jobs started by crond get this environment (restic/mc settings).
+    # Jobs started by crond get this environment (restic/rclone settings).
     (umask 077 && export -p > /tmp/offsite.env)
     mkdir -p /etc/crontabs
     # Daily backup; restic check (5 % of the data) on the 1st of each month.

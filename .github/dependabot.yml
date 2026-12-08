@@ -82,6 +82,16 @@ updates:
         patterns: ["*"]
     commit-message: { prefix: "chore(deps)" }
 
+  # rclone built for the off-site backup image (D-107).
+  - package-ecosystem: gomod
+    directory: /infra/backup-offsite/rclone
+    target-branch: init
+    schedule: { interval: monthly }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message: { prefix: "chore(deps)" }
+
   # Images pinned in infra/docker-compose*.yml.
   - package-ecosystem: docker-compose
     directory: /infra
