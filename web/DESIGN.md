@@ -27,6 +27,14 @@ and what to do next.
    (`role="alert"`/`status`) carry **text only** — buttons go outside them.
    Wide, horizontally scrolling tables are focusable regions (`Table` does it).
 8. **Responsive:** works from 360 px; tables scroll horizontally, cards stack.
+9. **Actions line up.** In any row or strip the main action is the last
+   element, at the far right; a quiet dismiss ("Nanti saja") sits to its left.
+   Use `ActionStrip` for one-line notices, which fixes that order. Buttons in
+   one column of a list share one width (Today's `ROW_ACTION`), whatever the
+   label length.
+10. **Selected must be obvious.** A chosen filter or segment is a solid fill
+    with inverted text, never a faint white-on-grey difference
+    (`.seg-on`; `FilterChips`/`ChipGroup` use `bg-action`).
 
 ## Building blocks (src/components/ui)
 
@@ -40,6 +48,7 @@ and what to do next.
 | `Modal` | Forms (`variant="center"`) and detail panels (`variant="drawer"`). |
 | `Button` / `buttonClass()` | `primary`, `secondary`, `soft`, `ghost`, `danger`; sizes `sm`/`md`/`lg`. Use `buttonClass()` from `ui/styles` to style a `<Link>`. |
 | `Badge`, `StatusBadge`, `SeverityBadge`, `Dot` | Status pills; `Dot pulse` for "live". |
+| `ActionStrip` | One-line notice above content (setup progress, push hint): icon, title, then `dismiss` and `action`, always in that order. |
 | `EmptyState`, `ErrorState`, `Notice` | Empty / error / inline info or warning. |
 | `Field`, `Input`, `Select`, `Textarea`, `Checkbox`, `FormError` | Forms; always give `hint` for non-obvious fields. |
 | `Popover` | Small dropdown panels — WAI-ARIA *disclosure* (trigger with `aria-expanded`, ordinary buttons/links inside, Escape returns focus). Do not add `menu`/`listbox` roles unless you implement the full arrow-key pattern. |

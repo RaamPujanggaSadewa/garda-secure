@@ -97,6 +97,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| Web: Graphite brand v1.1 as an example on Today (`/`) and Patrol (`/patrol`) only, scoped by `html.theme-graphite`; compact Today, one SOS block with fold, `ActionStrip`, clear selected filters; no migration (D-106). Follow-ups: owner review; roll out page by page via `GRAPHITE_ROUTES`; tablet restyle is a separate branch. | raam/web-graphite-example | 2026-12-08 | branch `agent/raam/web-graphite-example` |
 | Proprietary licence (`LICENSE`, README, `UNLICENSED` manifest); no migration (D-105). Follow-ups: lawyer review; third-party notices in shipped artefacts; decide whether auditors may run `garda-verify`; remove the committed `backend/garda-verify` binary | `mikbalt/licence` | 2026-12-08 | this PR |
 | TAQ-37 part 1: operator status view (platform-admin), `make restore-drill`, full-drill fixes, design for web-triggered update/restore (owner choice open); no migration (D-099). Follow-ups: `offsite.sh` writes check result 0 before any check ran, so `OffsiteCheckFailed` can fire on a new install; public `/health` reports a fixed `1.0.0`; no release published yet | `mokhataq/taq-37-ops-status` | 2026-12-08 | this PR |
 | Client companies: access enforcement, client deactivation; no migration (D-098, TAQ-25 design PR 3, stacked on PR 2). Follow-ups: design PR 4 and later wait for owner choices B, C, G, H, I; do not set `VENDOR_REALM` on a realm with client users before PR 5 | `mokhataq/taq-25-clients` | 2026-12-08 | this PR (in review) |

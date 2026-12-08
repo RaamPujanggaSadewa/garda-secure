@@ -6,6 +6,17 @@
 @import '@fontsource/ibm-plex-mono/latin-500.css';
 @import '@fontsource/ibm-plex-mono/latin-600.css';
 
+/* Archivo (brand v1.1 headings and UI on Graphite pages): latin subset, width 62-125, self-hosted. OFL, see assets/fonts. */
+@font-face {
+  font-family: 'Archivo Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url('./assets/fonts/archivo-latin-wdth-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -65,6 +76,11 @@
     --primary-800: 16 26 46;
     --primary-900: 11 19 34;
     --primary-950: 7 12 22;
+    /* App shell (always dark) */
+    --ink-700: 34 51 86;
+    --ink-800: 27 42 74;
+    --ink-900: 19 29 53;
+    --ink-950: 13 20 36;
   }
   .dark {
     --paper: 14 17 22;
@@ -108,6 +124,183 @@
     --primary-800: 249 247 242;
     --primary-900: 252 251 248;
     --primary-950: 255 255 255;
+  }
+}
+
+/*
+ * Night Watch · Graphite (brand v1.1, garda-design repo). EXAMPLE SCOPE: only the
+ * routes in src/lib/graphite.ts get `.theme-graphite` on <html> (useGraphite), so
+ * Today and Patrol show the new brand while every other page keeps Buku Jaga.
+ * No blue; white (dark) / graphite (light) marks active and live; colour is status
+ * only; every corner is sharp. Contrast checked in src/lib/tokens.test.ts.
+ */
+@layer base {
+  .theme-graphite .keep-light,
+  .theme-graphite {
+    --paper: 246 247 248;
+    --surface: 255 255 255;
+    --text: 22 25 30;
+    --muted: 104 111 123;
+    --border: 226 229 234;
+    --border-strong: 126 133 145;
+    --action: 22 25 30;
+    --action-fg: 255 255 255;
+    --focus: 22 25 30;
+    --ok: 30 107 74;
+    --ok-bg: 228 241 233;
+    --warn: 122 79 0;
+    --warn-bg: 248 234 200;
+    --overdue: 154 61 12;
+    --overdue-bg: 250 230 216;
+    --danger: 164 25 31;
+    --danger-bg: 249 223 222;
+    --sos: 217 45 48;
+    --sos-fg: 255 255 255;
+    --gray-50: 246 247 248;
+    --gray-100: 238 240 242;
+    --gray-200: 226 229 234;
+    --gray-300: 201 205 211;
+    --gray-400: 139 145 156;
+    --gray-500: 104 111 123;
+    --gray-600: 79 85 96;
+    --gray-700: 58 64 74;
+    --gray-800: 45 50 58;
+    --gray-900: 22 25 30;
+    --gray-950: 15 17 20;
+    --primary-50: 238 240 242;
+    --primary-100: 226 229 234;
+    --primary-200: 201 205 211;
+    --primary-300: 188 193 201;
+    --primary-400: 149 155 166;
+    --primary-500: 79 85 96;
+    --primary-600: 22 25 30;
+    --primary-700: 45 50 58;
+    --primary-800: 58 64 74;
+    --primary-900: 15 17 20;
+    --primary-950: 8 9 11;
+    --ink-700: 58 64 74;
+    --ink-800: 45 50 58;
+    --ink-900: 22 25 30;
+    --ink-950: 15 17 20;
+    --r-sm: 0;
+    --r-md: 0;
+    --r-xl: 0;
+    --r-full: 0;
+    font-family: 'Archivo Variable', 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  }
+  .dark.theme-graphite,
+  .dark .theme-graphite {
+    --paper: 28 31 37;
+    --surface: 35 39 46;
+    --text: 226 233 241;
+    --muted: 149 155 166;
+    --border: 51 56 64;
+    --border-strong: 116 123 135;
+    --action: 255 255 255;
+    --action-fg: 22 25 30;
+    --focus: 255 255 255;
+    --ok: 91 208 142;
+    --ok-bg: 22 44 33;
+    --warn: 245 181 71;
+    --warn-bg: 48 38 18;
+    --overdue: 240 138 75;
+    --overdue-bg: 50 31 18;
+    --danger: 255 122 124;
+    --danger-bg: 52 24 26;
+    --sos: 217 45 48;
+    --sos-fg: 255 255 255;
+    --gray-50: 28 31 37;
+    --gray-100: 35 39 46;
+    --gray-200: 51 56 64;
+    --gray-300: 58 64 74;
+    --gray-400: 116 123 135;
+    --gray-500: 149 155 166;
+    --gray-600: 179 184 192;
+    --gray-700: 201 205 211;
+    --gray-800: 226 229 234;
+    --gray-900: 226 233 241;
+    --gray-950: 255 255 255;
+    --primary-50: 35 39 46;
+    --primary-100: 45 50 58;
+    --primary-200: 58 64 74;
+    --primary-300: 104 111 123;
+    --primary-400: 188 193 201;
+    --primary-500: 226 229 234;
+    --primary-600: 255 255 255;
+    --primary-700: 226 229 234;
+    --primary-800: 201 205 211;
+    --primary-900: 188 193 201;
+    --primary-950: 149 155 166;
+  }
+}
+
+@layer components {
+  /* Headings echo the logo's extended letterforms. */
+  .theme-graphite h1 {
+    font-stretch: 112%;
+    letter-spacing: -0.015em;
+  }
+  /* The one filled main action: 55 degree cut on its top-right corner. */
+  .theme-graphite .btn-primary,
+  .theme-graphite .btn-cut {
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  }
+  /* Active nav item: a white bar on the left edge, no tinted icon. */
+  .theme-graphite #app-sidebar a[aria-current='page'] {
+    box-shadow: inset 2px 0 0 0 rgb(255 255 255);
+    background-color: rgb(255 255 255 / 0.08);
+  }
+  .theme-graphite #app-sidebar a[aria-current='page'] svg {
+    color: rgb(255 255 255);
+  }
+  /* Avatars: one neutral tone instead of a colour per person (colour is for status only). */
+  .theme-graphite [data-avatar] {
+    background-color: rgb(var(--gray-100));
+    color: rgb(var(--gray-800));
+    --tw-ring-color: rgb(var(--gray-200));
+  }
+  /* Segmented filters (period, status, view): the chosen option is a solid ink
+     block, not white on light grey, so it reads as "selected" at a glance. */
+  .theme-graphite .seg-on {
+    background-color: rgb(var(--action));
+    color: rgb(var(--action-fg));
+    box-shadow: none;
+  }
+  .theme-graphite .seg-on .seg-count {
+    background-color: rgb(var(--action-fg) / 0.18);
+    color: rgb(var(--action-fg));
+  }
+  /* SOS card (brand v1.1, same as the dashboard prototype): red fade from the left
+     over the 55 degree cut texture, a 3px red edge, and a pulsing ring on the icon.
+     The one gradient in the app (D-106); Buku Jaga pages keep the flat banner (TAQ-47). */
+  .sos-graphite {
+    background-color: rgb(var(--surface));
+    background-image: linear-gradient(90deg, rgb(var(--sos) / 0.2), rgb(var(--sos) / 0.06) 60%), url('./assets/cut-texture-sos.svg');
+    background-size: auto, 27px 38px;
+  }
+  .sos-graphite::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: rgb(var(--sos));
+  }
+  .sos-meta {
+    color: rgb(var(--danger));
+  }
+  .dark .sos-meta {
+    color: rgb(243 182 183);
+  }
+  .sos-ring::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border: 1.5px solid rgb(var(--danger));
+    animation: sos-ring 1.6s ease-out infinite;
+  }
+  @keyframes sos-ring {
+    0% { transform: scale(0.8); opacity: 0.9; }
+    100% { transform: scale(1.35); opacity: 0; }
   }
 }
 

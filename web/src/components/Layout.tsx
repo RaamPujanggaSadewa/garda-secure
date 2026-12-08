@@ -31,6 +31,7 @@ import { useMe } from '../hooks/useMe'
 import { useServiceWorkerNavigation } from '../hooks/usePush'
 import { useI18n, type Key } from '../i18n/context'
 import { useSite } from '../context/site'
+import { isGraphiteRoute, useGraphite } from '../lib/graphite'
 import { config } from '../config'
 import { primaryRole, type Capability } from '../lib/roles'
 import type { Lang } from '../lib/time'
@@ -99,6 +100,15 @@ function initials(name: string) {
 function Brand() {
   const { t } = useI18n()
   const { user } = useAuth()
+  const graphite = isGraphiteRoute(useLocation().pathname)
+  if (graphite) {
+    return (
+      <div className="flex min-w-0 flex-1 flex-col gap-2 px-5 pb-5 pt-7">
+        <img src={`${import.meta.env.BASE_URL}brand/garda-wordmark-frost.png`} alt={t('app.name')} draggable={false} className="h-[15px] w-auto self-start select-none" />
+        <p className="truncate text-xs text-gray-300">{user.realmLabel}</p>
+      </div>
+    )
+  }
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3 px-5 pb-5 pt-6">
       <BrandMark />
@@ -473,6 +483,7 @@ export function Layout() {
   const closeMenu = useCallback(() => setMenuOpen(false), [])
   const { asideRef, openerRef, modal } = useOffCanvas(menuOpen, closeMenu, desktop)
   useServiceWorkerNavigation()
+  useGraphite()
 
   useEffect(() => setMenuOpen(false), [location.pathname])
 
