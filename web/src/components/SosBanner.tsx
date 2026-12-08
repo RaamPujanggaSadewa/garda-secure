@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Bell, BellRing, MapPin, Siren, Volume2, VolumeX } from 'lucide-react'
+import { Bell, BellRing, ChevronDown, MapPin, Siren, Timer, Volume2, VolumeX } from 'lucide-react'
 import apiClient from '../api/client'
 import { useSite } from '../context/site'
 import { useActiveSos } from '../hooks/useActiveSos'
@@ -9,6 +10,7 @@ import { useI18n } from '../i18n/context'
 import { beep, flashTitle, notificationPermission, notify, requestNotifications, unlockAudio } from '../lib/alarm'
 import { readStored, STORAGE_KEYS, writeStored } from '../lib/storage'
 import { formatDateTime, mapsUrl } from '../lib/time'
+import { isGraphiteRoute } from '../lib/graphite'
 import { useErrorToast, useToast } from './toast/context'
 import { Button } from './ui/Button'
 import type { SosAlert } from '../types'
@@ -104,6 +106,20 @@ function useAlarm(alerts: SosAlert[], muted: boolean, describe: (a: SosAlert) =>
   return announce
 }
 
+/** Time since the SOS fired, ticking every second: mm:ss, or h:mm:ss after an hour. */
+function SosTimer({ since }: { since: string }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  const total = Math.max(0, Math.floor((now - Date.parse(since)) / 1000))
+  const h = Math.floor(total / 3600)
+  const mm = String(Math.floor((total % 3600) / 60)).padStart(2, '0')
+  const ss = String(total % 60).padStart(2, '0')
+  return <>{h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`}</>
+}
+
 /**
  * Banner for unacknowledged SOS alerts of **all** sites the user can see
  * (WEB-3), polled every 10 s for admin / supervisor, with sound, title
@@ -151,6 +167,117 @@ export function SosBanner() {
     },
     onError,
   })
+
+  const { pathname } = useLocation()
+  const graphite = isGraphiteRoute(pathname)
+
+  // Graphite block can fold to its header line so other pages are not pushed down.
+  // Open by default on Today, folded elsewhere; the user's choice wins until a new
+  // SOS arrives, which always opens it again.
+  const [openChoice, setOpenChoice] = useState<boolean | null>(null)
+  const knownIds = useRef<Set<string> | null>(null)
+  const idKey = alerts.map((a) => a.id).join(',')
+  useEffect(() => {
+    const ids = idKey ? idKey.split(',') : []
+    if (knownIds.current && ids.some((id) => !knownIds.current!.has(id))) setOpenChoice(true)
+    if (ids.length > 0 || knownIds.current) knownIds.current = new Set(ids)
+  }, [idKey])
+  const open = openChoice ?? pathname === '/'
+
+  // Graphite pages (brand v1.1, D-106): one red block, styled like the dashboard prototype.
+  // The header holds what applies to every alert (sound, desktop notifications); each row
+  // keeps only what the admin needs to act: site, who, map link, time waiting, Acknowledge.
+  if (graphite) {
+    const toggle =
+      'inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-medium text-gray-900 ring-1 ring-inset ring-gray-900/25 hover:bg-gray-900/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900'
+    return (
+      <div className="no-print">
+        <div role="alert" className="sr-only">
+          {alerts.length > 0 ? announce : ''}
+        </div>
+        {alerts.length > 0 && (
+          <section aria-labelledby="sos-title" className="sos-graphite relative mx-4 mt-4 overflow-hidden ring-1 ring-inset ring-sos/40 sm:mx-6 lg:mx-8">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 pl-[18px] pr-4">
+              <span className="sos-ring keep-light relative grid h-7 w-7 shrink-0 place-items-center bg-sos text-sos-fg">
+                <Siren className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <h2 id="sos-title" className="text-sm font-semibold text-gray-900">
+                {t('sos.bannerTitle')} <span className="sos-meta font-medium">· {t('sos.bannerCount', { n: alerts.length })}</span>
+              </h2>
+              <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                <button type="button" aria-pressed={muted} onClick={() => setMuted(!muted)} className={toggle}>
+                  {muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
+                  {muted ? t('sos.soundOff') : t('sos.soundOn')}
+                </button>
+                {perm === 'default' && (
+                  <button type="button" onClick={async () => setPerm(await requestNotifications())} className={toggle}>
+                    <Bell className="h-4 w-4" aria-hidden="true" />
+                    {t('sos.notifyEnable')}
+                  </button>
+                )}
+                {perm === 'granted' && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-700">
+                    <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('sos.notifyOn')}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls="sos-rows"
+                  onClick={() => setOpenChoice(!open)}
+                  className={toggle}
+                  aria-label={open ? t('sos.collapse') : t('sos.expand')}
+                  title={open ? t('sos.collapse') : t('sos.expand')}
+                >
+                  <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            <ul ref={list} id="sos-rows" hidden={!open} className="max-h-[50vh] divide-y divide-sos/20 overflow-y-auto border-t border-sos/20">
+              {rows.map((a) => (
+                <li key={a.id} data-sos-row="" className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 pl-[18px] pr-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-gray-900">{siteOf(a)?.name ?? '—'}</p>
+                    <p className="sos-meta mt-0.5 flex flex-wrap items-center gap-x-3 text-xs">
+                      <span className="whitespace-nowrap">{t('sos.firedBy', { guard: a.guard_name || '—' })}</span>
+                      {a.gps_lat != null && a.gps_lng != null ? (
+                        <a
+                          href={mapsUrl(a.gps_lat, a.gps_lng)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 whitespace-nowrap underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900"
+                        >
+                          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                          {t('common.openMap')}
+                        </a>
+                      ) : (
+                        <span className="whitespace-nowrap">{t('sos.noGps')}</span>
+                      )}
+                    </p>
+                  </div>
+                  <p className="inline-flex items-center gap-1.5 text-xl font-semibold tabular-nums text-gray-900 [font-stretch:112%]" title={formatDateTime(a.fired_at, tzOf(a), lang)}>
+                    <Timer className="sos-meta h-4 w-4" aria-hidden="true" />
+                    <SosTimer since={a.fired_at} />
+                    <span className="sr-only">{t('sos.waiting')}</span>
+                  </p>
+                  <Button
+                    variant="danger"
+                    className="btn-cut"
+                    loading={ack.isPending && ack.variables === a.id}
+                    onClick={() => ack.mutate(a.id)}
+                    aria-label={`${t('sos.acknowledge')} — ${a.guard_name || '—'}${multiSite ? `, ${siteOf(a)?.name ?? ''}` : ''}`}
+                  >
+                    {t('sos.acknowledge')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="no-print">

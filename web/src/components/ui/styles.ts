@@ -7,7 +7,7 @@ export type ButtonSize = 'sm' | 'md' | 'lg'
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary-600 text-action-fg hover:bg-primary-700 active:bg-primary-800 disabled:bg-primary-300',
+    'btn-primary bg-primary-600 text-action-fg hover:bg-primary-700 active:bg-primary-800 disabled:bg-primary-300',
   secondary:
     'bg-surface text-gray-800 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 hover:ring-gray-400 active:bg-gray-100 disabled:text-gray-400 disabled:ring-gray-200',
   danger: 'bg-sos text-sos-fg hover:bg-sos/90 active:bg-sos/80 disabled:bg-sos/40',

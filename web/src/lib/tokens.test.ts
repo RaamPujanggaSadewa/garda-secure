@@ -28,7 +28,13 @@ export function ratio(a: [number, number, number], b: [number, number, number]) 
   return (hi + 0.05) / (lo + 0.05)
 }
 
-const themes = { light: block(':root'), dark: block('.dark') }
+const themes = {
+  light: block(':root'),
+  dark: block('.dark'),
+  // Night Watch · Graphite (brand v1.1) example scope, see src/lib/graphite.ts.
+  'graphite light': block('.theme-graphite'),
+  'graphite dark': block('.dark .theme-graphite'),
+}
 
 // [foreground, background, minimum ratio]
 const textPairs: [string, string, number][] = [
@@ -69,6 +75,8 @@ describe.each(Object.entries(themes))('%s tokens', (_name, t) => {
   })
 })
 
-it('uses no gradients in the stylesheet', () => {
-  expect(css).not.toMatch(/gradient\(/)
+it('uses no gradients in the stylesheet (the Graphite SOS card is the one exception, D-106)', () => {
+  const rest = css.replace(/\.sos-graphite\s*\{[^}]*\}/, '')
+  expect(css).toMatch(/\.sos-graphite\s*\{[^}]*gradient\(/)
+  expect(rest).not.toMatch(/gradient\(/)
 })
