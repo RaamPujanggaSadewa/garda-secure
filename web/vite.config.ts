@@ -10,20 +10,31 @@ import path from 'path'
 const PREVIEW_CSP =
   "default-src 'self'; img-src 'self' data: blob:; connect-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
 
+/** Matches the modules of these packages, with either path separator. */
+const packages = (...names: string[]) =>
+  new RegExp(`[\\\\/]node_modules[\\\\/](${names.join('|').replace(/\//g, '[\\\\/]')})[\\\\/]`)
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
   build: {
-    rollupOptions: {
+    // The floor Vite 7 built for. Vite 8's default is higher (Safari 16.4), and
+    // CSS for it uses media query ranges that older Safari ignores (D-095).
+    target: ['chrome107', 'edge107', 'firefox104', 'safari16', 'ios16'],
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-dom/client', 'react-router', 'react-router-dom', '@tanstack/react-query'],
-          charts: ['recharts'],
-          vendor: ['axios', 'keycloak-js', 'lucide-react', 'qrcode'],
+        // A group takes the matched packages and their dependencies; where
+        // two groups want a module, the higher priority wins.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: packages('react', 'react-dom', 'react-router', 'react-router-dom', '@tanstack/react-query'), priority: 3 },
+            { name: 'charts', test: packages('recharts'), priority: 2 },
+            { name: 'vendor', test: packages('axios', 'keycloak-js', 'lucide-react', 'qrcode'), priority: 1 },
+          ],
         },
       },
     },
