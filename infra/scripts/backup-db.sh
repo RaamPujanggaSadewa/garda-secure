@@ -32,7 +32,7 @@ echo "$dest"
 
 # Retention: newest 10 dump sets.
 [ "$label" != install-rerun ] || exit 0
-# shellcheck disable=SC2012
+# shellcheck disable=SC2010,SC2012 # the names are our own: timestamp and checked label
 ls -1d "$root"/*/ 2>/dev/null | grep -v -- '-install-rerun/$' | sort -r | tail -n +11 | while IFS= read -r old; do
   rm -rf "$old"
 done
