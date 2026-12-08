@@ -287,8 +287,9 @@ Where PR 5 differs from the text above, or settles what it left open:
 
 - A change to a bound account that has **no** `sites` attribute is refused (400 `client_sites_mismatch`) unless the request
   names the sites. Writing `by-client` for it would widen an account that currently sees nothing.
-- The recap drops employee IDs when the **site** has a client company; recipients are not resolved to users, so a recap of
-  a site without a client keeps them.
+- The monthly recap (e-mail and WhatsApp) has **no** employee IDs for any site (owner, 2026-12-08, D-108). Choice B's
+  "of a client's sites" was not enough: recipients are plain addresses, so a client can receive the recap of a site that
+  has no client company.
 - The `client_org` attribute and mapper are added to every realm, not only V; the API honours the binding rules in V.
 - Client users can be created only through the API until PR 6: the web form has no `client_org`, so saving a
   `client-readonly` user of V there answers `client_org_required`.
@@ -303,6 +304,7 @@ owner; the rest take the recommendation).
 
 * B(2): employee ID numbers are hidden from client users, enforced on the server. Sending guard names and records to a
   third party still needs a UU PDP check, which the owner does (runbook §2).
+* B, extended by the owner the same day (D-108): no monthly recap carries employee IDs, with or without a client company.
 * I(2): every `client-readonly` user, including existing ones in every realm, must set up OTP at the deploy of PR 5.
 
 | | Question | Options | Recommendation |

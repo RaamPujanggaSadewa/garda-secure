@@ -337,10 +337,9 @@ with access to every site:
   be saved without a client (`client_org_required`); disabling it always works.
 * Create these accounts through the API, not in the Keycloak console: the API checks that
   the sites belong to the client.
-* Client users do not see employee ID numbers (screens, CSV / Excel exports, and the
-  monthly recap e-mail of a site that belongs to a client company). A recap of a site
-  **without** a client keeps them, so group a client's sites before adding its people as
-  recipients.
+* Client users do not see employee ID numbers (screens, CSV / Excel exports). The monthly
+  recap e-mail and WhatsApp text have none for any site, whoever receives it; staff take
+  IDs from the *Reports* export.
 * A client company is a third party. Check that giving it guard names, attendance and
   patrol records is lawful under UU PDP (contract, notice to guards) **before** creating
   its first login. This check is the owner's; the software does not make it.

@@ -18,9 +18,12 @@ the CD workflow does not read this file.
   after the deploy they are asked to scan a QR code, and they cannot get in without
   it. Tell them before the deploy. A browser that is already signed in keeps working
   until its session ends (30 minutes idle, 10 hours at most).
-- **Client users no longer see employee ID numbers**: not on screen, not in CSV or
-  Excel exports, and not in the monthly recap e-mail of a site that belongs to a
-  client company.
+- **Client users no longer see employee ID numbers**: not on screen, and not in CSV or
+  Excel exports.
+- **The monthly recap e-mail and WhatsApp text no longer carry employee ID numbers, for
+  any site and any recipient**, with or without a client company. Tell whoever matches
+  the recap to payroll: staff still get the IDs on screen and in the CSV / Excel export
+  of *Reports*.
 - With `VENDOR_REALM` set, a `client-readonly` user of the vendor realm must belong
   to a client company. Existing ones without one keep only the sites listed on
   their account (none listed: they see nothing). See the runbook, §2 *Client users*.

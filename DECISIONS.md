@@ -1268,3 +1268,11 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
 - Operator-facing changes of a release are written in `docs/release-notes.md`.
 - Guard data going to a client still needs the owner's UU PDP check; the software does not decide it.
 - Not built: web screens for clients and client users (design PR 6), enable guide and rehearsal (PR 7).
+
+### D-108 - No employee ID numbers in any monthly recap (TAQ-25)
+- **Date:** 2026-12-08 · **Status:** Accepted (owner). Supersedes the recap rule of D-106. No migration.
+- The `monthly_recap` e-mail and WhatsApp text have no employee ID numbers for any site, with or without a client company.
+  Recipients are plain addresses, so the server cannot tell a client from staff, and a client of an ungrouped site
+  (for example `VENDOR_REALM` empty) would have received them.
+- Unchanged: staff see IDs in the web and in CSV / XLSX exports; client users do not.
+
