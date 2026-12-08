@@ -197,12 +197,18 @@ Never give `platform-admin` to client staff.
 
 ### MFA is enforced (INF-S2, PRD FR-AUTH-02)
 
-`make keycloak-config` makes `admin`, `platform-admin`, `hr` and `supervisor`
-composites of the role `mfa-required` and binds the browser flow `browser-mfa`
+`make keycloak-config` makes `admin`, `platform-admin`, `hr`, `supervisor` and
+`client-readonly` composites of the role `mfa-required` and binds the browser flow `browser-mfa`
 (cookie, or username + password → OTP when the user has `mfa-required`). Such users
 must set up an authenticator app at their next login. Lost phone: *Users → user →
 Credentials → delete the OTP credential*; the user enrols again at the next login.
-`client-readonly` and `device` accounts are not asked for OTP.
+`device` accounts are not asked for OTP.
+
+**Client users (`client-readonly`) need OTP too** (TAQ-25). At the first deploy of this
+rule **every existing client user, in every realm**, must set up an authenticator app at
+their next sign-in: tell them before you deploy. Browsers already signed in keep working
+until the session ends (30 minutes idle, 10 hours at most); to force the new rule at once,
+end their sessions (*Users → Sign out*, or the Keycloak console).
 
 ### Keeping realms in sync — `make keycloak-config`
 
@@ -313,10 +319,30 @@ realm to `KEYCLOAK_REALMS` and `WEB_KEYCLOAK_REALMS` in `.env`, then `make up`
 `platform-admin` account there first), then `make preflight && make up`. The API does
 not start on either mistake.
 
-**Not yet on a realm that has client users** (until design PR 5 can bind them): every
-`client-readonly` user of the vendor realm without a `sites` attribute sees **nothing** once
-it is set. Users with site IDs keep exactly those. List them first (§7 step 0 has the
-`kcadm.sh` query) and check that no list spans two customers.
+**Before setting it on a realm that has client users:** every `client-readonly` user of
+the vendor realm without a `sites` attribute sees **nothing** once it is set; users with
+site IDs keep exactly those. Bind each one to its client (below), and check that no list
+spans two customers.
+
+#### Client users
+
+A client user is a vendor-realm account whose **only** role is `client-readonly`, bound to
+one client company by the attribute `client_org`. Until the web screens ship, create and
+change them with the API (`POST /users`, `PUT /users/:id`, see `docs/api.md`) as a vendor admin
+with access to every site:
+
+* `"client_org": "<client uuid>"` without `sites` = every site of that client, new ones
+  included (stored as `by-client`). With `sites` = only those, all of the same client.
+* `"client_org": ""` unbinds the account. A vendor-realm `client-readonly` account cannot
+  be saved without a client (`client_org_required`); disabling it always works.
+* Create these accounts through the API, not in the Keycloak console: the API checks that
+  the sites belong to the client.
+* Client users do not see employee ID numbers (screens, CSV / Excel exports). The monthly
+  recap e-mail and WhatsApp text have none for any site, whoever receives it; staff take
+  IDs from the *Reports* export.
+* A client company is a third party. Check that giving it guard names, attendance and
+  patrol records is lawful under UU PDP (contract, notice to guards) **before** creating
+  its first login. This check is the owner's; the software does not make it.
 
 **Vendor staff see every client** (D-104): `admin`, `supervisor` and `hr` of the vendor realm
 see the sites, guards, tablets, records, exports and (admins) the audit log of **every**
@@ -325,6 +351,15 @@ realm, and get their pushes. This starts as soon as the release with D-104 runs 
 their `sites` attribute (*Users* in the web). A tablet is still only assigned to a site of
 its own realm, and users and tablet accounts are still managed inside each realm: keep a
 vendor `admin` account in every client's own realm (choice A).
+
+**When a vendor staff member leaves or loses a role**, change the account in *Users* in the
+web: that also logs them out and updates who gets pushes. A change made only in the Keycloak
+console does not reach the API: their browser or phone keeps getting the pushes of **every**
+client (SOS and incidents included) until the stored snapshot is 30 days old. After a console
+change, delete it:
+`docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c "DELETE FROM push_users WHERE keycloak_realm = '<vendor realm>' AND username = '<user>';"`
+The API does not ask Keycloak when it sends: an SOS push must not depend on that answer, and
+a shorter age limit would silently stop pushes to staff who rarely open the dashboard.
 
 * **New clients live inside the vendor realm** (choice H): create them without `home_realm`.
   Do not add a realm per new client; existing client realms stay as they are.
@@ -407,8 +442,8 @@ first (§5 restore drill on a spare machine with a production dump), then:
 5. **Check:**
    * `sh scripts/keycloak-smoke.sh <realm>` for every realm — discovery issuer, the
      API's admin client, a tablet password grant + offline refresh, a web login with
-     PKCE incl. the `sites` claim, and the OTP prompt for staff (it creates temporary
-     users and deletes them again);
+     PKCE incl. the `sites` and `client_org` claims, and the OTP prompt for staff and
+     client users (it creates temporary users and deletes them again);
    * a real web login with OTP, *Administration → Users* lists users, one tablet
      syncs (no re-login needed);
    * Grafana / Prometheus: target `keycloak` up (`keycloak:9000`);
@@ -1168,38 +1203,30 @@ placements in the web (that also removes those future shifts). Down script 020 d
 placements; note them first if you will roll forward again: `SELECT * FROM guard_sites WHERE ended_at IS NULL;`
 
 **Step 0 — who would see more on older code.** Older releases ignore `client_org`, and a
-user without a `sites` attribute sees the whole realm. Skip this only if `VENDOR_REALM` was
-never set and no user has a `client_org` attribute. Disable:
+user without a `sites` attribute sees the whole realm. From `infra/`, with the new code
+still running (needs jq on the host):
+
+```bash
+sh scripts/client-rollback-check.sh                              # target predates client logins
+sh scripts/client-rollback-check.sh --target-has-client-logins   # target already has them
+```
+
+It changes nothing and exits 1 while there is an account to disable:
 
 * (a) `client-readonly` users of the vendor realm **without** `sites`;
 * (b) users with `client_org` whose `sites` is missing, or holds a site ID that is not that
   client's (`by-client` is safe: old code reads it as "no site");
-* (c) if the target release predates the client-login release (design PR 5, which adds the
-  limits on what a client user sees): **every** user with `client_org`;
-* (d) accounts the client itself holds that are still enabled in the realm of an inactive
-  client.
+* (c) every user with `client_org`, because a release before client logins does not limit
+  what they see (left out with `--target-has-client-logins`);
+* (d) every enabled account in the realm of an inactive client. Disable the ones the client
+  holds; keep your own vendor admin and the revoked-tablet accounts as they are.
 
 Disable them in the web *Users* page (it also logs them out and removes their push
 subscriptions). A vendor admin reaches only the vendor realm there; for a dedicated realm
 use that realm's admin or the Keycloak console. If you disable in the console, also remove
 their push snapshot, or pushes go on until it ages out (30 days):
 `DELETE FROM push_users WHERE keycloak_realm = '<realm>' AND username = '<user>';`
-
-The lists, from `infra/` (jq on the host; repeat with `R=<each realm>`):
-
-```bash
-R=<vendor realm>
-docker compose exec -T keycloak sh -c '/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kc.rb --server http://127.0.0.1:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"'
-# (with an automation client use --client/--secret instead, §2 "Master realm hardening")
-kcg() { docker compose exec -T keycloak /opt/keycloak/bin/kcadm.sh get "$@" -r "$R" --config /tmp/kc.rb </dev/null; }
-kcg users -q max=5000 > users.json
-kcg roles/client-readonly/users -q max=5000 | jq 'map(.id)' > readonly.json
-echo "(a)"; jq -r --slurpfile ro readonly.json '.[] | select(.enabled and ((.id) as $i | $ro[0] | index($i)) and ((.attributes.sites // []) == [])) | .username' users.json
-echo "(b)/(c)"; jq -r '.[] | select(.enabled and .attributes.client_org) | "\(.username) client_org=\(.attributes.client_org | join(",")) sites=\((.attributes.sites // []) | join(","))"' users.json
-echo "(d) every enabled account of an inactive client's realm"; jq -r '.[] | select(.enabled) | .username' users.json
-docker compose exec -T keycloak rm -f /tmp/kc.rb; rm users.json readonly.json
-```
-For (b), the client's site IDs: `SELECT id FROM sites WHERE client_org_id = '<client uuid>';`
+Run it again until it says `no account to disable`.
 
 * Never run `docker image prune -a` on the server: it would delete the rollback images.
 

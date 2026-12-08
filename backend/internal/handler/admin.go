@@ -455,8 +455,10 @@ func (h *Handler) updateDevice(c *fiber.Ctx) error {
 			return h.fail(c, err)
 		}
 		// A tablet downloads its site's roster and PIN hashes, and vendor staff
-		// see sites of every realm: never across realms. Revoking stays possible.
-		if b.Status != "revoked" && realmOf(site) != d.KeycloakRealm {
+		// see sites of every realm: never across realms. Revoking stays possible
+		// where the tablet is, but cannot write another realm's site (I3).
+		revokedInPlace := b.Status == "revoked" && site.ID == deref(d.SiteID)
+		if realmOf(site) != d.KeycloakRealm && !revokedInPlace {
 			return h.fail(c, service.Conflict("device_realm_mismatch", "this tablet belongs to another organisation (realm) than the location"))
 		}
 	}

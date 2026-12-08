@@ -141,6 +141,9 @@ func TestATabletStaysInItsRealm(t *testing.T) {
 	w.wantCode(w.approve(w.admin, vendorTablet, w.d1, "pending"), 409, "device_realm_mismatch", "assigned without approving")
 	w.wantCode(w.approve(w.admin, dedTablet, w.a1, "active"), 409, "device_realm_mismatch", "a dedicated tablet on a vendor site")
 	w.expect(w.approve(w.admin, dedTablet, w.d1, "active"), 200, "approved by the vendor on a site of its realm")
+	// Revoking must not write another realm's site either: a reset would keep it.
+	w.wantCode(w.approve(w.admin, dedTablet, w.a1, "revoked"), 409, "device_realm_mismatch", "revoked onto a vendor site")
+	w.expect(w.approve(w.admin, dedTablet, w.d1, "revoked"), 200, "revoked where it is")
 
 	// A tablet waiting for a site, of another realm, is for unrestricted vendor
 	// admins only.

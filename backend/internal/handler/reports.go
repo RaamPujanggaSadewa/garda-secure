@@ -1,12 +1,14 @@
 package handler
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/securepatrol/backend/internal/export"
+	"github.com/securepatrol/backend/internal/middleware"
 	"github.com/securepatrol/backend/internal/repository"
 	"github.com/securepatrol/backend/internal/service"
 )
@@ -33,6 +35,11 @@ func (h *Handler) reportDailyAttendance(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
+	if hidesEmployeeIDs(c) {
+		for i := range rows {
+			rows[i].EmployeeID = nil
+		}
+	}
 	date := from.In(loc).Format("2006-01-02")
 	if format == "" {
 		return c.JSON(fiber.Map{"site_id": site.ID, "date": date, "rows": rows})
@@ -41,7 +48,7 @@ func (h *Handler) reportDailyAttendance(c *fiber.Ctx) error {
 		Title: "Daily attendance", Subtitle: site.Name + " · " + date, Generated: siteNow(site),
 		Filters: [][2]string{{"Site", site.Name}, {"Date", date}, {"Time zone", loc.String()}},
 		Columns: []export.Column{
-			{Name: "Guard", Kind: export.Text, Width: 1.4}, {Name: "Employee ID", Kind: export.Text},
+			{Name: "Guard", Kind: export.Text, Width: 1.4}, {Name: employeeIDColumn, Kind: export.Text},
 			{Name: "Shift start", Kind: export.Time}, {Name: "Shift end", Kind: export.Time},
 			{Name: "Status", Kind: export.Text, Width: 0.7}, {Name: "Clock in", Kind: export.Time},
 			{Name: "Clock out", Kind: export.Time}, {Name: "Late (min)", Kind: export.Int},
@@ -55,6 +62,9 @@ func (h *Handler) reportDailyAttendance(c *fiber.Ctx) error {
 			localTime(r.ClockInAt, loc), localTime(r.ClockOutAt, loc), r.LateMinutes, r.EarlyOutMinutes,
 			r.HoursWorked, r.OverrideReason,
 		})
+	}
+	if hidesEmployeeIDs(c) {
+		withoutEmployeeID(t)
 	}
 	return h.sendExport(c, format, "attendance-"+date, t)
 }
@@ -78,6 +88,11 @@ func (h *Handler) reportMonthlyRecap(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
+	if hidesEmployeeIDs(c) {
+		for i := range rows {
+			rows[i].EmployeeID = nil
+		}
+	}
 	totals := repository.RecapTotals(rows)
 	month := from.In(loc).Format("2006-01")
 	if format == "" {
@@ -97,13 +112,34 @@ func (h *Handler) reportMonthlyRecap(c *fiber.Ctx) error {
 		t.Rows = append(t.Rows, monthlyRecapCells(r.GuardName, r.EmployeeID, r.RecapCounts))
 	}
 	t.Rows = append(t.Rows, monthlyRecapCells("Total ("+strconv.Itoa(totals.Guards)+" guards)", nil, totals.RecapCounts))
+	if hidesEmployeeIDs(c) {
+		withoutEmployeeID(t)
+	}
 	return h.sendExport(c, format, "monthly-recap-"+month, t)
 }
+
+// hidesEmployeeIDs: employee ID numbers are for staff only, so every client
+// user is served without them (TAQ-25, owner choice B).
+func hidesEmployeeIDs(c *fiber.Ctx) bool {
+	p := middleware.GetPrincipal(c)
+	return p == nil || !p.HasRole(middleware.RoleAdmin, middleware.RoleSupervisor, middleware.RoleHR)
+}
+
+// withoutEmployeeID drops that column from an export.
+func withoutEmployeeID(t *export.Table) {
+	i := slices.IndexFunc(t.Columns, func(col export.Column) bool { return col.Name == employeeIDColumn })
+	t.Columns = slices.Delete(slices.Clone(t.Columns), i, i+1)
+	for r := range t.Rows {
+		t.Rows[r] = slices.Delete(t.Rows[r], i, i+1)
+	}
+}
+
+const employeeIDColumn = "Employee ID"
 
 // monthlyRecapColumns: days first (payroll reference, FR-REP-05), then the
 // shift count for transparency.
 var monthlyRecapColumns = []export.Column{
-	{Name: "Guard", Kind: export.Text, Width: 1.4}, {Name: "Employee ID", Kind: export.Text},
+	{Name: "Guard", Kind: export.Text, Width: 1.4}, {Name: employeeIDColumn, Kind: export.Text},
 	{Name: "Scheduled days", Kind: export.Int}, {Name: "Days present", Kind: export.Int},
 	{Name: "Days late", Kind: export.Int}, {Name: "Days absent", Kind: export.Int},
 	{Name: "Days upcoming", Kind: export.Int}, {Name: "Early-out days", Kind: export.Int},

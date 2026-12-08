@@ -1,7 +1,7 @@
 # TAQ-25 design: client companies inside one vendor
 
-Status: **accepted**; owner choices answered 2026-12-08 (section 8). Written against `init` at `f5c5b55`; steps 0-4 are
-built (D-097, D-098, D-104). Paths are under `backend/internal/` unless they start with another top folder.
+Status: **accepted**; owner choices answered 2026-12-08 (section 8). Written against `init` at `f5c5b55`; steps 0-5 are
+built (D-092, D-094, D-097, D-098, D-104, D-108); 6 and 7 are not. Paths are under `backend/internal/` unless they start with another top folder.
 
 Goal (TAQ-25): sites are grouped under client companies; a client user sees only its own sites; vendor staff see all; the
 existing Keycloak realms keep working; existing data migrates. Words used here: **vendor** = the security company (one
@@ -99,7 +99,7 @@ refresh fingerprint in `RefreshPushAudience` (`handler/push.go`) includes `clien
 ### Keycloak
 
 Same realms, same roles. One new user attribute `client_org` (admin-edit only) mapped to a claim on `securepatrol-web`,
-added by `infra/scripts/keycloak-config.sh` the way `configure_sites` adds `sites`. The mapper must be **multivalued**: a
+added by `infra/scripts/keycloak-config.sh` the way it adds `sites`. The mapper must be **multivalued**: a
 single-valued one sends one of two values and hides the error. Dedicated realms do not need it: their
 users already see exactly their client's sites.
 
@@ -131,7 +131,7 @@ offboarding also **disables logins in Keycloak**, which survives any rollback: e
 - **One realm per client:** create V for vendor staff; each old realm becomes a client with that `home_realm`. Its users
   and tablets behave as before.
 - Do not set `VENDOR_REALM` on a realm with client users before PR 5 is deployed: PR 3 hides the sites from unbound ones,
-  and only PR 5 can bind them.
+  and only PR 5 can bind them. After it, bind each one right after setting it (runbook §2).
 - Both: the operator needs a `platform-admin` account in V first (the runbook lets it live in a client realm today).
 
 Sites in V are grouped by hand, on a screen that shows the old `client_id` text as a hint. Nothing is backfilled in SQL:
@@ -166,8 +166,8 @@ Step 0, for **every** image rollback and for turning off `VENDOR_REALM`, while t
 - (d) client-held accounts still enabled in the realm of an inactive client.
 
 Disable through `/users`, which also logs the user out and deletes their push subscriptions. If disabled in the console
-instead, delete their `push_users` rows too, or pushes continue until the snapshot ages out (30 days). Before PR 5 the
-lists are `kcadm.sh` queries in the runbook; PR 5 ships them as a script.
+instead, delete their `push_users` rows too, or pushes continue until the snapshot ages out (30 days). The lists come from
+`infra/scripts/client-rollback-check.sh`.
 
 Turning off only `VENDOR_REALM`: step 0, unset, restart.
 
@@ -266,7 +266,7 @@ queries, push, devices, audit, binding writers.
 | 2 | Migration 017 and down script; `VENDOR_REALM` with its startup and preflight checks, I1/I2 error log; `/clients`; assigning V sites, auto-assigning a dedicated realm's sites, the no-reassignment rule; evidence test; **runbook rollback section and `deploy.sh` message**. No access change, no write to another realm except that grouping column | none (D defaults to refuse) |
 | 3 | Enforcement: `client_org` and `by-client` parsing, role stripping, the fail-closed V row, push predicate and snapshot columns, client deactivation with its site refusals and the shift generator fix. Takes effect only with `VENDOR_REALM` or a claim, and no product path can issue the claim yet | none |
 | 4 | Vendor staff across realms: sites (incl. creating one in a dedicated realm), devices (I3 in the same PR), push, guard employee ID, export log, audit | C; G (default 1) |
-| 5 | **Client logins:** Keycloak attribute and mapper, `/users` writes with I4/I5, field rules of B on the server (JSON, CSV/XLSX, recap; push and e-mail bodies too if B(3)), second factor of I (`MFA_ROLES` in `keycloak-config.sh`, `kcadmin.StaffRoles`, and `keycloak-smoke.sh`, which logs a `client-readonly` user in without OTP today), the rollback check script | **B and I** |
+| 5 | **Client logins:** Keycloak attribute and mapper, `/users` writes with I4/I5, field rules of B on the server (JSON, CSV/XLSX, recap; push and e-mail bodies too if B(3)), second factor of I (`MFA_ROLES` in `keycloak-config.sh`, `kcadmin.MFARoles`, and `keycloak-smoke.sh`, which logs a `client-readonly` user in without OTP today), the rollback check script | **B and I** |
 | 6 | Web: clients screen, site and user pickers, per-client realm link, demo mock, i18n | B, H |
 | 7 | Enable guide; rehearsal of enable and rollback on the Docker stack | none |
 
@@ -283,6 +283,17 @@ queries, push, devices, audit, binding writers.
 - Disabling a whole realm also locks out the vendor's accounts there: do it after the sites are deactivated and the
   tablets have synced and been revoked.
 
+Where PR 5 differs from the text above, or settles what it left open:
+
+- A change to a bound account that has **no** `sites` attribute is refused (400 `client_sites_mismatch`) unless the request
+  names the sites. Writing `by-client` for it would widen an account that currently sees nothing.
+- The monthly recap (e-mail and WhatsApp) has **no** employee IDs for any site (owner, 2026-12-08, D-109). Choice B's
+  "of a client's sites" was not enough: recipients are plain addresses, so a client can receive the recap of a site that
+  has no client company.
+- The `client_org` attribute and mapper are added to every realm, not only V; the API honours the binding rules in V.
+- Client users can be created only through the API until PR 6: the web form has no `client_org`, so saving a
+  `client-readonly` user of V there answers `client_org_required`.
+
 TAQ-26, 27, 28 and 31 build on `client_org_id` and `Scope`. TAQ-30 and 33 are not covered here: a guard still has one
 `site_id` (`middleware/device.go` `ResolveGuard` requires it to match the tablet).
 
@@ -293,6 +304,7 @@ owner; the rest take the recommendation).
 
 * B(2): employee ID numbers are hidden from client users, enforced on the server. Sending guard names and records to a
   third party still needs a UU PDP check, which the owner does (runbook §2).
+* B, extended by the owner the same day (D-109): no monthly recap carries employee IDs, with or without a client company.
 * I(2): every `client-readonly` user, including existing ones in every realm, must set up OTP at the deploy of PR 5.
 
 | | Question | Options | Recommendation |

@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/rs/zerolog"
 
+	"github.com/securepatrol/backend/internal/kcadmin"
 	"github.com/securepatrol/backend/internal/model"
 )
 
@@ -60,17 +61,13 @@ type Principal struct {
 	SitesExact    bool
 }
 
-// byClient is the "sites" value of a user who sees all sites of their client.
-// Code that does not know client_org reads it as a restriction to no site.
-const byClient = "by-client"
-
 // SetAccessClaims reads the access claims of the web client's token, or the
 // same user attributes from Keycloak. A client_org claim drops every role but
 // client-readonly: a client never holds a staff role.
 func (p *Principal) SetAccessClaims(sites, clientOrg any, hasClientOrg bool) {
 	p.Sites, p.SitesRestricted = extractSites(sites)
 	raw := claimList(sites)
-	p.SitesByClient = len(raw) == 1 && raw[0] == byClient
+	p.SitesByClient = len(raw) == 1 && raw[0] == kcadmin.ByClient
 	p.SitesExact = p.SitesByClient || len(raw) > 0 && !slices.ContainsFunc(raw, func(s string) bool {
 		_, err := uuid.Parse(s)
 		return err != nil

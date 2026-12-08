@@ -138,12 +138,12 @@ func TestRecapTextForWhatsApp(t *testing.T) {
 		want []string
 	}{
 		{"id", []string{"Rekap absensi 2026-10 — Gudang A (2 satpam)",
-			"- Budi (E1): 20 hari: hadir 17, terlambat 2, absen 1, pulang awal 1; 160,5 jam; patroli 95%",
+			"- Budi: 20 hari: hadir 17, terlambat 2, absen 1, pulang awal 1; 160,5 jam; patroli 95%",
 			"- Sari <S>: 5 hari: hadir 3, terlambat 0, absen 0, belum berjalan 2; 24,0 jam\n",
 			"Total: 25 hari: hadir 20, terlambat 2, absen 1, belum berjalan 2, pulang awal 1; 184,5 jam; patroli 95%",
 			"https://sp.example/reports?site=s1&month=2026-10"}},
 		{"en", []string{"Attendance recap 2026-10 — Gudang A (2 guards)",
-			"- Budi (E1): 20 days: present 17, late 2, absent 1, early out 1; 160.5 h; patrol 95%",
+			"- Budi: 20 days: present 17, late 2, absent 1, early out 1; 160.5 h; patrol 95%",
 			"Total: 25 days: present 20, late 2, absent 1, upcoming 2, early out 1; 184.5 h; patrol 95%"}},
 	} {
 		site := &model.Site{ID: "s1", Name: "Gudang A", ConfigJSON: []byte(`{"language":"` + c.lang + `"}`)}
@@ -165,9 +165,9 @@ func TestRecapHTMLCountsDays(t *testing.T) {
 	h := recapHTML(site, "2026-10", rows, totals, "https://sp.example")
 	for _, want := range []string{
 		"<th>Days</th><th>Present</th><th>Late</th><th>Absent</th><th>Upcoming</th><th>Early-out days</th><th>Hours</th><th>Shifts</th>",
-		"<td>Budi</td><td>E1</td><td>20</td><td>17</td><td>2</td><td>1</td><td>0</td><td>1</td><td>160.5</td><td>22</td><td>95.0</td>",
+		"<td>Budi</td><td>20</td><td>17</td><td>2</td><td>1</td><td>0</td><td>1</td><td>160.5</td><td>22</td><td>95.0</td>",
 		"<td>Sari &lt;S&gt;</td>",
-		`<tr style="font-weight:bold"><td>Total (2 guards)</td><td></td><td>25</td><td>20</td><td>2</td><td>1</td><td>2</td><td>1</td><td>184.5</td><td>27</td><td>95.0</td>`,
+		`<tr style="font-weight:bold"><td>Total (2 guards)</td><td>25</td><td>20</td><td>2</td><td>1</td><td>2</td><td>1</td><td>184.5</td><td>27</td><td>95.0</td>`,
 		"Counted per day", "Open in GARDA",
 	} {
 		if !strings.Contains(h, want) {
@@ -185,5 +185,26 @@ func TestRecapHTMLCountsDays(t *testing.T) {
 	}
 	if strings.Contains(h, "Belum berjalan") || strings.Contains(h, "<a ") {
 		t.Errorf("ID recap HTML: %s", h)
+	}
+}
+
+// TAQ-25 owner choice B: no recap, of any site, carries employee ID numbers:
+// recipients are addresses, so a client can be one with or without a client company.
+func TestRecapNeverHasEmployeeIDs(t *testing.T) {
+	id, client := "NIK-0042", "0a5f0b0e-0000-0000-0000-000000000001"
+	rows := []repository.MonthlyRecapRow{{GuardName: "Budi", EmployeeID: &id}}
+	totals := repository.RecapTotals(rows)
+	for lang, label := range map[string]string{"en": "Employee ID", "id": "No. karyawan"} {
+		for _, org := range []*string{nil, &client} {
+			site := &model.Site{ID: "s", Name: "Gudang", ClientOrgID: org, ConfigJSON: []byte(`{"language":"` + lang + `"}`)}
+			html, text := recapHTML(site, "2026-10", rows, totals, ""), recapText(site, "2026-10", rows, totals, "")
+			if both := html + text; strings.Contains(both, id) || strings.Contains(both, label) || !strings.Contains(both, "Budi") {
+				t.Errorf("%s (client %v): recap = %s", lang, org != nil, both)
+			}
+			// The header and the cells stay aligned.
+			if h, c := strings.Count(html, "<th>"), strings.Count(html, "<td>"); c != 2*h {
+				t.Errorf("%s: %d headers, %d cells in two rows", lang, h, c)
+			}
+		}
 	}
 }

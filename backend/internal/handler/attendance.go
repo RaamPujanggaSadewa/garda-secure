@@ -31,6 +31,11 @@ func (h *Handler) dailyAttendance(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
+	if hidesEmployeeIDs(c) {
+		for i := range rows {
+			rows[i].EmployeeID = nil
+		}
+	}
 	return c.JSON(fiber.Map{"site_id": site.ID, "date": from.In(site.Location()).Format("2006-01-02"), "rows": rows})
 }
 
