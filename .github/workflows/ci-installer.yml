@@ -107,6 +107,17 @@ jobs:
             echo "a secret appears in the install log" >&2; exit 1
           fi
 
+      - name: A backup disk mounted after the install receives the backup
+        run: |
+          cd "$APP/infra"
+          truncate -s 2G "$RUNNER_TEMP/disk.img"
+          mkfs.ext4 -q "$RUNNER_TEMP/disk.img"
+          sudo mount -o loop "$RUNNER_TEMP/disk.img" /mnt/garda-ci-offsite
+          sudo make up
+          sudo make offsite-backup
+          # the restic repository must be on the new disk, not under the mount point
+          sudo test -f /mnt/garda-ci-offsite/config
+
       - name: Second run keeps secrets, certificate, signer key and data
         run: |
           cd "$APP/infra"
