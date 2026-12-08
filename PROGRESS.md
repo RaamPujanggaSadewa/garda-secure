@@ -9,7 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| *(nothing claimed)* | | | |
+| TAQ-40 upgrade: React 19 (web only; Vite/Tailwind/Zod stay) | `mikbalt/taq-40-react19` | 2026-12-08 | no migration |
 
 ## Migration numbers
 
