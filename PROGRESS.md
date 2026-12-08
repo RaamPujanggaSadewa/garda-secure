@@ -10,6 +10,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | Task | Agent | Since | Notes |
 |---|---|---|---|
 | TAQ-25 build: design PR 0 (incident photo kind; `/audit` for site-limited users) and PR 1 (`Scope` refactor, route-matrix test) | `mokhataq/taq-25-build` | 2026-12-08 | [design](docs/design-taq-25-multi-client.md) s.7; design merged (#101); no migration |
+| TAQ-35: one-command installer (`install.sh`) and its CI proof | `mikbalt/taq-35-installer` | 2026-12-08 | on top of the make targets; no migration |
 
 ## Migration numbers
 
