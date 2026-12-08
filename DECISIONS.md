@@ -1057,3 +1057,9 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
   `features/setup`, `features/incident`, `features/auth`, `shared/widgets` and `sign_out.dart`; deliberate lines are listed in the test. It also
   renders the screens and dialogs in light and dark: text at least 4.5:1, icons 3:1, disabled buttons exempt.
 - Not done (follow-up): clock-in, outbox, SOS alerts and tablet info still use `AppColors`.
+
+### D-091 - Web toolchain on Node 24 LTS (TAQ-40)
+- **Date:** 2026-12-08 · **Status:** Accepted
+- The web app builds and tests on Node 24 LTS: `ci-web.yml`, the builder stage
+  of `web/Dockerfile` and `@types/node` move together. The runtime image is
+  still nginx; no Node runs in production.
