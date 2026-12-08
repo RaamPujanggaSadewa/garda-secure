@@ -257,6 +257,10 @@ export const ERROR_CODES: Record<string, Pair> = {
     en: "This client's locations belong to another organisation.",
     id: 'Lokasi klien ini berada di organisasi lain.',
   },
+  device_realm_mismatch: {
+    en: 'This tablet belongs to another organisation than the location. Choose a location of its own organisation.',
+    id: 'Tablet ini milik organisasi lain, bukan organisasi lokasi tersebut. Pilih lokasi dari organisasi yang sama.',
+  },
   site_client_locked: {
     en: 'This location already has records, so its client company cannot change. Ask the operator.',
     id: 'Lokasi ini sudah punya catatan, jadi perusahaan kliennya tidak bisa diubah. Hubungi operator.',

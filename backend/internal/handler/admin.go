@@ -123,8 +123,7 @@ func (h *Handler) createSite(c *fiber.Ctx) error {
 	if err := b.validate(); err != nil {
 		return h.fail(c, err)
 	}
-	realm := middleware.GetPrincipal(c).Realm
-	client, err := h.clientForNewSite(c, realm, b.ClientOrgID)
+	realm, client, err := h.clientForNewSite(c, middleware.GetPrincipal(c).Realm, b.ClientOrgID)
 	if err != nil {
 		return h.fail(c, err)
 	}
@@ -260,11 +259,13 @@ func (h *Handler) validateGuard(c *fiber.Ctx, b *guardBody, guardID string) erro
 	if b.SiteID == nil {
 		return service.BadRequest("site_id_required", "site_id is required")
 	}
-	if _, err := h.siteFor(c, *b.SiteID); err != nil {
+	site, err := h.siteFor(c, *b.SiteID)
+	if err != nil {
 		return err
 	}
 	if b.EmployeeID != nil {
-		taken, err := repository.EmployeeIDTaken(c.Context(), h.DB, middleware.GetPrincipal(c).Realm, *b.EmployeeID, guardID)
+		// Unique in the realm of the guard's site: vendor staff act in others.
+		taken, err := repository.EmployeeIDTaken(c.Context(), h.DB, realmOf(site), *b.EmployeeID, guardID)
 		if err != nil {
 			return err
 		}
@@ -451,8 +452,14 @@ func (h *Handler) updateDevice(c *fiber.Ctx) error {
 	}
 	b.SiteID = nilIfEmpty(b.SiteID)
 	if b.SiteID != nil {
-		if _, err := h.siteFor(c, *b.SiteID); err != nil {
+		site, err := h.siteFor(c, *b.SiteID)
+		if err != nil {
 			return h.fail(c, err)
+		}
+		// A tablet downloads its site's roster and PIN hashes, and vendor staff
+		// see sites of every realm: never across realms. Revoking stays possible.
+		if b.Status != "revoked" && realmOf(site) != d.KeycloakRealm {
+			return h.fail(c, service.Conflict("device_realm_mismatch", "this tablet belongs to another organisation (realm) than the location"))
 		}
 	}
 	if b.Status == "active" && b.SiteID == nil {

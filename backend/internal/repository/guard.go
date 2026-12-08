@@ -38,8 +38,8 @@ func ListGuards(ctx context.Context, db DBTX, scope model.Scope) ([]model.Guard,
 		SELECT `+prefixed("g", guardColumns)+`
 		FROM guards g
 		JOIN sites s ON s.id = g.site_id
-		WHERE s.keycloak_realm = $1 AND (NOT $2 OR s.id = ANY($3::uuid[]))
-		ORDER BY g.name`, scope.Realm, scope.Limited, scope.Sites)
+		WHERE s.keycloak_realm IS NOT NULL AND ($4 OR s.keycloak_realm = $1) AND (NOT $2 OR s.id = ANY($3::uuid[]))
+		ORDER BY g.name`, scope.Realm, scope.Limited, scope.Sites, scope.AllRealms)
 	if err != nil {
 		return nil, fmt.Errorf("ListGuards: %w", err)
 	}

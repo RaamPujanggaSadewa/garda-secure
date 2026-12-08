@@ -40,6 +40,7 @@ func nullJSON(b []byte) any {
 // AuditFilter narrows ListAudit; Realm is mandatory, empty fields are ignored.
 type AuditFilter struct {
 	Realm        string
+	AllRealms    bool // vendor staff: every realm
 	From, To     *time.Time
 	Actor        string // username/subject, or a guard ID
 	ResourceType string // exact type or its prefix ("patrol" matches "patrol.sessions")
@@ -52,7 +53,7 @@ type AuditFilter struct {
 func ListAudit(ctx context.Context, db DBTX, f AuditFilter) ([]model.AuditLog, error) {
 	rows, err := db.Query(ctx, `
 		SELECT `+auditColumns+` FROM audit_log
-		WHERE realm = $1
+		WHERE ($9 OR realm = $1)
 		  AND ($2::timestamptz IS NULL OR created_at >= $2)
 		  AND ($3::timestamptz IS NULL OR created_at <  $3)
 		  AND ($4 = '' OR actor = $4 OR guard_id::text = $4)
@@ -60,7 +61,7 @@ func ListAudit(ctx context.Context, db DBTX, f AuditFilter) ([]model.AuditLog, e
 		  AND ($6 = '' OR resource_id = $6)
 		ORDER BY created_at DESC, id DESC
 		LIMIT $7 OFFSET $8`,
-		f.Realm, f.From, f.To, f.Actor, f.ResourceType, f.ResourceID, f.Limit, f.Offset)
+		f.Realm, f.From, f.To, f.Actor, f.ResourceType, f.ResourceID, f.Limit, f.Offset, f.AllRealms)
 	if err != nil {
 		return nil, fmt.Errorf("ListAudit: %w", err)
 	}

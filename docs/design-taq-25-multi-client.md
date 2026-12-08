@@ -1,7 +1,7 @@
 # TAQ-25 design: client companies inside one vendor
 
-Status: **proposed**, no product code yet. Written against `init` at `f5c5b55`. Paths are under `backend/internal/` unless
-they start with another top folder.
+Status: **accepted**; owner choices answered 2026-12-08 (section 8). Written against `init` at `f5c5b55`; steps 0-4 are
+built (D-097, D-098, D-104). Paths are under `backend/internal/` unless they start with another top folder.
 
 Goal (TAQ-25): sites are grouped under client companies; a client user sees only its own sites; vendor staff see all; the
 existing Keycloak realms keep working; existing data migrates. Words used here: **vendor** = the security company (one
@@ -288,7 +288,12 @@ TAQ-26, 27, 28 and 31 build on `client_org_id` and `Scope`. TAQ-30 and 33 are no
 
 ## 8. Owner choices
 
-None of these is decided here.
+Answered by the owner on 2026-12-08: **A(1), B(2), C(2), D(1), E(1), F(1), G(1), H(2), I(2)** (B, C, H and I stated by the
+owner; the rest take the recommendation).
+
+* B(2): employee ID numbers are hidden from client users, enforced on the server. Sending guard names and records to a
+  third party still needs a UU PDP check, which the owner does (runbook §2).
+* I(2): every `client-readonly` user, including existing ones in every realm, must set up OTP at the deploy of PR 5.
 
 | | Question | Options | Recommendation |
 |---|---|---|---|

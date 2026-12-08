@@ -46,8 +46,8 @@ type access struct {
 	push  model.PushUser
 }
 
-// accessOf applies the table to a principal. Only users who are not staff, or
-// who carry a client_org claim, cost a query. The first matching row wins and a
+// accessOf applies the table to a principal. Only staff of the vendor realm,
+// users who are not staff and those with a client_org claim cost a query. The first matching row wins and a
 // "sites" claim with site IDs only narrows.
 func (h *Handler) accessOf(ctx context.Context, p *middleware.Principal) (access, error) {
 	a := access{scope: p.Scope(), push: pushUserOf(p)}
@@ -57,6 +57,11 @@ func (h *Handler) accessOf(ctx context.Context, p *middleware.Principal) (access
 	case p.HasClientOrg:
 		err = h.clientAccess(ctx, p, &a)
 	case p.HasRole(middleware.RoleAdmin, middleware.RoleSupervisor, middleware.RoleHR):
+		if p.Realm == h.Cfg.VendorRealm {
+			var vendor string
+			vendor, err = repository.VendorRealm(ctx, h.DB, h.Cfg.VendorRealm)
+			a.scope.AllRealms = vendor != ""
+		}
 	default:
 		err = h.readerAccess(ctx, p, &a)
 	}
