@@ -27,11 +27,11 @@
     "keycloak-js": "26.2.4",
     "lucide-react": "0.577.0",
     "qrcode": "1.5.4",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "react-hook-form": "7.92.0",
     "react-router-dom": "7.18.7",
-    "recharts": "2.12.7"
+    "recharts": "2.15.4"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -42,8 +42,8 @@
     "@testing-library/user-event": "14.6.13",
     "@types/node": "24.19.4",
     "@types/qrcode": "1.5.6",
-    "@types/react": "18.3.5",
-    "@types/react-dom": "18.3.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "5.2.0",
     "autoprefixer": "10.7.1",
     "eslint": "9.39.5",
@@ -61,5 +61,10 @@
   "allowScripts": {
     "esbuild@0.28.2": true,
     "fsevents@2.3.3": true
+  },
+  "overrides": {
+    "recharts": {
+      "react-is": "$react"
+    }
   }
 }
