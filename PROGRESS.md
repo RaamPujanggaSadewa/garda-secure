@@ -9,7 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| TAQ-30: cross-site guard rostering (design, no-overlap rule, placements, web) | `mikbalt/taq-30-rostering` | 2026-12-08 | up to 3 stacked PRs into `init`; migrations 019, 020 |
+| TAQ-30: cross-site guard rostering (D-101, D-102; migrations 019, 020) | `mikbalt/taq-30-rostering` | 2026-12-08 | PRs #113, #115 and the web PR ready for review. Open: owner to confirm choice G(1); placing across dedicated realms waits for TAQ-25 PR 4; TAQ-33 must not pay two guard-days for two sites on one day; no travel-time gap between sites; offline records of a removed placement stay parked on the tablet |
 | TAQ-28: per-client SLA and compliance scorecard | `mikbalt/taq-28-scorecard` | 2026-12-08 | PR ready for review (D-100, migration 018). Open: response-time definition (median vs average, unverified acks, incidents), who of a client may see SOS figures and set targets, `patrol_not_started` e-mail still says "petugas" |
 | TAQ-35: one-command installer (`install.sh`) and its CI proof | `mikbalt/taq-35-installer` | 2026-12-08 | PR #107 ready for review (D-096); owner choices (domain, licence, support scope, images) listed there; no migration |
 

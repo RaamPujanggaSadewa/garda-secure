@@ -75,7 +75,10 @@ function GuardsContent({ site }: { site: Site }) {
     queryFn: () => apiGet<Guard[]>('/guards', allSites ? {} : { site_id: site.id }),
   })
 
-  const siteName = (id?: string) => (id ? sites.find((s) => s.id === id)?.name ?? '—' : t('common.unassigned'))
+  const siteName = (id: string) => sites.find((s) => s.id === id)?.name ?? '—'
+  const siteNames = (g: Guard) => (g.site_ids?.length ? g.site_ids.map(siteName).join(', ') : t('common.unassigned'))
+  // Only who sees a guard's home site manages them (TAQ-30).
+  const manages = (g: Guard) => canEdit && !!g.site_id
 
   const searched = useMemo(
     () =>
@@ -94,7 +97,7 @@ function GuardsContent({ site }: { site: Site }) {
   const rows = searched.filter((g) =>
     filter === 'active' ? g.status === 'active' : filter === 'inactive' ? g.status === 'inactive' : filter === 'nopin' ? missingPin(g) : true
   )
-  const totalNoPin = (data ?? []).filter(missingPin).length
+  const totalNoPin = (data ?? []).filter((g) => missingPin(g) && manages(g)).length
 
   const chips: ChipItem<Filter>[] = [
     { key: 'all', label: t('ppl.grd.f.all'), count: counts.all },
@@ -109,8 +112,9 @@ function GuardsContent({ site }: { site: Site }) {
     setFilter('all')
   }
 
+  const elsewhere = (g: Guard) => (g.site_id ? null : <Badge tone="gray">{t('ppl.grd.managedElsewhere')}</Badge>)
   const actions = (g: Guard) =>
-    canEdit ? (
+    manages(g) ? (
       <span className="flex items-center justify-end gap-1">
         <Button size="sm" variant="ghost" onClick={() => setEditing(g)} aria-label={`${t('common.edit')} — ${g.name}`}>
           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -192,11 +196,11 @@ function GuardsContent({ site }: { site: Site }) {
               {rows.map((g) => (
                 <tr key={g.id} className="transition-colors hover:bg-gray-50/80">
                   <td className="px-5 py-3">
-                    <PersonCell name={g.name} sub={g.employee_id ?? t('ppl.grd.noEmpId')} muted={g.status === 'inactive'} extra={<RoleBadge guard={g} />} />
+                    <PersonCell name={g.name} sub={g.employee_id ?? t('ppl.grd.noEmpId')} muted={g.status === 'inactive'} extra={<><RoleBadge guard={g} />{elsewhere(g)}</>} />
                   </td>
-                  {allSites && <td className="whitespace-nowrap px-4 py-3 text-gray-700">{siteName(g.site_id)}</td>}
+                  {allSites && <td className="px-4 py-3 text-gray-700">{siteNames(g)}</td>}
                   <td className="px-4 py-3">
-                    <PinStatus guard={g} canEdit={canEdit} onSet={() => openPin(g)} />
+                    <PinStatus guard={g} canEdit={manages(g)} onSet={() => openPin(g)} />
                   </td>
                   <td className="px-4 py-3">
                     <StatusBadge status={g.status} />
@@ -213,13 +217,14 @@ function GuardsContent({ site }: { site: Site }) {
           {rows.map((g) => (
             <li key={g.id} className="rounded-2xl border border-gray-200/80 bg-surface p-4 shadow-card">
               <div className="flex items-start justify-between gap-3">
-                <PersonCell name={g.name} sub={[g.employee_id, allSites ? siteName(g.site_id) : null].filter(Boolean).join(' · ') || t('ppl.grd.noEmpId')} muted={g.status === 'inactive'} />
+                <PersonCell name={g.name} sub={[g.employee_id, allSites ? siteNames(g) : null].filter(Boolean).join(' · ') || t('ppl.grd.noEmpId')} muted={g.status === 'inactive'} />
                 {actions(g)}
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <RoleBadge guard={g} />
+                {elsewhere(g)}
                 <StatusBadge status={g.status} />
-                <PinStatus guard={g} canEdit={canEdit} onSet={() => openPin(g)} />
+                <PinStatus guard={g} canEdit={manages(g)} onSet={() => openPin(g)} />
               </div>
             </li>
           ))}

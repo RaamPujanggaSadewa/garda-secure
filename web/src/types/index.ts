@@ -64,7 +64,10 @@ export interface Guard {
   keycloak_user_id?: string
   name: string
   employee_id?: string
+  /** Home site, which manages the guard; absent when it is outside the caller's view. */
   site_id?: string
+  /** Every site in view where the guard works, the home site first (TAQ-30). */
+  site_ids?: string[]
   role: GuardRole
   has_pin: boolean
   status: ActiveStatus

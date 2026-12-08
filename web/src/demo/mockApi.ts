@@ -271,15 +271,37 @@ on('PATCH', '/sites/:id/deactivate', ({ params }) => {
 on('PATCH', '/sites/:id/activate', ({ params }) => Object.assign(byId(w.sites, params.id), { active: true }))
 
 // Guards
-on('GET', '/guards', ({ query }) => w.guards.filter((g) => !query.site_id || g.site_id === query.site_id))
-on('GET', '/guards/:id', ({ params }) => byId(w.guards, params.id))
+/** A guard works at the home site and at the extra ones kept in site_ids (TAQ-30). */
+const guardSites = (g: World['guards'][0]) => (g.site_id ? [g.site_id, ...(g.site_ids ?? []).filter((id) => id !== g.site_id)] : [])
+const guardView = (g: World['guards'][0]) => ({ ...g, site_ids: guardSites(g) })
+function closeRoster(g: World['guards'][0]) {
+  const left = (siteId: string) => !guardSites(g).includes(siteId)
+  w.templates.filter((t) => t.guard_id === g.id && left(t.site_id)).forEach((t) => (t.active = false))
+  w.shifts = w.shifts.filter((s) => !(s.guard_id === g.id && left(s.site_id) && Date.parse(s.start_time) > Date.now() && !w.attendance.some((a) => a.shift_id === s.id)))
+}
+on('GET', '/guards', ({ query }) => w.guards.filter((g) => !query.site_id || guardSites(g).includes(query.site_id)).map(guardView))
+on('GET', '/guards/:id', ({ params }) => guardView(byId(w.guards, params.id)))
 on('POST', '/guards', ({ body }) => {
   if (!body.site_id) throw bad('site_id_required', 'site_id is required')
   const g = { id: uid(), has_pin: false, role: 'guard', status: 'active', created_at: iso(now()), updated_at: iso(now()), ...body } as World['guards'][0]
   w.guards.push(g)
-  return g
+  return guardView(g)
 })
-on('PUT', '/guards/:id', ({ params, body }) => Object.assign(byId(w.guards, params.id), body, { updated_at: iso(now()) }))
+on('PUT', '/guards/:id', ({ params, body }) => {
+  const g = byId(w.guards, params.id)
+  const home = g.site_id
+  // Moving the home site drops it as such; it does not become an extra one.
+  g.site_ids = (g.site_ids ?? []).filter((id) => id !== home)
+  Object.assign(g, body, { updated_at: iso(now()) })
+  if (g.site_id !== home) closeRoster(g)
+  return guardView(g)
+})
+on('PUT', '/guards/:id/sites', ({ params, body }) => {
+  const g = byId(w.guards, params.id)
+  g.site_ids = (body as { site_ids: string[] }).site_ids.filter((id) => id !== g.site_id)
+  closeRoster(g)
+  return guardView(g)
+})
 on('PUT', '/guards/:id/pin', ({ params, body }) => {
   if (!/^\d{4,6}$/.test(String(body.pin ?? ''))) throw bad('invalid_pin', 'PIN must be 4–6 digits')
   if (['1234', '0000', '1111', '123456'].includes(String(body.pin))) throw bad('weak_pin', 'PIN is too easy to guess')
