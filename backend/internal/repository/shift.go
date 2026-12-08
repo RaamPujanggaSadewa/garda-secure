@@ -198,16 +198,18 @@ func ListGuardTemplates(ctx context.Context, db DBTX, guardID string) ([]model.S
 	return collect(rows, scanTemplateRows)
 }
 
-// CloseRoster ends the guard's planned work at every site but keepSiteID:
+// CloseRoster ends the guard's planned work at sites they no longer work at:
 // templates stop generating and future shifts without attendance are removed.
-func CloseRoster(ctx context.Context, db DBTX, guardID, keepSiteID string, after time.Time) error {
+func CloseRoster(ctx context.Context, db DBTX, guardID string, after time.Time) error {
+	const left = ` NOT IN (SELECT g.site_id FROM guards g WHERE g.id = $1 AND g.site_id IS NOT NULL
+		UNION SELECT p.site_id FROM guard_sites p WHERE p.guard_id = $1 AND p.ended_at IS NULL)`
 	if _, err := db.Exec(ctx, `UPDATE shift_templates SET active = false, updated_at = now()
-		WHERE guard_id = $1 AND site_id <> $2 AND active`, guardID, keepSiteID); err != nil {
+		WHERE guard_id = $1 AND active AND site_id`+left, guardID); err != nil {
 		return fmt.Errorf("CloseRoster templates: %w", err)
 	}
-	if _, err := db.Exec(ctx, `DELETE FROM shifts s WHERE s.guard_id = $1 AND s.site_id <> $2 AND s.start_time > $3
-		AND NOT EXISTS (SELECT 1 FROM attendance_records a WHERE a.shift_id = s.id)`,
-		guardID, keepSiteID, after); err != nil {
+	if _, err := db.Exec(ctx, `DELETE FROM shifts s WHERE s.guard_id = $1 AND s.start_time > $2
+		AND NOT EXISTS (SELECT 1 FROM attendance_records a WHERE a.shift_id = s.id)
+		AND s.site_id`+left, guardID, after); err != nil {
 		return fmt.Errorf("CloseRoster shifts: %w", err)
 	}
 	return nil
@@ -292,4 +294,22 @@ func CurrentOrNextShift(ctx context.Context, db DBTX, guardID, siteID string, no
 		return nil, mapNoRows(err)
 	}
 	return &s, nil
+}
+
+// OnDuty reports whether the guard is on a shift at the site at now: inside its
+// clock window without a clock-out, or clocked in without a shift in the last
+// day.
+func OnDuty(ctx context.Context, db DBTX, guardID, siteID string, now time.Time, window time.Duration) (bool, error) {
+	var on bool
+	err := db.QueryRow(ctx, `SELECT
+		EXISTS (SELECT 1 FROM shifts s WHERE s.guard_id = $1 AND s.site_id = $2
+			AND s.start_time <= $3 AND s.end_time > $4
+			AND NOT EXISTS (SELECT 1 FROM attendance_records a WHERE a.shift_id = s.id AND a.clock_out_at IS NOT NULL))
+		OR EXISTS (SELECT 1 FROM attendance_records a WHERE a.guard_id = $1 AND a.site_id = $2 AND a.shift_id IS NULL
+			AND a.clock_out_at IS NULL AND a.clock_in_at > $5)`,
+		guardID, siteID, now.Add(window), now.Add(-window), now.Add(-24*time.Hour)).Scan(&on)
+	if err != nil {
+		return false, fmt.Errorf("OnDuty: %w", err)
+	}
+	return on, nil
 }

@@ -70,6 +70,10 @@ func (h *Handler) uploadMedia(c *fiber.Ctx) error {
 	if !slices.Contains(service.MediaKinds, kind) {
 		return h.fail(c, service.BadRequest("invalid_kind", "kind must be one of %s", strings.Join(service.MediaKinds, ", ")))
 	}
+	// A guard removed from this site only completes a queued clock-in.
+	if g := middleware.GetGuard(c); !g.WorksAt(site.ID) && kind != "selfie" {
+		return (&middleware.Denial{Status: fiber.StatusForbidden, Msg: "guard is not allowed on this device", Code: "guard_not_allowed"}).Send(c)
+	}
 	id := c.FormValue("id")
 	if id == "" {
 		id = uuid.NewString()
