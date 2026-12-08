@@ -113,6 +113,10 @@ x-backend-env: &backend-env
 # Created empty by `make preflight`, filled by `make keycloak-config`
 # (keycloak-admin-clients) or by the operator (fcm-service-account.json,
 # runbook "Push notifications").
+# Also declared in docker-compose.ops.yml, which fills it.
+volumes:
+  offsite-status:
+
 secrets:
   keycloak_admin_clients:
     file: ./secrets/keycloak-admin-clients
@@ -131,10 +135,18 @@ services:
     environment:
       <<: *backend-env
       PORT: "8080"
+      # Settings -> System status (TAQ-37): the image tag Compose runs, the
+      # update check (empty = GitHub tags of this repository, "off" = never)
+      # and the result file of the off-site job (volume below).
+      APP_VERSION: ${VERSION:-dev}
+      UPDATE_CHECK_URL: ${UPDATE_CHECK_URL:-}
       MIGRATION_DATABASE_URL: postgres://${APP_DB_USER}:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
     secrets:
       - keycloak_admin_clients
       - fcm_service_account
+    volumes:
+      # Written by backup-offsite (docker-compose.ops.yml); read-only here.
+      - offsite-status:/status/offsite:ro
     depends_on:
       postgres:
         condition: service_healthy

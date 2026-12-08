@@ -9,7 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| TAQ-36: guided onboarding wizard (web) | `mikbalt/taq-36-wizard` | 2026-12-08 | PR open for review (D-099); not yet run against a real stack or tablet; no migration |
+| TAQ-36: guided onboarding wizard (web) | `mikbalt/taq-36-wizard` | 2026-12-08 | PR open for review (D-100); not yet run against a real stack or tablet; no migration |
 | TAQ-35: one-command installer (`install.sh`) and its CI proof | `mikbalt/taq-35-installer` | 2026-12-08 | PR #107 ready for review (D-096); owner choices (domain, licence, support scope, images) listed there; no migration |
 
 ## Migration numbers
@@ -94,6 +94,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| TAQ-37 part 1: operator status view (platform-admin), `make restore-drill`, full-drill fixes, design for web-triggered update/restore (owner choice open); no migration (D-099). Follow-ups: `offsite.sh` writes check result 0 before any check ran, so `OffsiteCheckFailed` can fire on a new install; public `/health` reports a fixed `1.0.0`; no release published yet | `mokhataq/taq-37-ops-status` | 2026-12-08 | this PR |
 | Client companies: access enforcement, client deactivation; no migration (D-098, TAQ-25 design PR 3, stacked on PR 2). Follow-ups: design PR 4 and later wait for owner choices B, C, G, H, I; do not set `VENDOR_REALM` on a realm with client users before PR 5 | `mokhataq/taq-25-clients` | 2026-12-08 | this PR (in review) |
 | Client companies: migration 017, `VENDOR_REALM`, `/clients`, grouping of sites, rollback runbook; no access change (D-097, TAQ-25 design PR 2) | `mokhataq/taq-25-clients` | 2026-12-08 | this PR |
 | One access `Scope` for web callers (no behaviour change) and a route-matrix test; no migration (D-094, TAQ-25 design PR 1) | `mokhataq/taq-25-build` | 2026-12-08 | this PR |

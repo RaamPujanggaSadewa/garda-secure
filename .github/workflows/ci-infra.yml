@@ -48,6 +48,8 @@ jobs:
             alertmanager/entrypoint.sh ../web/docker-entrypoint.d/*.sh ../install.sh
       - name: install.sh tests (stubbed host; the real run is ci-installer.yml)
         run: sh scripts/test-install.sh
+      - name: restore drill tests (stubbed docker; the real run is ci-e2e-stack.yml)
+        run: sh scripts/test-restore-drill.sh
       - name: make env / certs / preflight
         run: |
           make env SERVER_HOST="$CI_HOST"
