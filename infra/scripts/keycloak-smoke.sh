@@ -236,9 +236,9 @@ create_user "$web_user" client-readonly "$web_pw" "$(jq -cn --arg u "$web_user" 
     emailVerified: true, enabled: true, requiredActions: [], attributes: {sites: [$s]}}')" >/dev/null
 wt=$(web_token "$web_user" "$web_pw")
 ok "client-readonly login (browser-mfa) asks for OTP setup"
-expect "web access token: typ, azp, sub, roles = client-readonly, claim sites" \
+expect "web access token: typ, azp, sub, roles = client-readonly (+ mfa-required), claim sites" \
   '.typ == "Bearer" and .azp == "securepatrol-web" and .iss == $iss and (.sub | length > 0)
-   and .roles == ["client-readonly"] and .sites == [$site]' "$(claims "$wt")"
+   and (.roles | sort) == ["client-readonly", "mfa-required"] and .sites == [$site]' "$(claims "$wt")"
 printf 'Authorization: Bearer %s\n' "$wt" > "$tmp/auth"
 expect "API accepts the web token and applies the site restriction" \
   '.client_id == "securepatrol-web" and .roles == ["client-readonly"] and .sites == [$site] and .sites_restricted == true' \
