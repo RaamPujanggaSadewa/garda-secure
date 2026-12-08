@@ -103,7 +103,7 @@ not_called() { ! grep -qE -- "$1" "$log" || bad "must not call: $1"; }
 untouched() { [ ! -e "$root" ] || bad "$root was created"; not_called '^(make|apt-get)'; }
 
 envfile() { echo "$root/infra/.env"; }
-install_ok() { run -- --host patrol.example.co.id --offsite "$case_dir/offsite" "$@"; }
+install_ok() { run -- --host patrol.example.co.id --offsite "$case_dir/offsite"; }
 
 # ── host checks: explain, change nothing ────────────────────────────────────
 new_case "healthy host, --check"
@@ -229,6 +229,18 @@ new_case "IP address behind NAT: health checks go through localhost"
 run -- --host 203.0.113.7 --offsite "$case_dir/offsite"
 status 0
 called 'curl .*--connect-to ::127\.0\.0\.1: .*https://203\.0\.113\.7/ready'
+
+# A default ACL on a parent directory makes the kernel ignore umask (the CI
+# runner's /opt has one): new files holding secrets must still end up 600.
+new_case ".env stays 600 under a default ACL"
+if command -v setfacl >/dev/null 2>&1; then
+  setfacl -d -m u::rwx,g::rwx,o::rwx "$case_dir"
+  install_ok
+  status 0
+  case $(ls -l "$(envfile)") in -rw-------*) ;; *) bad ".env is not mode 600" ;; esac
+else
+  echo "skip: $name (no setfacl)"
+fi
 
 # ── bare server ─────────────────────────────────────────────────────────────
 new_case "no Docker: installed from Docker's apt repository"

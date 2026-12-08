@@ -265,7 +265,9 @@ create_env() {
   fi
   make -C "$root/infra" env SERVER_HOST="$host" >/dev/null || return 1
   if [ -n "$offsite" ]; then
-    (umask 077 && sed "s|^OFFSITE_BACKUP_REPO=.*|OFFSITE_BACKUP_REPO=$offsite|" "$envfile" > "$envfile.new") \
+    # cp -p first: the new file keeps mode 600 even where umask is ignored.
+    cp -p "$envfile" "$envfile.new" \
+      && sed "s|^OFFSITE_BACKUP_REPO=.*|OFFSITE_BACKUP_REPO=$offsite|" "$envfile" > "$envfile.new" \
       && mv "$envfile.new" "$envfile" || return 1
   fi
   mkdir -p "$(env_value OFFSITE_BACKUP_REPO)"
