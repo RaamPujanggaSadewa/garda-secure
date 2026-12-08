@@ -5,6 +5,10 @@ security company's admin, supervisor, HR officer or client understands
 **without training** — every screen says what it is for, what needs attention,
 and what to do next.
 
+**New style:** pages in the Night Watch · Graphite brand (Today and Patrol so far)
+follow [GRAPHITE.md](GRAPHITE.md) on top of this guide: tokens, page anatomy,
+recipes to copy, and a prompt for converting the next page.
+
 ## Principles
 
 1. **Lead with what needs action.** Exceptions (SOS, overdue checkpoints,
