@@ -49,7 +49,7 @@ selalu sebelum tanggal *end of life*-nya:
 
 | Komponen | Sekarang | Target | Catatan |
 |---|---|---|---|
-| Node (build web) | 22 LTS | 24 LTS | Node 22 habis dukungan April 2027 |
+| Node (build web) | 24 LTS | LTS berikutnya | Node 24 habis dukungan April 2028. Samakan `ci-web.yml`, `web/Dockerfile`, dan `@types/node` (D-091) |
 | React | 18 | 19 | Bersamaan dengan library UI terkait |
 | Vite / Zod / Tailwind | 7 / 3 / 3 | 8 / 4 / 4 | Tailwind 4 juga menghapus temuan `npm audit` di tools build |
 | Flutter (tablet) | 3.47 | rilis stabil berikutnya, ±2× setahun | Samakan `FLUTTER_VERSION` di `ci-mobile.yml` dengan versi di laptop developer (`flutter --version`) |

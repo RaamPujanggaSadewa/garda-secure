@@ -81,7 +81,7 @@ describe('Flags page', () => {
     fireEvent.change(screen.getByLabelText(/^(To|Sampai)/), { target: { value: '2026-03-05' } })
     fireEvent.click(screen.getByRole('button', { name: /apply|terapkan/i }))
     await waitFor(() => {
-      const last = get.mock.calls.at(-1)!
+      const last = get.mock.lastCall!
       expect(last[0]).toBe('/flags')
       expect(last[1]).toMatchObject({ site_id: 's2', guard_id: 'g1' })
       expect(String(last[1].from)).toContain('2026-02-28T17:00:00') // midnight Asia/Jakarta
