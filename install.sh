@@ -135,6 +135,14 @@ check_resources() {
   fi
 }
 
+# Data volumes without the .env that holds their passwords and keys.
+orphaned_data() {
+  [ ! -f "$envfile" ] || return 0
+  volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$project" | tr '\n' ' ')
+  [ -n "$volumes" ] || return 0
+  echo "data of an earlier install exists (volumes: ${volumes% }) but $envfile does not. New secrets would not open that data: restore the old .env (password manager or off-site backup, runbook §5) to $envfile."
+}
+
 check_docker() {
   have_stack_running=
   command -v docker >/dev/null 2>&1 || { ok "Docker is not installed yet (will be installed)"; return; }
@@ -159,10 +167,8 @@ check_docker() {
   if [ -n "$stack_dir" ] && [ "$stack_dir" != "$root/infra" ]; then
     fail "a stack named '$project' already runs from $stack_dir: run the installer with --dir ${stack_dir%/infra} instead"
   fi
-  volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$project" | tr '\n' ' ')
-  if [ -n "$volumes" ] && [ ! -f "$envfile" ]; then
-    fail "data of an earlier install exists (volumes: ${volumes% }) but $envfile does not. New secrets would not open that data: restore the old .env (password manager or off-site backup, runbook §5) to $envfile."
-  fi
+  orphans=$(orphaned_data)
+  [ -z "$orphans" ] || fail "$orphans"
   have_stack_running=$(docker ps -q --filter "label=com.docker.compose.project=$project" | head -n 1)
 }
 
@@ -263,6 +269,9 @@ create_env() {
     [ -z "$offsite" ] || warn "--offsite is ignored: edit OFFSITE_BACKUP_REPO in $envfile instead"
     return 0
   fi
+  # Again: Docker may only just have been installed over an old data directory.
+  orphans=$(orphaned_data)
+  [ -z "$orphans" ] || { echo "$orphans" >&2; return 1; }
   make -C "$root/infra" env SERVER_HOST="$host" >/dev/null || return 1
   if [ -n "$offsite" ]; then
     # cp -p first: the new file keeps mode 600 even where umask is ignored.

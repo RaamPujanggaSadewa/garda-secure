@@ -251,6 +251,11 @@ called '^apt-get .*install .*docker-ce docker-ce-cli containerd\.io docker-build
 called 'curl .*download\.docker\.com/linux/ubuntu/gpg'
 called '^systemctl enable --now docker'
 
+new_case "Docker removed but its volumes remain: still no new secrets"
+rm "$case_dir/bin/docker"
+run STUB_VOLUMES=infra_pgdata -- --host patrol.example.co.id
+status 1; says 'infra_pgdata'; says 'restore'; not_called '^make'
+
 # ── drift: the port list follows the compose files ──────────────────────────
 new_case "every published port is checked"
 : > "$out"
