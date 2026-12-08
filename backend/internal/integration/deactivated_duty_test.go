@@ -45,6 +45,11 @@ func TestDeactivatedGuardOnShift(t *testing.T) {
 		e.expect(e.do("POST", "/api/v1/notifications/rules", admin, "", map[string]any{
 			"site_id": rule[0], "event_type": "sos", "channel": "email", "recipient": rule[1]}), 201, "sos rule")
 	}
+	// The database is shared and the push test runs a real worker: queued SOS
+	// e-mails left behind would hold up its SOS lane (SMTP timeouts).
+	t.Cleanup(func() {
+		ownerExec(t, e.pool, `DELETE FROM notification_log WHERE recipient IN ('`+rcptHome+`', '`+rcptAway+`')`)
+	})
 	placed := func(name string) string {
 		g := home.guard(name, homeSite)
 		e.expect(home.do("PUT", "/api/v1/guards/"+g+"/pin", home.admin, "", map[string]any{"pin": "4826"}), 200, "pin")
