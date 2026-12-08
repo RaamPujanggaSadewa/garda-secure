@@ -8,7 +8,7 @@ import { SosBanner } from './SosBanner'
 
 // TAQ-61: the banner is compact (one row per alert, the rest behind "+N") without
 // losing the announcement or any alert.
-const state = vi.hoisted(() => ({ alerts: [] as SosAlert[], post: vi.fn() }))
+const state = vi.hoisted(() => ({ alerts: [] as SosAlert[] | undefined, post: vi.fn() }))
 
 vi.mock('../hooks/useActiveSos', () => ({ useActiveSos: () => ({ data: state.alerts }) }))
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ can: () => true }) }))
@@ -29,7 +29,8 @@ const alert = (i: number): SosAlert => ({
 const late = (i: number): SosAlert => ({ ...alert(i), fired_at: '2026-12-06T20:00:00Z', received_at: '2026-12-07T02:00:00Z' })
 
 // Pages outside the Graphite example (D-106) keep the Buku Jaga banner tested here.
-function show(n: number, path = '/incidents') {
+/** `n` null: the first response is still on its way. */
+function show(n: number | null, path = '/incidents') {
   const client = new QueryClient()
   const ui = () => (
     <MemoryRouter initialEntries={[path]}>
@@ -40,11 +41,11 @@ function show(n: number, path = '/incidents') {
       </QueryClientProvider>
     </MemoryRouter>
   )
-  state.alerts = Array.from({ length: n }, (_, i) => alert(i + 1))
+  state.alerts = n === null ? undefined : Array.from({ length: n }, (_, i) => alert(i + 1))
   const view = render(ui())
   /** The next poll: the hook lists newest fired_at first, so late arrivals are last. */
   const poll = (...arrived: SosAlert[]) => {
-    state.alerts = [...state.alerts, ...arrived]
+    state.alerts = [...(state.alerts ?? []), ...arrived]
     view.rerender(ui())
   }
   return { poll }
@@ -161,6 +162,21 @@ describe('SosBanner', () => {
       expect(within(region).getByRole('button', { name: 'Tampilkan SOS' })).toHaveAttribute('aria-expanded', 'false')
       poll(late(9))
       expect(within(region).getAllByRole('listitem')).toHaveLength(2)
+    })
+
+    it('shows and announces the first SOS that arrives on a quiet page', () => {
+      const { poll } = show(0, '/patrol')
+      poll(alert(1))
+      const region = screen.getByRole('region', { name: /Peringatan SOS/ })
+      expect(within(region).getAllByRole('listitem')).toHaveLength(1)
+      expect(within(region).getByRole('button', { name: 'Sembunyikan SOS' })).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('alert')).toHaveTextContent('Satpam 1')
+    })
+
+    it('keeps an SOS from the first response folded on other Graphite pages', () => {
+      const { poll } = show(null, '/patrol')
+      poll(alert(1))
+      expect(screen.getByRole('button', { name: 'Tampilkan SOS' })).toHaveAttribute('aria-expanded', 'false')
     })
   })
 })

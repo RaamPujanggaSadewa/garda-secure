@@ -177,11 +177,13 @@ export function SosBanner() {
   const [openChoice, setOpenChoice] = useState<boolean | null>(null)
   const knownIds = useRef<Set<string> | null>(null)
   const idKey = alerts.map((a) => a.id).join(',')
+  const loaded = data !== undefined // an empty first response counts: the next SOS is new
   useEffect(() => {
+    if (!loaded) return
     const ids = idKey ? idKey.split(',') : []
     if (knownIds.current && ids.some((id) => !knownIds.current!.has(id))) setOpenChoice(true)
-    if (ids.length > 0 || knownIds.current) knownIds.current = new Set(ids)
-  }, [idKey])
+    knownIds.current = new Set(ids)
+  }, [idKey, loaded])
   const open = openChoice ?? pathname === '/'
 
   // Graphite pages (brand v1.1, D-106): one red block, styled like the dashboard prototype.
