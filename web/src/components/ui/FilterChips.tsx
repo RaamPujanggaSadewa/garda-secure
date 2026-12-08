@@ -154,12 +154,12 @@ export function Segmented<V extends string>({
               onClick={() => onChange(o.value)}
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-wait disabled:opacity-60 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                 size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-sm'
-              } ${on ? 'bg-surface text-gray-900' : 'text-gray-600 hover:text-gray-900'}`}
+              } ${on ? 'seg-on bg-surface text-gray-900' : 'text-gray-600 hover:text-gray-900'}`}
             >
               {o.tone && <Dot tone={o.tone} />}
               {o.label}
               {o.count !== undefined && (
-                <span className={`rounded px-1.5 text-[11px] tabular-nums ${on ? 'bg-gray-100 text-gray-700' : 'bg-gray-200/70 text-gray-500'}`}>{o.count}</span>
+                <span className={`seg-count rounded px-1.5 text-[11px] tabular-nums ${on ? 'bg-gray-100 text-gray-700' : 'bg-gray-200/70 text-gray-500'}`}>{o.count}</span>
               )}
             </button>
           )

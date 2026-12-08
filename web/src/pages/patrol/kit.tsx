@@ -8,6 +8,8 @@ import { useId, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Input } from '../../components/ui/Form'
 import { useI18n } from '../../i18n/context'
+import { useLocation } from 'react-router-dom'
+import { isGraphiteRoute } from '../../lib/graphite'
 import { cpTone, matchPreset, presetRange, type RangePreset } from './format'
 import type { CheckpointProgress } from '../../types'
 
@@ -54,7 +56,7 @@ export function DateRangeFilter({
               aria-pressed={preset === p.value}
               onClick={() => onChange(presetRange(p.value, tz))}
               className={`h-8 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                preset === p.value ? 'bg-surface text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'
+                preset === p.value ? 'seg-on bg-surface text-gray-900 shadow-card' : 'text-gray-600 hover:text-gray-900'
               }`}
             >
               {p.label}
@@ -92,6 +94,7 @@ export function DateRangeFilter({
 /** One segment per checkpoint, coloured by status. */
 export function SegmentedBar({ checkpoints, label, thick = false }: { checkpoints: CheckpointProgress[]; label: string; thick?: boolean }) {
   const { t } = useI18n()
+  if (isGraphiteRoute(useLocation().pathname)) return <PatrolLine checkpoints={checkpoints} label={label} />
   return (
     <div role="img" aria-label={label} className="flex items-center gap-1">
       {checkpoints.map((c) => (
@@ -105,21 +108,74 @@ export function SegmentedBar({ checkpoints, label, thick = false }: { checkpoint
   )
 }
 
+/** Graphite (brand v1.1) node colours: scanned on time is neutral, only problems get colour. */
+const lineNode: Record<string, string> = {
+  on_time: 'bg-gray-700',
+  late: 'bg-warn',
+  overdue: 'bg-overdue',
+  missed: 'bg-danger',
+}
+
+/**
+ * Patrol Line (brand v1.1): 55 degree parallelogram checkpoints on a line. Done
+ * segments are solid, the rest dashed; the next checkpoint due has a strong outline.
+ */
+function PatrolLine({ checkpoints, label }: { checkpoints: CheckpointProgress[]; label: string }) {
+  const { t } = useI18n()
+  const next = checkpoints.findIndex((c) => !lineNode[c.status])
+  return (
+    <div role="img" aria-label={label} className="flex h-4 items-center px-1">
+      {checkpoints.map((c, i) => {
+        const done = Boolean(lineNode[c.status])
+        return (
+          <span key={c.id} className={`flex items-center ${i === 0 ? '' : 'flex-1'}`}>
+            {i > 0 && (
+              <span
+                aria-hidden="true"
+                className={`h-0.5 flex-1 ${done ? 'bg-gray-700' : 'border-t-2 border-dashed border-gray-300 bg-transparent'}`}
+              />
+            )}
+            <span
+              title={`${c.order_index + 1}. ${c.name} — ${t(`status.${c.status}`)}`}
+              className={`block shrink-0 -skew-x-[35deg] ${
+                done
+                  ? `h-3 w-2 ${lineNode[c.status]}`
+                  : i === next
+                    ? 'h-3.5 w-2.5 ring-2 ring-inset ring-gray-950'
+                    : 'h-3 w-2 ring-[1.5px] ring-inset ring-gray-400'
+              }`}
+            />
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
 /** Legend for the checkpoint colours. */
 export function CheckpointLegend() {
   const { t } = useI18n()
-  const items = [
-    ['on_time', 'bg-emerald-500'],
-    ['late', 'bg-amber-400'],
-    ['overdue', 'bg-orange-500'],
-    ['missed', 'bg-red-500'],
-    ['pending', 'bg-gray-300'],
-  ] as const
+  const graphite = isGraphiteRoute(useLocation().pathname)
+  const items = graphite
+    ? ([
+        ['on_time', 'bg-gray-700'],
+        ['late', 'bg-warn'],
+        ['overdue', 'bg-overdue'],
+        ['missed', 'bg-danger'],
+        ['pending', 'ring-[1.5px] ring-inset ring-gray-400'],
+      ] as const)
+    : ([
+        ['on_time', 'bg-emerald-500'],
+        ['late', 'bg-amber-400'],
+        ['overdue', 'bg-orange-500'],
+        ['missed', 'bg-red-500'],
+        ['pending', 'bg-gray-300'],
+      ] as const)
   return (
     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500" aria-label={t('ops.pat.legend')}>
       {items.map(([s, cls]) => (
         <li key={s} className="inline-flex items-center gap-1.5">
-          <span className={`h-2 w-4 rounded-full ${cls}`} aria-hidden="true" />
+          <span className={graphite ? `h-3 w-2 -skew-x-[35deg] ${cls}` : `h-2 w-4 rounded-full ${cls}`} aria-hidden="true" />
           {t(`status.${s}`)}
         </li>
       ))}
@@ -130,7 +186,8 @@ export function CheckpointLegend() {
 /** Simple bar for a percentage. */
 export function MiniBar({ pct, label }: { pct: number; label: string }) {
   const v = Math.max(0, Math.min(100, Math.round(pct)))
-  const tone = v >= 100 ? 'bg-emerald-500' : v >= 60 ? 'bg-primary-500' : 'bg-amber-400'
+  const graphite = isGraphiteRoute(useLocation().pathname)
+  const tone = graphite ? (v >= 60 ? 'bg-gray-700' : 'bg-warn') : v >= 100 ? 'bg-emerald-500' : v >= 60 ? 'bg-primary-500' : 'bg-amber-400'
   return (
     <div role="progressbar" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100} aria-label={label} className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
       <div className={`h-full rounded-full ${tone}`} style={{ width: `${v}%` }} />

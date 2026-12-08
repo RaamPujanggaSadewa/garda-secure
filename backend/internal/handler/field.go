@@ -114,7 +114,7 @@ func (h *Handler) checkGuardPin(ctx context.Context, guardID, siteID, pin string
 			return err
 		}
 		res.guard = g
-		if g.Status != "active" || g.SiteID == nil || *g.SiteID != siteID {
+		if g.Status != "active" || !g.WorksAt(siteID) {
 			res.denial = service.Forbidden("guard_not_allowed", "guard is not allowed on this device")
 			return nil
 		}

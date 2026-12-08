@@ -32,7 +32,7 @@ var unscopedRoutes = map[string][]string{
 	// The caller's own identity, tablet, browsers or Keycloak realm.
 	"own-data": {
 		"GET /api/v1/me",
-		"POST /api/v1/sites", // always created in the caller's realm
+		"POST /api/v1/sites", // the caller's realm; a vendor admin: the named client's (vendor_staff_test.go)
 		"POST /api/v1/device/register", "GET /api/v1/device/me", "GET /api/v1/device/roster",
 		"GET /api/v1/device/routes", "GET /api/v1/device/shifts", "GET /api/v1/device/status",
 		"GET /api/v1/device/sos", "POST /api/v1/device/telemetry",
@@ -160,6 +160,7 @@ func scopedRoutes(today, from, to string) []matrixCall {
 		{route: "POST /api/v1/sites/:id/floorplans", path: "/sites/{site}/floorplans", own: 201},
 		{route: "POST /api/v1/guards", path: "/guards", body: map[string]any{"name": "{mark} G3", "site_id": "{site}"}, own: 201},
 		{route: "PUT /api/v1/guards/:id", path: "/guards/{guard2}", body: map[string]any{"name": "{mark} G2", "site_id": "{site}"}},
+		{route: "PUT /api/v1/guards/:id/sites", path: "/guards/{guard2}/sites", body: map[string]any{"site_ids": []string{}}, has: "{guard2}"},
 		{route: "PUT /api/v1/guards/:id/pin", path: "/guards/{guard2}/pin", body: map[string]any{"pin": "5937"}, has: "-"},
 		{route: "POST /api/v1/shift-templates", path: "/shift-templates", body: map[string]any{"site_id": "{site}", "guard_id": "{guard2}", "start_time": "01:00", "end_time": "02:00", "weekdays": []int{1}, "valid_from": today}, own: 201, has: "{guard2}"},
 		{route: "PUT /api/v1/shift-templates/:id", path: "/shift-templates/{template}", body: map[string]any{"site_id": "{site}", "guard_id": "{guard}", "start_time": "03:00", "end_time": "04:00", "weekdays": []int{2}, "valid_from": today}, has: "{template}"},
@@ -507,13 +508,15 @@ func TestRouteMatrix(t *testing.T) {
 					return matrixCall{route: "POST /api/v1/patrol/routes", path: "/patrol/routes", body: map[string]any{"site_id": own.site, "name": own.mark + " planned", "checkpoints": []any{map[string]any{"name": "Gate", "order_index": 0, "floorplan_id": f.floorplan, "plan_x": 0.5, "plan_y": 0.5}}}}
 				case "tablet to a site":
 					return matrixCall{route: "PUT /api/v1/devices/:id", path: "/devices/" + own.device, body: map[string]any{"status": "active", "site_id": f.site}}
+				case "guard placed at a site":
+					return matrixCall{route: "PUT /api/v1/guards/:id/sites", path: "/guards/" + own.guard2 + "/sites", body: map[string]any{"site_ids": []string{f.site}}}
 				case "guard moved to a site":
 					return matrixCall{route: "PUT /api/v1/guards/:id", path: "/guards/" + own.guard, body: map[string]any{"name": own.mark + " G1", "site_id": f.site}}
 				}
 				t.Fatalf("unknown case %q", name)
 				return matrixCall{}
 			}
-			for _, name := range []string{"shift for a guard", "route on a floor plan", "tablet to a site", "guard moved to a site"} {
+			for _, name := range []string{"shift for a guard", "route on a floor plan", "tablet to a site", "guard placed at a site", "guard moved to a site"} {
 				if r := send(inOwnRequest(name, own), own); r.status/100 != 2 {
 					t.Errorf("%s with own IDs: %d %.200s, want 2xx", name, r.status, r.raw)
 				}

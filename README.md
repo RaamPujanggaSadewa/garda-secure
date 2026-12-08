@@ -7,6 +7,10 @@ The product was formerly called SecurePatrol; technical identifiers (Go module,
 `securepatrol` binary, Keycloak client/realm IDs, database names) keep that name.
 App icon and favicons come from one file: see [branding/README.md](branding/README.md).
 
+**Licence:** proprietary, all rights reserved - not open source. Using, deploying or
+copying this code or its docs (including with the installer below) needs prior written
+permission: see [LICENSE](LICENSE). Third-party components keep their own licences.
+
 ## Monorepo Structure
 
 ```

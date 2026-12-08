@@ -1,6 +1,6 @@
 # TAQ-38: managed hosting, decision options
 
-Status: **proposed**. Nothing here is decided or built; the choice is the owner's. Written against `init` at `782871b`.
+Status: **proposed**. Nothing here is decided or built; the choice is the owner's. Written against `init` at `3cc7c64`.
 
 Words: **operator** = the project operator who would run GARDA for others. **Vendor** = the security company that buys
 it (one install). **Client** = the vendor's customer.
@@ -22,7 +22,8 @@ not a third-party cloud). Facts that shape every option:
   (runbook §5, `infra/docker-compose.ops.yml`).
 - One node, no failover. The load test covers 2 sites and 10 guards on a local machine ([load-test.md](load-test.md)).
 - The product has no metering or billing.
-- The repository is public and has **no licence file**.
+- The repository is public but **not open source**: [LICENSE](../LICENSE) reserves all rights, and using, deploying or
+  hosting GARDA needs prior written permission (D-105). The wording is a **draft that a lawyer has yet to check**.
 
 ## 2. Options
 
@@ -37,8 +38,9 @@ Effort is a rough ranking, not an estimate.
 
 ### What each needs
 
-**A.** Nothing new. State in the contract or sales material that running the server is the vendor's job. The licence
-question still applies.
+**A.** Nothing new in the product. State in the contract or sales material that running the server is the vendor's job.
+The vendor still needs written permission to use and deploy GARDA, in every model (an operator other than the copyright
+holder needs it too).
 
 **B.**
 - A release and pullable images ([TAQ-37 design](design-taq-37-update-restore.md) §2).
@@ -54,7 +56,8 @@ question still applies.
   clients pinning the key fingerprint and on signed heads copied to storage the operator cannot change
   (`signer export`; automatic delivery, TAQ-22, is not built).
 - With client companies on, `PLATFORM_ADMIN_REALMS` must be exactly `VENDOR_REALM` or the API does not start (runbook
-  §2). The operator's `platform-admin` account then lives in the vendor's own realm and must be removed at the end.
+  §2). The operator's `platform-admin` account then lives in the vendor's own realm and must be removed at the end. If it
+  also holds `admin`, `supervisor` or `hr` there, it sees every client (D-104).
 
 **C.** Everything in B, plus:
 - A PRD change (NFR-01, NFR-02) and new sales wording.
@@ -69,15 +72,15 @@ question still applies.
   handover.
 
 **D.** Not realistic with this product: one set of channels, secrets, backups and signer key per install, and one
-`VENDOR_REALM` ([TAQ-25 design](design-taq-25-multi-client.md)). A restore would roll back every vendor. It needs a
-second tenancy level above the one being built now.
+`VENDOR_REALM`, whose staff see every realm (D-104, [TAQ-25 design](design-taq-25-multi-client.md)). A restore would
+roll back every vendor. It needs a second tenancy level above the client companies.
 
 ## 3. Pricing structure (B and C)
 
 | Option | For | Against |
 |---|---|---|
 | Flat monthly fee per install, plus a one-off setup fee | simple, matches one stack per vendor; no metering needed | large vendors pay the same as small |
-| Tiers by active sites or guards | follows the vendor's size | counted by hand until the product counts (TAQ-25 choice F) |
+| Tiers by active sites or guards | follows the vendor's size | counted by hand: the owner chose no metering for now (TAQ-25 choice F) |
 | Prepaid support hours, no subscription | low commitment; fits A and B | no steady income, updates get postponed |
 
 Decide separately whether infrastructure, WhatsApp messages and tablet management (MDM) are inside the fee or passed
@@ -125,7 +128,7 @@ visitor ID numbers and photos, and incident photos.
 ## 6. Operations checklist per vendor (B and C)
 
 Before:
-- [ ] Contract, processing agreement and support scope signed
+- [ ] Contract, written permission under `LICENSE`, processing agreement and support scope signed
 - [ ] Incident and breach procedure with contacts on both sides, fitted to the notice period (§5)
 - [ ] Server sized (runbook §1), disk encrypted, firewall: 80, 443, 9443 only; admin access by VPN or SSH
 - [ ] DNS name; install a pinned release; certificate and its renewal job
@@ -151,8 +154,8 @@ End of contract: hand over data and proof packs, remove operator access, delete 
    keeps data where the PRD and the sales material say it is, needs no hosting platform, and shows what operating a
    customer costs. The operator still has data access, so the agreement in §5 is needed. B in a cloud account only
    after the PRD and sales wording change.
-2. **Before taking money for B:** choose a licence, publish a first release, run one vendor for a few months and record
-   the hours.
+2. **Before taking money for B:** have a lawyer check `LICENSE` and word the vendor's written permission, publish a first
+   release, run one vendor for a few months and record the hours.
 3. **Consider C later**, one server per vendor, only if several vendors cannot or will not run a server, and after the
    lawyer's answers, a second-location backup, outside monitoring, signed heads delivered off the server, and a second
    person for support.
@@ -165,7 +168,7 @@ None of these is decided here.
 | | Question | Recommendation |
 |---|---|---|
 | 1 | Which model: A, B, C? | A, with B on premises on request |
-| 2 | Licence of the public repository, and what a paying vendor gets | decide first |
+| 2 | What written permission does a paying vendor get (the repository is proprietary, D-105)? | settle with a lawyer first, with the draft `LICENSE` and §5 |
 | 3 | Pricing structure (§3) | setup fee plus flat monthly per install |
 | 4 | Support level (§4) | business hours |
 | 5 | Who holds the offline signer key copy in a managed install? Runbook §10 keeps it from whoever holds the database backups, which in B is the vendor and the operator | a third party named in the contract; clients keep the fingerprint and exports |

@@ -16,8 +16,9 @@ function files(dir: string): string[] {
 const src = resolve(__dirname, '..')
 
 describe('flat surfaces', () => {
-  it('uses no gradients (SOS banner is flat too, TAQ-47)', () => {
-    const hits = files(src).filter((f) => /gradient/.test(readFileSync(f, 'utf8')))
+  it('uses no gradients (SOS banner is flat too, TAQ-47; Graphite SOS card excepted, D-106)', () => {
+    const strip = (f: string) => readFileSync(f, 'utf8').replace(/\.sos-graphite\s*\{[^}]*\}/, '').replace(/The one gradient in the app/, '')
+    const hits = files(src).filter((f) => /gradient/.test(strip(f)))
     expect(hits.map((f) => f.slice(src.length + 1))).toEqual([])
   })
 

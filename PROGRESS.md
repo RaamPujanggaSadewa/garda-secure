@@ -10,6 +10,8 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | Task | Agent | Since | Notes |
 |---|---|---|---|
 | TAQ-38: managed-hosting decision options (docs only) | `mikbalt/taq-38-hosting` | 2026-12-08 | PR for review: [design-taq-38-hosting.md](docs/design-taq-38-hosting.md); owner choices open, no DECISIONS entry; no migration |
+| TAQ-30: cross-site guard rostering (D-102, D-103; migrations 019, 020) | `mikbalt/taq-30-rostering` | 2026-12-08 | PRs #113, #115, #116 ready for review (review findings fixed; G(1) answered by the owner 2026-12-08). Open: employee IDs are unique only in the home site's realm, so a vendor's cross-realm placement can meet a duplicate; TAQ-33 must not pay two guard-days for two sites on one day; no travel-time gap between sites; offline records of a removed placement other than clock-in, clock-out and SOS stay parked on the tablet |
+| TAQ-25: design PR 4 (vendor staff across realms) and PR 5 (client logins) | `mikbalt/taq-25-logins` | 2026-12-08 | Owner choices answered 2026-12-08 (C2, B2, I2, H2, rest as recommended); PR 4 ready for review (D-104, no migration); PR 6 and 7 not started |
 | TAQ-36: guided onboarding wizard (web) | `mikbalt/taq-36-wizard` | 2026-12-08 | PR open for review (D-101); not yet run against a real stack or tablet; no migration |
 | TAQ-28: per-client SLA and compliance scorecard | `mikbalt/taq-28-scorecard` | 2026-12-08 | PR ready for review (D-100, migration 018). Open: response-time definition (median vs average, unverified acks, incidents), who of a client may see SOS figures and set targets, `patrol_not_started` e-mail still says "petugas" |
 | TAQ-35: one-command installer (`install.sh`) and its CI proof | `mikbalt/taq-35-installer` | 2026-12-08 | PR #107 ready for review (D-096); owner choices (domain, licence, support scope, images) listed there; no migration |
@@ -36,7 +38,9 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | 016 | role_append_only (TAQ-57) | `mokhataq/taq-57` | pushed |
 | 017 | client_orgs (TAQ-25 design PR 2) | `mokhataq/taq-25-clients` | pushed |
 | 018 | sla_targets (TAQ-28) | `mikbalt/taq-28-scorecard` | pushed |
-| 019 | *(next free)* | | |
+| 019 | shift_no_overlap (TAQ-30) | `mikbalt/taq-30-rostering` | pushed |
+| 020 | guard_sites (TAQ-30) | `mikbalt/taq-30-rostering` | pushed |
+| 021 | *(next free)* | | |
 
 ## Milestones (PRD §11)
 
@@ -59,7 +63,7 @@ Audit 2026-11-21 (`muhamhad-pc1/claude-verify`; read-only audit by three agents,
 - [ ] **backend test, low** `TestProofPackPrintedCommandRuns` fails on a machine with `pdftotext` (also on a clean `init`, 2026-12-08): it reads page 3, but the pack had 4 pages.
 - [ ] **infra, high** `infra/backup-offsite/offsite.sh:62-70`: `ensure_repo` runs `restic init` whenever the repo is unreadable. With the off-site disk not mounted it silently creates a new repo on the system disk and reports success. Fix: never init during `backup`; fail when `/repo` is not a mountpoint or has no marker. Needs Docker + restic to test.
 - [ ] **mobile, low** follow-up of D-065: the tablet says "SOS acknowledged" for an unverified response too, and sends no event time with the acknowledgement. Show "noted, confirm on the web" when the reply has no `acknowledged_at`.
-- [ ] **backend, medium** `handler/admin.go:322-344`, `repository/attendance.go:220`, `service/shifts.go:148-178`: moving a guard to another site (or deactivating one) leaves the old site's templates and future shifts; they are flagged absent and alert every day, and count as absent in the monthly recap. Fix in the `updateGuard` transaction: deactivate the guard's templates at the old site, delete future shifts without attendance.
+- [ ] **backend, low** deactivating a guard leaves their templates and future shifts (moving one is fixed, D-102).
 - [ ] **infra, medium** `infra/docker-compose.app.yml:236`, `.env.example:129`: default `ADMIN_ALLOW_CIDRS` contains `172.16.0.0/12`, which includes the stack's own bridge gateway; traffic relayed by docker-proxy (IPv6 on an IPv4-only bridge) passes the Keycloak admin allow-list. Fix: `deny <SP_DOCKER_SUBNET>` before the allows, or publish on `0.0.0.0:443` only.
 - [ ] **backend, low** `handler/shifts.go:255-258`: `updateShift` checks for attendance outside the transaction and treats a DB error as "none". Fix: `AND NOT EXISTS (...)` in the `UPDATE`, 0 rows -> 409.
 - [ ] **backend, low** `handler/app.go:96,100`: `POST /sos` passes the per-IP auth-failure limiter and the write limiter before its own exemption; a site behind one NAT IP can get SOS delayed by 429.
@@ -97,6 +101,8 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| Web: Graphite brand v1.1 as an example on Today (`/`) and Patrol (`/patrol`) only, scoped by `html.theme-graphite`; compact Today, one SOS block with fold, `ActionStrip`, clear selected filters; no migration (D-106). Follow-ups: owner review; roll out page by page via `GRAPHITE_ROUTES`; tablet restyle is a separate branch. | raam/web-graphite-example | 2026-12-08 | branch `agent/raam/web-graphite-example` |
+| Proprietary licence (`LICENSE`, README, `UNLICENSED` manifest); no migration (D-105). Follow-ups: lawyer review; third-party notices in shipped artefacts; decide whether auditors may run `garda-verify`; remove the committed `backend/garda-verify` binary | `mikbalt/licence` | 2026-12-08 | this PR |
 | TAQ-37 part 1: operator status view (platform-admin), `make restore-drill`, full-drill fixes, design for web-triggered update/restore (owner choice open); no migration (D-099). Follow-ups: `offsite.sh` writes check result 0 before any check ran, so `OffsiteCheckFailed` can fire on a new install; public `/health` reports a fixed `1.0.0`; no release published yet | `mokhataq/taq-37-ops-status` | 2026-12-08 | this PR |
 | Client companies: access enforcement, client deactivation; no migration (D-098, TAQ-25 design PR 3, stacked on PR 2). Follow-ups: design PR 4 and later wait for owner choices B, C, G, H, I; do not set `VENDOR_REALM` on a realm with client users before PR 5 | `mokhataq/taq-25-clients` | 2026-12-08 | this PR (in review) |
 | Client companies: migration 017, `VENDOR_REALM`, `/clients`, grouping of sites, rollback runbook; no access change (D-097, TAQ-25 design PR 2) | `mokhataq/taq-25-clients` | 2026-12-08 | this PR |

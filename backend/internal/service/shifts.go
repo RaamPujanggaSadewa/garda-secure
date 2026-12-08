@@ -105,50 +105,206 @@ func Occurrences(t model.ShiftTemplate, loc *time.Location, fromDate, toDate tim
 	return out, nil
 }
 
-// GenerateTemplateShifts inserts the template's future shifts up to the
-// horizon. Occurrences that already started are skipped so a new template
-// never creates shifts that would be flagged absent immediately.
-func GenerateTemplateShifts(ctx context.Context, db repository.DBTX, t model.ShiftTemplate, loc *time.Location) (int, error) {
+// upcoming are the template's occurrences up to the horizon that have not
+// started yet.
+func upcoming(t model.ShiftTemplate, loc *time.Location) ([]Occurrence, error) {
 	if !t.Active {
-		return 0, nil
+		return nil, nil
 	}
 	now := Now()
 	today := now.In(loc)
 	occ, err := Occurrences(t, loc, today, today.AddDate(0, 0, GenerationHorizonDays))
 	if err != nil {
-		return 0, fmt.Errorf("expand template %s: %w", t.ID, err)
+		return nil, fmt.Errorf("expand template %s: %w", t.ID, err)
 	}
-	added := 0
+	return slices.DeleteFunc(occ, func(o Occurrence) bool { return !o.Start.After(now) }), nil
+}
+
+// SkippedDays are the upcoming site-local dates on which the template has no
+// shift because the guard has another one then.
+func SkippedDays(ctx context.Context, db repository.DBTX, t model.ShiftTemplate, loc *time.Location) ([]string, error) {
+	occ, err := upcoming(t, loc)
+	if err != nil || len(occ) == 0 {
+		return nil, err
+	}
+	starts, ends := make([]time.Time, len(occ)), make([]time.Time, len(occ))
+	for i, o := range occ {
+		starts[i], ends[i] = o.Start, o.End
+	}
+	skipped, err := repository.SkippedStarts(ctx, db, t.GuardID, t.ID, starts, ends)
+	if err != nil {
+		return nil, err
+	}
+	var days []string
+	for _, s := range skipped {
+		days = append(days, s.In(loc).Format("2006-01-02"))
+	}
+	return days, nil
+}
+
+// GenerateTemplateShifts inserts the template's future shifts up to the
+// horizon. Occurrences that already started are skipped so a new template
+// never creates shifts that would be flagged absent immediately, and so are
+// occurrences while the guard has another shift: skipped counts those.
+func GenerateTemplateShifts(ctx context.Context, db repository.DBTX, t model.ShiftTemplate, loc *time.Location) (added, skipped int, err error) {
+	occ, err := upcoming(t, loc)
+	if err != nil {
+		return 0, 0, err
+	}
 	for _, o := range occ {
-		if !o.Start.After(now) {
-			continue
-		}
 		ok, err := repository.InsertGeneratedShift(ctx, db, t.ID, t.GuardID, t.SiteID, o.Start, o.End)
 		if err != nil {
-			return added, err
+			return added, 0, err
 		}
 		if ok {
 			added++
 		}
 	}
-	return added, nil
+	days, err := SkippedDays(ctx, db, t, loc)
+	if err != nil {
+		return added, 0, err
+	}
+	return added, len(days), nil
+}
+
+// BeyondHorizonClash reports whether [start, end) falls on an occurrence of
+// the template that the generator has not reached yet. Within the horizon the
+// shift rows themselves refuse; without this a one-off further ahead would take
+// the template's day with no one told.
+func BeyondHorizonClash(t model.ShiftTemplate, loc *time.Location, start, end, now time.Time) (bool, error) {
+	// The first day after the horizon.
+	horizon := now.In(loc).AddDate(0, 0, GenerationHorizonDays+1)
+	first := start.In(loc).AddDate(0, 0, -1) // a night shift from the day before
+	if first.Before(horizon) {
+		first = horizon
+	}
+	occ, err := Occurrences(t, loc, first, end.In(loc))
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(occ, func(o Occurrence) bool { return o.Start.Before(end) && start.Before(o.End) }), nil
+}
+
+// CheckOneOffClash refuses a hand-made shift on a day an active template of the
+// guard will generate later.
+func CheckOneOffClash(ctx context.Context, db repository.DBTX, guardID string, start, end time.Time) error {
+	templates, err := repository.ListGuardTemplates(ctx, db, guardID)
+	if err != nil {
+		return err
+	}
+	for _, t := range templates {
+		site, err := repository.GetSite(ctx, db, t.SiteID)
+		if err != nil {
+			return err
+		}
+		clash, err := BeyondHorizonClash(t, site.Location(), start, end, Now())
+		if err != nil {
+			return err
+		}
+		if clash {
+			return ShiftOverlap()
+		}
+	}
+	return nil
+}
+
+// TemplatesOverlap reports whether two templates of one guard would ever put
+// them in two places at once. The weekly pattern repeats, so the horizon from
+// the later start of the two shows every collision (sites without DST).
+func TemplatesOverlap(a model.ShiftTemplate, aLoc *time.Location, b model.ShiftTemplate, bLoc *time.Location, now time.Time) (bool, error) {
+	from := now
+	for _, d := range []string{a.ValidFrom, b.ValidFrom} {
+		v, err := time.Parse("2006-01-02", d)
+		if err != nil {
+			return false, err
+		}
+		if v.After(from) {
+			from = v
+		}
+	}
+	// A day either side: the two sites may be on different dates.
+	first, last := from.AddDate(0, 0, -1), from.AddDate(0, 0, GenerationHorizonDays)
+	as, err := Occurrences(a, aLoc, first, last)
+	if err != nil {
+		return false, err
+	}
+	bs, err := Occurrences(b, bLoc, first, last)
+	if err != nil {
+		return false, err
+	}
+	for _, x := range as {
+		for _, y := range bs {
+			if x.Start.Before(y.End) && y.Start.Before(x.End) && x.End.After(now) && y.End.After(now) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// CheckTemplateClash refuses an active template that collides with another
+// active template of the same guard. Call it in the transaction that writes t.
+func CheckTemplateClash(ctx context.Context, db repository.DBTX, t model.ShiftTemplate, loc *time.Location) error {
+	if !t.Active {
+		return nil
+	}
+	if err := repository.LockRoster(ctx, db, t.GuardID); err != nil {
+		return err
+	}
+	others, err := repository.ListGuardTemplates(ctx, db, t.GuardID)
+	if err != nil {
+		return err
+	}
+	for _, o := range others {
+		if o.ID == t.ID {
+			continue
+		}
+		site, err := repository.GetSite(ctx, db, o.SiteID)
+		if err != nil {
+			return err
+		}
+		clash, err := TemplatesOverlap(t, loc, o, site.Location(), Now())
+		if err != nil {
+			return err
+		}
+		if clash {
+			return ShiftOverlap()
+		}
+	}
+	return nil
+}
+
+// ShiftOverlap is the refusal of a second shift at the same time. It never
+// says where the other one is: that site may be outside the caller's view.
+func ShiftOverlap() *Error {
+	return Conflict("shift_overlap", "the guard already has a shift at that time")
 }
 
 // RegenerateTemplateShifts replaces a template's future shifts (those without
 // attendance) after the template was edited.
-func RegenerateTemplateShifts(ctx context.Context, db repository.DBTX, t model.ShiftTemplate, loc *time.Location) (int, error) {
+func RegenerateTemplateShifts(ctx context.Context, db repository.DBTX, t model.ShiftTemplate, loc *time.Location) (added, skipped int, err error) {
 	if _, err := repository.DeleteFutureTemplateShifts(ctx, db, t.ID, Now()); err != nil {
-		return 0, err
+		return 0, 0, err
+	}
+	if err := CheckTemplateClash(ctx, db, t, loc); err != nil {
+		return 0, 0, err
 	}
 	return GenerateTemplateShifts(ctx, db, t, loc)
 }
 
+// SkippedTemplate is an active template with upcoming days that got no shift
+// because the guard has another one then: a post that may be uncovered.
+type SkippedTemplate struct {
+	TemplateID, SiteID, GuardID string
+	Days                        int
+}
+
 // GenerateAllShifts runs the generator for every active template. A failing
 // template does not stop the others; the errors are joined (audit BE-R4).
-func GenerateAllShifts(ctx context.Context, db repository.DBTX) (int, error) {
+func GenerateAllShifts(ctx context.Context, db repository.DBTX) (added int, left []SkippedTemplate, err error) {
 	templates, err := repository.ListActiveShiftTemplates(ctx, db)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	sites := map[string]*time.Location{}
 	total := 0
@@ -164,17 +320,20 @@ func GenerateAllShifts(ctx context.Context, db repository.DBTX) (int, error) {
 			loc = site.Location()
 			sites[t.SiteID] = loc
 		}
-		n, err := GenerateTemplateShifts(ctx, db, t, loc)
+		n, skipped, err := GenerateTemplateShifts(ctx, db, t, loc)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("template %s: %w", t.ID, err))
 			continue
 		}
 		total += n
+		if skipped > 0 {
+			left = append(left, SkippedTemplate{TemplateID: t.ID, SiteID: t.SiteID, GuardID: t.GuardID, Days: skipped})
+		}
 	}
 	if len(errs) > 0 {
-		return total, fmt.Errorf("%d/%d templates failed: %w", len(errs), len(templates), errors.Join(errs...))
+		return total, left, fmt.Errorf("%d/%d templates failed: %w", len(errs), len(templates), errors.Join(errs...))
 	}
-	return total, nil
+	return total, left, nil
 }
 
 type clock struct{ h, m int }

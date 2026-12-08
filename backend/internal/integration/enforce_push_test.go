@@ -147,8 +147,8 @@ func TestPushStaysInsideTheClient(t *testing.T) {
 	want("client A's first site", sa, "admin", "userA")
 	want("client A's second site", sa2, "admin", "userA", "userA2")
 	want("client B's site", sb, "admin", "supB", "userB", "listed")
-	want("the dedicated client's site", sd, "dedReader", "dedStaff")
-	want("another client's site in the dedicated realm", stray, "dedStaff")
+	want("the dedicated client's site", sd, "admin", "dedReader", "dedStaff")
+	want("another client's site in the dedicated realm", stray, "admin", "dedStaff")
 
 	// A snapshot written before VENDOR_REALM was set has no site list at all.
 	ownerExec(t, e.pool, `UPDATE push_users SET sites = NULL WHERE keycloak_user_id = '`+unbound+`'`)
@@ -160,7 +160,7 @@ func TestPushStaysInsideTheClient(t *testing.T) {
 	ownerExec(t, e.pool, `UPDATE sites SET client_org_id = '`+w.a+`' WHERE id = '`+sa2.site+`'`,
 		`UPDATE client_orgs SET active = false WHERE id IN ('`+w.a+`', '`+w.d+`')`)
 	want("client A inactive", sa, "admin")
-	want("dedicated client inactive", sd, "dedStaff")
+	want("dedicated client inactive", sd, "admin", "dedStaff")
 	ownerExec(t, e.pool, `UPDATE client_orgs SET active = true`)
 
 	// A rebind is written at the user's next request, not after the throttle.

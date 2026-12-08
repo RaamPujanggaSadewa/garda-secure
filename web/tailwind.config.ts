@@ -60,10 +60,10 @@ const config: Config = {
         },
         // App shell (always dark, both themes).
         ink: {
-          700: '#223356',
-          800: '#1b2a4a',
-          900: '#131d35',
-          950: '#0d1424',
+          700: rgb('ink-700'),
+          800: rgb('ink-800'),
+          900: rgb('ink-900'),
+          950: rgb('ink-950'),
         },
         paper: rgb('paper'),
         surface: rgb('surface'),
@@ -83,11 +83,16 @@ const config: Config = {
         overlay: '0 20px 48px -12px rgb(21 24 30 / 0.28)',
       },
       // 4pt grid: 6 for inputs/chips, 10 for cards.
+      // Variables so the Graphite example scope (.theme-graphite) can make every corner sharp.
       borderRadius: {
-        md: '0.375rem',
-        lg: '0.375rem',
-        xl: '0.625rem',
-        '2xl': '0.625rem',
+        sm: 'var(--r-sm, 0.125rem)',
+        DEFAULT: 'var(--r-sm, 0.25rem)',
+        md: 'var(--r-md, 0.375rem)',
+        lg: 'var(--r-md, 0.375rem)',
+        xl: 'var(--r-xl, 0.625rem)',
+        '2xl': 'var(--r-xl, 0.625rem)',
+        '3xl': 'var(--r-xl, 1.5rem)',
+        full: 'var(--r-full, 9999px)',
       },
       keyframes: {
         'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },

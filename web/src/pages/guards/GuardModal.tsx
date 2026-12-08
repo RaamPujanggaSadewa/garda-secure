@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
 import apiClient from '../../api/client'
 import { Button } from '../../components/ui/Button'
-import { Field, FormError, Input, Select } from '../../components/ui/Form'
+import { Checkbox, Field, FormError, Input, Select } from '../../components/ui/Form'
 import { Modal } from '../../components/ui/Modal'
 import { useToast } from '../../components/toast/context'
 import { useSite } from '../../context/site'
@@ -33,6 +33,8 @@ export function GuardModal({ guard, defaultSiteId, onClose, onSaved }: Props) {
   const [keycloakUserId, setKeycloakUserId] = useState(guard?.keycloak_user_id ?? '')
   const [showAdvanced, setShowAdvanced] = useState(!!guard?.keycloak_user_id)
   const [errors, setErrors] = useState<{ name?: string; site?: string }>({})
+  const initialExtra = (guard?.site_ids ?? []).filter((id) => id !== guard?.site_id)
+  const [extra, setExtra] = useState<string[]>(initialExtra)
 
   const save = useMutation({
     mutationFn: async () => {
@@ -44,8 +46,13 @@ export function GuardModal({ guard, defaultSiteId, onClose, onSaved }: Props) {
         status,
         keycloak_user_id: keycloakUserId.trim() || null,
       }
-      const res = guard ? await apiClient.put<Guard>(`/guards/${guard.id}`, body) : await apiClient.post<Guard>('/guards', body)
-      return res.data
+      // One request, so a move that keeps the old location never leaves it for a moment (and drops its shifts).
+      const wanted = extra.filter((s) => s !== siteId)
+      const held = initialExtra.filter((s) => s !== siteId)
+      if (wanted.length !== held.length || !wanted.every((s) => held.includes(s))) body.site_ids = wanted
+      return guard
+        ? (await apiClient.put<Guard>(`/guards/${guard.id}`, body)).data
+        : (await apiClient.post<Guard>('/guards', body)).data
     },
     onSuccess: (saved) => {
       toast.success(guard ? t('common.saved') : t('ppl.grd.added', { name: name.trim() }))
@@ -98,6 +105,24 @@ export function GuardModal({ guard, defaultSiteId, onClose, onSaved }: Props) {
             ))}
           </Select>
         </Field>
+        {sites.some((s) => s.id !== siteId) && (
+          <fieldset>
+            <legend className="mb-1.5 block text-sm font-medium text-gray-700">{t('ppl.grd.alsoAt')}</legend>
+            <div className="scroll-thin max-h-40 space-y-1.5 overflow-y-auto">
+              {sites
+                .filter((s) => s.id !== siteId)
+                .map((s) => (
+                  <Checkbox
+                    key={s.id}
+                    label={s.name}
+                    checked={extra.includes(s.id)}
+                    onChange={(e) => setExtra((x) => (e.target.checked ? [...x, s.id] : x.filter((id) => id !== s.id)))}
+                  />
+                ))}
+            </div>
+            <p className="mt-1.5 text-xs text-gray-500">{t('ppl.grd.alsoAtHint')}</p>
+          </fieldset>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('grd.role')} required>
             <Select value={role} onChange={(e) => setRole(e.target.value as GuardRole)}>

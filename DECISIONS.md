@@ -1227,3 +1227,80 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
 - The tablet step does not move on by itself: the one-time tablet password is shown inside it.
 - The test patrol is a completed session with at least one scan on an active route, made on the real tablet; the wizard polls for
   it and looks back 60 days. There is no simulated patrol: it would write records into the append-only chain.
+
+### D-102 - A guard never has two shifts at once (TAQ-30)
+
+Design: [docs/design-taq-30-rostering.md](docs/design-taq-30-rostering.md).
+
+- `[start, end)` of one guard never overlaps, over all sites, compared as instants. Travel time
+  between sites is not modelled.
+- Enforced by a trigger on `shifts` (migration 019) under a per-guard transaction lock, not by an
+  exclusion constraint, which could not be added to data that already overlaps. Old overlaps stay
+  until edited.
+- API: `409 shift_overlap`, which never says where the other shift is (an admin can still infer
+  when a guard is busy). A one-off on a day a template will generate beyond the horizon is refused
+  too. Two active templates of a guard may not collide. A template day that falls on a one-off shift is skipped and counted
+  (`skipped_shifts`): the one-off is the deliberate exception.
+- Moving a guard deactivates their templates and removes their future shifts without attendance at
+  the site they leave; migration 019 does that once for earlier moves and keeps what it removed in
+  `roster_cleanup`.
+- A template day without a shift is shown on the template (`skipped_days`) and logged.
+
+### D-103 - A guard on several sites (TAQ-30)
+
+Design: [docs/design-taq-30-rostering.md](docs/design-taq-30-rostering.md). Follows TAQ-25 choice
+G(1), answered by the owner on 2026-12-08.
+
+- `guards.site_id` is the home site and manages the guard; `guard_sites` (migration 020) holds extra
+  sites. Tablets of all of them accept the guard with the one PIN. Wire format unchanged, so old
+  tablet apps work.
+- Staff who see any of a guard's sites see the guard, narrowed to those; fields, PIN and placements
+  need the home site (`403 guard_managed_elsewhere`).
+- Placements stay inside the caller's `Scope`: a realm's own staff place within their realm, vendor
+  staff (D-104) across realms. Employee IDs stay unique only in the realm of the home site, so a
+  placement across realms can meet the same number there.
+- Reports stay per site. No vendor-wide recap (TAQ-33). Two sites on one day are one guard-day at
+  each.
+- Removing a placement does what moving does (D-102). Both are refused with `409 guard_on_duty` while
+  the guard is on a shift at the site being left.
+- A removal never refuses a clock-in (with its selfie), a clock-out or an SOS from that site's
+  tablet: `guard_sites.ended_at` remembers the site. Other queued records stay refused until the guard
+  is placed again, within the 7-day limit.
+- `POST` and `PUT /guards` take `site_ids`, so a move that keeps the old site is one request and loses
+  no shift.
+
+### D-104 - Vendor staff see every client (TAQ-25, design PR 4)
+- **Date:** 2026-12-08 · **Status:** Accepted. No migration.
+- Owner choices of `docs/design-taq-25-multi-client.md` section 8: C(2) `admin`, `supervisor` and `hr` of the vendor realm see every
+  client, narrowed per person by `sites`; B(2) hide employee IDs from client users; I(2) OTP for client users; H(2) new clients live
+  inside the vendor realm (changes PRD OQ-6 / FR-AUTH-06; existing realms stay); A, D, E, F, G as recommended. B and I are built in
+  design PR 5.
+- `Scope` has `AllRealms`, set only for staff of a usable `VENDOR_REALM` without a `client_org` claim. It takes effect with the
+  deploy on any install that already has `VENDOR_REALM` set.
+- A tablet is assigned only to a site of its own realm (409 `device_realm_mismatch`). Another realm's tablets without a site are for
+  vendor admins not limited by `sites`.
+- Push: from another realm only vendor staff are admitted to a site's audience, never a snapshot that names a client (closes the note
+  in D-098). Events without a site reach unlimited vendor staff.
+- A vendor admin naming a client with its own realm creates the site there. Employee IDs are unique in the realm of the guard's site.
+  Staff who see both sites may move a guard between clients (choice G).
+- The export log belongs to the site (site's realm, listed by site) and its actor is `realm/username`. An unlimited vendor admin
+  reads the audit log of every realm; vendor changes to another realm's site are logged under the vendor realm.
+- Found while building: the scorecard grouped sites without a client by "no client" alone; with several realms in scope it now also
+  groups them by realm.
+
+### D-105 - Proprietary licence, source-available
+- **Date:** 2026-12-08 · **Status:** Accepted (owner); the wording is a draft for a lawyer to check
+- The repository is public but not open source: [LICENSE](LICENSE) reserves all rights (English governs, Indonesian
+  translation, law of the Republic of Indonesia). Using, deploying or copying needs prior written permission.
+- `web/package.json` says `"license": "UNLICENSED"` and stays `private`; `mobile/pubspec.yaml` stays `publish_to: 'none'`.
+- Third-party components keep their own licences and notices. A new dependency under GPL or AGPL must not be linked into
+  the API/signer/verifier binaries, the web bundle or the tablet app.
+- `install.sh` is unchanged: it checks no licence, permission is a matter of agreement.
+
+### D-106 - Web: Night Watch · Graphite brand (v1.1) as a per-route example on Today and Patrol
+- **Brand.** The brand moves to "Night Watch · Graphite" v1.1 (design repo `garda-design`: `brand.html`, `garda-tokens.css`): gray neutrals from the logo's Garda Slate `#353F51` with the blue pulled back, no accent colour (white on dark / graphite on light marks active and live), colour only for status, red `#D92D30` with white text for the SOS "Acknowledge", every corner sharp, a 55 degree cut on the one filled main action, Archivo for UI and headings, IBM Plex Mono for figures.
+- **Example scope, not a full switch.** `src/lib/graphite.ts` lists the routes that use it (`/`, `/patrol`); `useGraphite()` in the Layout puts `theme-graphite` on `<html>` on those routes, so modals and popovers follow. `.theme-graphite` and `.dark .theme-graphite` in `src/index.css` re-declare the same token names as Buku Jaga, so components need no class changes; every other page keeps Buku Jaga. `tokens.test.ts` checks both Graphite themes against the same contrast table.
+- **Shape and type.** Tailwind `borderRadius` and the `ink-*` shell colours read CSS variables (`--r-*`, `--ink-*`) whose defaults are the old values; Graphite sets the radii to 0 and the shell to graphite. Archivo is self-hosted as one latin variable file (`src/assets/fonts`, OFL), loaded by `@font-face`, used only inside `.theme-graphite`; the Plex-only import rule (TAQ-44) is unchanged.
+- **Page details.** On Graphite routes: the sidebar shows the GARDA wordmark (`public/brand/garda-wordmark-frost.png`, from the brand repo) and a white active bar; each open SOS is a card docked above the page, built the same as the brand prototype: siren tile with a pulsing ring, "SOS · site", who and when, a running timer ("belum ditanggapi"), sound/notification icon buttons on the first card, an outlined "Buka peta" and the red cut-corner Acknowledge; its background is a red fade from the left over the 55 degree cut texture (an SVG tile). That fade is the one gradient in the app: `flat.test.tsx` and `tokens.test.ts` now allow it only inside `.sos-graphite`, and Buku Jaga pages keep the flat banner (TAQ-47); checkpoint progress is the Patrol Line (55 degree parallelogram nodes, on-time neutral, late/overdue/missed in status colours, the next checkpoint outlined); avatars use one neutral tone.
+- **Today is compact.** For busy admins the page carries less text: a one-line title ("Hari ini" + date; no greeting, the site is in the picker), the setup step and the push hint as one-line strips with outlined buttons (the SOS Acknowledge stays the only filled button), action rows on one line, totals without their explanatory sentence, patrol cards as name · route, the Patrol Line and "3/6 · next", on-duty rows as name, clock-in time and status, recent incidents as type · location and severity, and a shorter weekly chart.
+- **Next.** Roll out page by page by adding routes to `GRAPHITE_ROUTES`; when all pages are in, fold the Graphite values into `:root`/`.dark`, remove the scope and update `web/DESIGN.md`.

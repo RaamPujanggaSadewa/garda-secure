@@ -64,7 +64,10 @@ export interface Guard {
   keycloak_user_id?: string
   name: string
   employee_id?: string
+  /** Home site, which manages the guard; absent when it is outside the caller's view. */
   site_id?: string
+  /** Every site in view where the guard works, the home site first (TAQ-30). */
+  site_ids?: string[]
   role: GuardRole
   has_pin: boolean
   status: ActiveStatus
@@ -79,6 +82,8 @@ export interface GuardInput {
   role: GuardRole
   status: ActiveStatus
   keycloak_user_id?: string | null
+  /** Extra locations, saved with the rest; omitted leaves them as they are. */
+  site_ids?: string[]
 }
 
 export type DeviceStatus = 'pending' | 'active' | 'revoked'
@@ -116,6 +121,8 @@ export interface ShiftTemplate {
   active: boolean
   created_at: string
   updated_at: string
+  /** Upcoming dates without a shift because the guard has another one then. */
+  skipped_days?: string[]
 }
 
 export interface ShiftTemplateInput {
@@ -132,6 +139,8 @@ export interface ShiftTemplateInput {
 export interface ShiftTemplateResult {
   template: ShiftTemplate
   generated_shifts: number
+  /** Days left out because the guard has another shift then. */
+  skipped_shifts: number
 }
 
 export interface Shift {

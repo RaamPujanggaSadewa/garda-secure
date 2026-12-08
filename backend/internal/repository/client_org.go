@@ -245,6 +245,9 @@ func SiteHasRecords(ctx context.Context, db DBTX, siteID string) (bool, error) {
 		var used bool
 		// #nosec G202 -- the identifier is quoted and comes from the catalog
 		q := `SELECT EXISTS (SELECT 1 FROM ` + pgx.Identifier{table}.Sanitize() + ` WHERE site_id = $1)`
+		if table == "guard_sites" { // an ended placement is not a record of the site
+			q = `SELECT EXISTS (SELECT 1 FROM guard_sites WHERE site_id = $1 AND ended_at IS NULL)`
+		}
 		if err := db.QueryRow(ctx, q, siteID).Scan(&used); err != nil {
 			return false, fmt.Errorf("SiteHasRecords %s: %w", table, err)
 		}

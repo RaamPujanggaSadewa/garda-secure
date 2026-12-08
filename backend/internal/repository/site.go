@@ -26,8 +26,9 @@ func scanSiteRows(rows pgx.Rows) (model.Site, error) { return scanSite(rows) }
 func ListSites(ctx context.Context, db DBTX, scope model.Scope, includeInactive bool) ([]model.Site, error) {
 	rows, err := db.Query(ctx,
 		`SELECT `+siteColumns+` FROM sites
-		 WHERE keycloak_realm = $1 AND ($2 OR active) AND (NOT $3 OR id = ANY($4::uuid[])) ORDER BY name`,
-		scope.Realm, includeInactive, scope.Limited, scope.Sites)
+		 WHERE keycloak_realm IS NOT NULL AND ($5 OR keycloak_realm = $1)
+		   AND ($2 OR active) AND (NOT $3 OR id = ANY($4::uuid[])) ORDER BY name`,
+		scope.Realm, includeInactive, scope.Limited, scope.Sites, scope.AllRealms)
 	if err != nil {
 		return nil, fmt.Errorf("ListSites: %w", err)
 	}
