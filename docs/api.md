@@ -218,10 +218,10 @@ check). Responses always contain the full effective config.
 | Method | Path | Roles | Body / notes |
 |---|---|---|---|
 | GET | `/incidents?site_id=&from=&to=&type=&severity=&status=&limit=&offset=` | admin, supervisor, client | paged (see *Paged lists*). `type`/`severity` match the **effective** values |
-| GET | `/incidents/:id` | same | `{incident, guard_name, amendments[], photos:[{key, url?, uploaded}]}` |
+| GET | `/incidents/:id` | same | `{incident, guard_name, amendments[], photos:[{key, url?, uploaded}]}`; `photos` and the PDF leave out stored keys that are not incident photos of the site |
 | GET | `/incidents/:id/pdf` | same | printable PDF: effective values with the filed originals of amended fields, GPS, amendment history, photos (scaled; "not available" when not uploaded) |
 | GET | `/incidents/:id/chain` | same | chain check of the incident and its amendments, see [Record chain check](#record-chain-check) |
-| POST | `/incidents` | field | `{id?, type, severity: low\|medium\|high\|critical, description?, location?, photo_object_keys[≤5], occurred_at?, gps_lat?, gps_lng?}` — GPS both or none, lat −90..90, lng −180..180 (400 `invalid_gps`). Stages `incident_filed` (every incident) and, for high/critical, `incident_high` |
+| POST | `/incidents` | field | `{id?, type, severity: low\|medium\|high\|critical, description?, location?, photo_object_keys[≤5], occurred_at?, gps_lat?, gps_lng?}` — `photo_object_keys` must be `incident` photos of the tablet's site (400 `invalid_object_key`). GPS both or none, lat −90..90, lng −180..180 (400 `invalid_gps`). Stages `incident_filed` (every incident) and, for high/critical, `incident_high` |
 | PUT | `/incidents/:id/status` | admin, supervisor | `{status: open\|in_progress\|resolved}` |
 | POST | `/incidents/:id/amendments` | admin, supervisor | `{changes:{type?,severity?,description?,location?}, reason}` — original stays immutable |
 | GET | `/sos?site_id=&unack_only=true&limit=&offset=` | admin, supervisor | paged |
@@ -338,7 +338,7 @@ Per-realm administration — `admin`:
 | DELETE | `/notifications/rules/:id` | |
 | GET | `/notifications/log?site_id=&status=queued\|sent\|failed&limit=` | |
 | POST | `/notifications/log/:id/retry` | failed deliveries only; queues **one** more attempt |
-| GET | `/audit?from=&to=&actor=&resource_type=&resource_id=&limit=&offset=` | audit log of the caller's realm, newest first → `{rows, limit, offset, has_more}`. `from`/`to`: RFC 3339 or `YYYY-MM-DD` (UTC, `to` inclusive); `actor`: username or guard ID; `resource_type`: e.g. `guards`, `patrol` (matches `patrol.routes`, `patrol.sessions`), `attendance.shifts`; `limit` ≤ 500 (default 100) |
+| GET | `/audit?from=&to=&actor=&resource_type=&resource_id=&limit=&offset=` | audit log of the caller's realm, newest first → `{rows, limit, offset, has_more}`. 403 `audit_site_limited` for a user limited to some sites (`sites` claim): rows have no site. `from`/`to`: RFC 3339 or `YYYY-MM-DD` (UTC, `to` inclusive); `actor`: username or guard ID; `resource_type`: e.g. `guards`, `patrol` (matches `patrol.routes`, `patrol.sessions`), `attendance.shifts`; `limit` ≤ 500 (default 100) |
 
 | GET | `/flags?site_id=&guard_id=&from=&to=&flag=&reviewed=&limit=&offset=` | `admin`, `supervisor` (TAQ-21). Plausibility flags of attendance, scans, patrol sessions, incidents, SOS, defects and visitors of the caller's visible sites, newest event first, one row per flag → `{rows, limit, offset, has_more}`. `from` and `to` are required (as for `/audit`; at most 92 days apart); `reviewed=true|false`; `limit` ≤ 200 (default 50), `offset` ≤ 5000; `qr_unsigned` is listed only with `flag=qr_unsigned`. 404 for a `site_id` of another realm; 400 `range_required`, `range_too_long`, `invalid_guard_id`, `invalid_reviewed`, `invalid_offset`, `invalid_time` |
 | POST | `/flags/review` | `admin`, `supervisor`. `{kind, record_id, flag, note?}` (kind: `attendance`, `scan`, `session`, `incident`, `sos`, `defect`, `visitor`; note ≤ 500 chars) → 200 flag row with `reviewed_by`, `reviewed_at`, `note` and `already_reviewed` (false when this call created the mark, true when the first review was kept). Stored in `flag_reviews`; the record is not modified. 404 when the record does not carry that flag or belongs to another realm; 400 `invalid_flag_kind`, `invalid_record_id` |

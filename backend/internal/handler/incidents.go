@@ -103,7 +103,7 @@ func (h *Handler) getIncident(c *fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{
 		"incident": inc, "guard_name": guardName, "amendments": amendments,
-		"photos": h.photos(c.Context(), inc.PhotoObjectKeys...),
+		"photos": h.photos(c.Context(), service.IncidentKeys(inc.PhotoObjectKeys, inc.SiteID)...),
 	})
 }
 
@@ -154,7 +154,7 @@ func (h *Handler) createIncident(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
-	if err := service.CheckObjectKeys(b.PhotoObjectKeys, site.ID); err != nil {
+	if err := service.CheckIncidentKeys(b.PhotoObjectKeys, site.ID); err != nil {
 		return h.fail(c, err)
 	}
 	at, err := service.ClientTime(b.OccurredAt)
