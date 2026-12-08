@@ -150,7 +150,7 @@ func TestShiftTemplatesNeverOverlap(t *testing.T) {
 	if res.obj()["skipped_shifts"] != float64(2) {
 		t.Fatalf("skipped_shifts after edit = %v", res.obj()["skipped_shifts"])
 	}
-	if _, err := service.GenerateAllShifts(ctx, e.pool); err != nil {
+	if _, _, err := service.GenerateAllShifts(ctx, e.pool); err != nil {
 		t.Fatalf("generator: %v", err)
 	}
 	if n := r.count(`SELECT count(*) FROM shifts a JOIN shifts b ON b.guard_id = a.guard_id AND b.id > a.id
@@ -183,7 +183,7 @@ func TestGuardMoveClosesTheOldRoster(t *testing.T) {
 		t.Fatal("past shift must stay")
 	}
 	e.expect(r.template(b, g, "08:00", "16:00", today, everyDay...), 201, "same hours at B")
-	if _, err := service.GenerateAllShifts(ctx, e.pool); err != nil {
+	if _, _, err := service.GenerateAllShifts(ctx, e.pool); err != nil {
 		t.Fatalf("generator: %v", err)
 	}
 }
@@ -212,7 +212,11 @@ func TestShiftOverlapMigration(t *testing.T) {
 		INSERT INTO sites (id, name) VALUES ('00000000-0000-0000-0000-00000000000a', 'old'),
 		  ('00000000-0000-0000-0000-00000000000b', 'new');
 		INSERT INTO guards (id, name, role, site_id) VALUES
-		  ('00000000-0000-0000-0000-000000000001', 'moved', 'guard', '00000000-0000-0000-0000-00000000000b');
+		  ('00000000-0000-0000-0000-000000000001', 'moved', 'guard', '00000000-0000-0000-0000-00000000000b'),
+		  ('00000000-0000-0000-0000-000000000002', 'siteless', 'guard', NULL);
+		INSERT INTO shifts (guard_id, site_id, start_time, end_time)
+		  VALUES ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a',
+		    now() + interval '3 days', now() + interval '3 days 8 hours');
 		INSERT INTO shift_templates (guard_id, site_id, start_time, end_time, weekdays, valid_from)
 		  SELECT '00000000-0000-0000-0000-000000000001', id, '08:00', '16:00', '{1}', '2026-01-01' FROM sites;
 		INSERT INTO shifts (guard_id, site_id, start_time, end_time)
@@ -227,7 +231,7 @@ func TestShiftOverlapMigration(t *testing.T) {
 	for query, want := range map[string]int{
 		`SELECT count(*) FROM shift_templates WHERE active AND site_id::text LIKE '%a'`:    0,
 		`SELECT count(*) FROM shift_templates WHERE active AND site_id::text LIKE '%b'`:    1,
-		`SELECT count(*) FROM shifts WHERE site_id::text LIKE '%a' AND start_time > now()`: 0,
+		`SELECT count(*) FROM shifts WHERE site_id::text LIKE '%a' AND start_time > now()`: 1, // the siteless guard's
 		`SELECT count(*) FROM shifts WHERE site_id::text LIKE '%a' AND start_time < now()`: 1,
 		`SELECT count(*) FROM shifts WHERE site_id::text LIKE '%b'`:                        2,
 	} {
@@ -235,7 +239,109 @@ func TestShiftOverlapMigration(t *testing.T) {
 			t.Errorf("%s = %d, want %d", query, n, want)
 		}
 	}
+	for query, want := range map[string]int{
+		`SELECT count(*) FROM roster_cleanup WHERE kind = 'shift'`:    1,
+		`SELECT count(*) FROM roster_cleanup WHERE kind = 'template'`: 1,
+	} {
+		if n := r.count(query); n != want {
+			t.Errorf("%s = %d, want %d", query, n, want)
+		}
+	}
 	if err := m.Migrate(18); err != nil {
 		t.Fatalf("down: %v", err)
+	}
+	// The runbook's restore statements work, and the record of them survives the down script.
+	for _, q := range []string{
+		`INSERT INTO shifts SELECT (jsonb_populate_record(NULL::shifts, data)).* FROM roster_cleanup WHERE kind = 'shift'`,
+		`UPDATE shift_templates SET active = true WHERE id IN (SELECT (data->>'id')::uuid FROM roster_cleanup WHERE kind = 'template')`,
+	} {
+		if tag, err := pool.Exec(ctx, q); err != nil || tag.RowsAffected() != 1 {
+			t.Fatalf("%s: %v %v", q, tag, err)
+		}
+	}
+	if err := m.Migrate(19); err != nil {
+		t.Fatalf("up again: %v", err)
+	}
+}
+
+// A one-off beyond the generated days must not silently take a template day:
+// within them the same request is refused too.
+func TestOneOffBeyondTheHorizonRespectsTemplates(t *testing.T) {
+	e := newEnv(t)
+	r := roster{e, e.web(realm2, "rh-admin", "admin")}
+	site := r.site("RH one", "Asia/Jakarta")
+	g := r.guard("RH guard", site)
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.expect(r.template(site, g, "08:00", "16:00", time.Now().In(loc).Format("2006-01-02"), everyDay...), 201, "daily")
+	d := time.Now().In(loc).AddDate(0, 0, 20)
+	at := func(hour int) time.Time { return time.Date(d.Year(), d.Month(), d.Day(), hour, 0, 0, 0, loc) }
+
+	r.overlap(r.shift(site, g, at(10), at(11)), "inside a template day 20 days ahead")
+	free := e.expect(r.shift(site, g, at(17), at(19)), 201, "after it").str("id")
+	r.overlap(r.do("PUT", "/api/v1/shifts/"+free, r.admin, "", map[string]any{
+		"start_time": rfc(at(15)), "end_time": rfc(at(19))}), "moved into the template day")
+}
+
+// A template day that gets no shift is shown on the template, whether a one-off
+// caused it or two templates from before the rule.
+func TestSkippedTemplateDaysAreVisible(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	r := roster{e, e.web(realm2, "rk-admin", "admin")}
+	site := r.site("RK one", "Asia/Jakarta")
+	g := r.guard("RK guard", site)
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	today := time.Now().In(loc).Format("2006-01-02")
+	d := time.Now().In(loc).AddDate(0, 0, 3)
+	start := time.Date(d.Year(), d.Month(), d.Day(), 9, 0, 0, 0, loc)
+	e.expect(r.shift(site, g, start, start.Add(time.Hour)), 201, "one-off")
+	e.expect(r.template(site, g, "08:00", "16:00", today, everyDay...), 201, "daily")
+
+	skipped := func(startTime string) []string {
+		t.Helper()
+		res := e.expect(r.do("GET", "/api/v1/shift-templates?site_id="+site, r.admin, "", nil), 200, "templates")
+		for _, v := range res.list() {
+			tpl := v.(map[string]any)
+			if tpl["start_time"] != startTime {
+				continue
+			}
+			out := []string{}
+			days, _ := tpl["skipped_days"].([]any)
+			for _, day := range days {
+				out = append(out, day.(string))
+			}
+			return out
+		}
+		t.Fatalf("no template at %s: %s", startTime, res.raw)
+		return nil
+	}
+	if got := skipped("08:00"); len(got) != 1 || got[0] != d.Format("2006-01-02") {
+		t.Fatalf("skipped_days = %v", got)
+	}
+
+	// A handover overlap entered before the rule: the later template stops generating.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO shift_templates (guard_id, site_id, start_time, end_time, weekdays, valid_from, created_at)
+		VALUES ($1, $2, '15:00', '22:00', '{1,2,3,4,5,6,7}', $3, now() + interval '1 minute')`, g, site, today); err != nil {
+		t.Fatal(err)
+	}
+	_, left, err := service.GenerateAllShifts(ctx, e.pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, s := range left {
+		found = found || (s.SiteID == site && s.GuardID == g && s.Days > 10)
+	}
+	if !found {
+		t.Fatalf("generator does not report the skipped template: %+v", left)
+	}
+	if got := skipped("15:00"); len(got) < 10 {
+		t.Fatalf("old overlapping template shows %d skipped days", len(got))
 	}
 }

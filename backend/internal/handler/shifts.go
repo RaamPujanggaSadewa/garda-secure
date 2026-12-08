@@ -50,6 +50,13 @@ func (h *Handler) listTemplates(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
+	if site.Active {
+		for i := range out {
+			if out[i].SkippedDays, err = service.SkippedDays(c.Context(), h.DB, out[i], site.Location()); err != nil {
+				return h.fail(c, err)
+			}
+		}
+	}
 	return c.JSON(out)
 }
 
@@ -238,6 +245,9 @@ func (h *Handler) createShift(c *fiber.Ctx) error {
 		if err := siteClientOpen(c.Context(), tx, site.ID); err != nil {
 			return err
 		}
+		if err := service.CheckOneOffClash(c.Context(), tx, b.GuardID, b.StartTime, b.EndTime); err != nil {
+			return err
+		}
 		var err error
 		s, err = repository.CreateShift(c.Context(), tx, b.GuardID, site.ID, b.StartTime.UTC(), b.EndTime.UTC())
 		return overlapError(err)
@@ -285,6 +295,9 @@ func (h *Handler) updateShift(c *fiber.Ctx) error {
 	var out *model.Shift
 	err = pgx.BeginFunc(c.Context(), h.DB, func(tx pgx.Tx) error {
 		if err := siteClientOpen(c.Context(), tx, s.SiteID); err != nil {
+			return err
+		}
+		if err := service.CheckOneOffClash(c.Context(), tx, b.GuardID, b.StartTime, b.EndTime); err != nil {
 			return err
 		}
 		var err error

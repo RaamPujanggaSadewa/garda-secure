@@ -1111,16 +1111,40 @@ machine-specific settings belong in `.env`.
      Only the grouping of sites under client companies and the scorecard targets are lost.
   5. Deploy the old tag.
 
-* **Overlapping shifts from before migration 019** stay until someone edits them. List them:
+  The dump restore (§5) stays what it is for: lost or damaged data, with the loss accepted.
+
+**Upgrading to migration 019 (shifts never overlap).** Take a backup first (`deploy.sh` does;
+`make up` does not).
+
+* It removes the future shifts without attendance, and switches off the templates, that guards moved
+  earlier still had at their old location. Each is kept in `roster_cleanup`:
+  ```sql
+  SELECT id, kind, data->>'guard_id' AS guard, data->>'site_id' AS site, data->>'start_time' AS start FROM roster_cleanup;
+  ```
+  Moved by mistake, or about to move back? Move the guard back first, then put them back
+  (add `AND data->>'guard_id' = '<guard>'`):
+  ```sql
+  INSERT INTO shifts SELECT (jsonb_populate_record(NULL::shifts, data)).* FROM roster_cleanup WHERE kind = 'shift';
+  UPDATE shift_templates SET active = true WHERE id IN (SELECT (data->>'id')::uuid FROM roster_cleanup WHERE kind = 'template');
+  ```
+* **Overlapping shifts** that already exist stay until someone edits them:
   ```sql
   SELECT a.guard_id, a.id, a.site_id, a.start_time, b.id AS other, b.site_id AS other_site, b.start_time AS other_start
   FROM shifts a JOIN shifts b ON b.guard_id = a.guard_id AND b.id > a.id
     AND b.start_time < a.end_time AND a.start_time < b.end_time
   WHERE a.end_time > now();
   ```
-  Down script 019 only drops the rule (version 18); it loses nothing.
-
-  The dump restore (§5) stays what it is for: lost or damaged data, with the loss accepted.
+* **Overlapping templates** (also two at one location, such as a handover hour or a double entry)
+  stop getting shifts on the days they collide: the template created first wins. Check every guard
+  with more than one, then look at *Schedules > patterns* (a warning lists the skipped days) or at
+  `template days without a shift` in the API worker log:
+  ```sql
+  SELECT t.guard_id, t.site_id, t.id, t.start_time, t.end_time, t.weekdays, t.valid_from, t.valid_until
+  FROM shift_templates t WHERE t.active AND t.guard_id IN
+    (SELECT guard_id FROM shift_templates WHERE active GROUP BY guard_id HAVING count(*) > 1)
+  ORDER BY t.guard_id, t.created_at;
+  ```
+* Rolling back: down script 019 drops only the rule. `roster_cleanup` stays.
 
 **Step 0 — who would see more on older code.** Older releases ignore `client_org`, and a
 user without a `sites` attribute sees the whole realm. Skip this only if `VENDOR_REALM` was

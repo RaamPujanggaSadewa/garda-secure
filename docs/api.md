@@ -214,7 +214,9 @@ check). Responses always contain the full effective config.
 
 A guard never has two shifts at the same time, over all sites (TAQ-30, migration 019): `[start, end)`
 compared as instants, so back-to-back shifts are fine. `shift_overlap` never names the other shift.
-A template day that falls on another shift of the guard is not generated (`skipped_shifts`).
+A template day that falls on another shift of the guard is not generated (`skipped_shifts`), and
+`GET /shift-templates` lists such upcoming dates in `skipped_days`. A one-off shift on a day an
+active template generates only later is refused with `shift_overlap` too.
 
 ## Attendance
 

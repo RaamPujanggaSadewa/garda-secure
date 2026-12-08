@@ -27,12 +27,19 @@ instant the previous one ends. Travel time between sites is not modelled.
   two parallel requests cannot both pass. An exclusion constraint was not used: it cannot be added
   while old data already overlaps.
 - Existing overlaps stay as they are (runbook query to list them). Editing such a shift must resolve it.
-- API: a one-off shift answers `409 shift_overlap`. A template that collides with another active
-  template of the guard answers the same. A template occurrence that collides with a one-off shift is
-  skipped and counted in `skipped_shifts`: the one-off is the deliberate exception.
+- API: a one-off shift answers `409 shift_overlap`, also when it falls on a day an active template
+  will only generate after the 14-day horizon. A template that collides with another active template
+  of the guard answers the same. A template occurrence that collides with a one-off shift is skipped
+  and counted in `skipped_shifts`: the one-off is the deliberate exception.
+- A template day without a shift is never silent: the template list carries `skipped_days` (the web
+  warns on the pattern) and the worker logs it. This also covers templates that overlapped before
+  the rule.
+- The refusal never says **where** the other shift is. An admin limited to some sites can still learn
+  **when** a guard is busy elsewhere, by trying times or reading `skipped_days`: that follows from
+  refusing overlaps at all. Client users cannot.
 - Moving a guard now deactivates their templates and removes their future shifts without attendance
   at the site they leave. Migration 019 does the same once for leftovers of earlier moves, which would
-  otherwise block the new roster.
+  otherwise block the new roster, and keeps what it removed in `roster_cleanup` (runbook).
 
 ## 3. Tablets, PIN, offline, old app versions
 
@@ -55,7 +62,8 @@ instant the previous one ends. Travel time between sites is not modelled.
   site as the guard's `site_id`.
 - Placements need both sites in the caller's `Scope`, so they stay within one realm. Placing across
   realms waits for TAQ-25 PR 4. Replacing the set never touches sites the caller cannot see.
-- `409 shift_overlap` says only that the guard is busy, never where or when. Only admins can trigger it.
+- `409 shift_overlap` never says where the other shift is; an admin can infer when (§2). Only admins
+  can trigger it.
 - Client users in the vendor realm are `client-readonly` and cannot call `/guards`. They see the name
   and employee ID of a guard on their own site's records, as today.
 

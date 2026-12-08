@@ -160,25 +160,36 @@ func InsertGeneratedShift(ctx context.Context, db DBTX, templateID, guardID, sit
 	return tag.RowsAffected() > 0, nil
 }
 
-// BusyWithoutTemplate reports whether the guard has a shift in [start, end)
-// that does not come from the template.
-func BusyWithoutTemplate(ctx context.Context, db DBTX, guardID, templateID string, start, end time.Time) (bool, error) {
-	var busy bool
-	err := db.QueryRow(ctx, `
-		SELECT EXISTS (SELECT 1 FROM shifts WHERE guard_id = $1 AND template_id IS DISTINCT FROM $2::uuid
-		  AND start_time < $4 AND end_time > $3)`, guardID, templateID, start, end).Scan(&busy)
-	if err != nil {
-		return false, fmt.Errorf("BusyWithoutTemplate: %w", err)
+// LockRoster holds the guard's roster lock (migration 019) until commit.
+func LockRoster(ctx context.Context, db DBTX, guardID string) error {
+	if _, err := db.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('shift:' || $1::text, 0))`, guardID); err != nil {
+		return fmt.Errorf("LockRoster: %w", err)
 	}
-	return busy, nil
+	return nil
+}
+
+// SkippedStarts returns which of the occurrences [starts[i], ends[i]) of a
+// template have no shift of it while the guard has another one then.
+func SkippedStarts(ctx context.Context, db DBTX, guardID, templateID string, starts, ends []time.Time) ([]time.Time, error) {
+	rows, err := db.Query(ctx, `
+		SELECT o.s FROM unnest($3::timestamptz[], $4::timestamptz[]) AS o(s, e)
+		WHERE NOT EXISTS (SELECT 1 FROM shifts WHERE template_id = $2 AND start_time = o.s)
+		  AND EXISTS (SELECT 1 FROM shifts WHERE guard_id = $1 AND template_id IS DISTINCT FROM $2::uuid
+		    AND start_time < o.e AND end_time > o.s)
+		ORDER BY o.s`, guardID, templateID, starts, ends)
+	if err != nil {
+		return nil, fmt.Errorf("SkippedStarts: %w", err)
+	}
+	return collect(rows, func(r pgx.Rows) (time.Time, error) {
+		var t time.Time
+		err := r.Scan(&t)
+		return t, err
+	})
 }
 
 // ListGuardTemplates returns the guard's templates that generate shifts, at
-// any site, and holds the guard's roster lock (migration 019) until commit.
+// any site.
 func ListGuardTemplates(ctx context.Context, db DBTX, guardID string) ([]model.ShiftTemplate, error) {
-	if _, err := db.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('shift:' || $1::text, 0))`, guardID); err != nil {
-		return nil, fmt.Errorf("ListGuardTemplates: %w", err)
-	}
 	rows, err := db.Query(ctx, `SELECT `+templateColumns+` FROM shift_templates
 		WHERE guard_id = $1 AND active AND site_id IN (SELECT id FROM sites WHERE active)`, guardID)
 	if err != nil {
