@@ -1,0 +1,153 @@
+GARDA (garda-secure) - Proprietary Source-Available Notice
+Copyright (c) 2026 mikbalt. All rights reserved.
+
+This is not an open-source licence. The source is published so that it can be
+read; publishing it does not give anyone the right to use it.
+
+English is the governing language. The Indonesian text below is a translation
+provided for convenience (teks Bahasa Indonesia ada di bawah).
+
+=============================================================================
+ENGLISH (governing text)
+=============================================================================
+
+1. Scope
+   "Work" means the source code, object code, scripts, configuration,
+   documentation, designs and other material in this repository, and anything
+   built from them, except Third-Party Components (section 5).
+   "Copyright Holder" means the holder named in the copyright line above.
+
+2. No licence is granted
+   All rights are reserved. Without the prior written permission of the
+   Copyright Holder, you have no right to, and must not:
+   a. use or run the Work;
+   b. copy or reproduce it;
+   c. modify, adapt, translate or create derivative works of it;
+   d. merge it with other software or material;
+   e. publish or distribute it;
+   f. sublicense it;
+   g. sell, rent, lease or otherwise commercialise it;
+   h. host it or offer it as a service to others;
+   i. deploy or install it; or
+   j. use any of the code or documentation to train, fine-tune or evaluate
+      machine-learning or artificial-intelligence models, or include it in a
+      dataset for that purpose.
+   No permission is implied by the Work being publicly accessible, by silence,
+   or by conduct.
+
+3. Viewing on GitHub
+   The only exception is what the GitHub Terms of Service require for a public
+   repository: other GitHub users may view it, and fork it, through GitHub's
+   own functionality. That gives no right to do anything in section 2 outside
+   that functionality.
+
+4. No patent or trademark licence
+   No licence is granted, expressly or by implication, under any patent, or to
+   any trademark, service mark, trade name, product name or logo, including
+   "GARDA" and "SecurePatrol".
+
+5. Third-party components
+   Third-party libraries, fonts, container images and other material that are
+   included with, referenced by or built into the Work keep their own licences
+   and copyright notices. This notice does not relicense, restrict or replace
+   them. Examples are the fonts under backend/internal/export/fonts/ and
+   mobile/assets/fonts/, each with its licence file beside it.
+
+6. No warranty
+   The Work is provided "as is", without warranty of any kind, express or
+   implied, including any warranty of merchantability, fitness for a
+   particular purpose, accuracy, security or non-infringement.
+
+7. Limitation of liability
+   To the maximum extent permitted by law, the Copyright Holder is not liable
+   for any claim, damage, loss or other liability, whether direct, indirect,
+   incidental, special or consequential, arising from or in connection with
+   the Work or any access to or use of it, even if told that such damage was
+   possible.
+
+8. Permission requests and separate agreements
+   Requests for permission must be made to the Copyright Holder. Permission is
+   valid only if given in writing. A written agreement signed or accepted by
+   the Copyright Holder prevails over this notice to the extent it says so.
+
+9. Governing law
+   This notice is governed by the laws of the Republic of Indonesia. Nothing in
+   it limits a right that applicable law does not allow to be limited.
+
+=============================================================================
+BAHASA INDONESIA (terjemahan; teks bahasa Inggris yang berlaku)
+=============================================================================
+
+Ini bukan lisensi sumber terbuka (open source). Kode sumber dipublikasikan agar
+dapat dibaca; publikasi tersebut tidak memberi siapa pun hak untuk
+menggunakannya. Jika terdapat perbedaan antara teks bahasa Inggris dan
+terjemahan ini, teks bahasa Inggris yang berlaku.
+
+1. Ruang lingkup
+   "Karya" berarti kode sumber, kode objek, skrip, konfigurasi, dokumentasi,
+   desain, dan materi lain dalam repositori ini, serta apa pun yang dibangun
+   darinya, kecuali Komponen Pihak Ketiga (bagian 5).
+   "Pemegang Hak Cipta" berarti pemegang yang disebut pada baris hak cipta di
+   atas.
+
+2. Tidak ada lisensi yang diberikan
+   Seluruh hak dilindungi. Tanpa izin tertulis terlebih dahulu dari Pemegang
+   Hak Cipta, Anda tidak berhak, dan dilarang:
+   a. menggunakan atau menjalankan Karya;
+   b. menyalin atau memperbanyaknya;
+   c. mengubah, mengadaptasi, menerjemahkan, atau membuat karya turunan
+      darinya;
+   d. menggabungkannya dengan perangkat lunak atau materi lain;
+   e. memublikasikan atau mendistribusikannya;
+   f. memberikan sublisensi atasnya;
+   g. menjual, menyewakan, atau mengomersialkannya dengan cara lain;
+   h. meng-hosting-nya atau menawarkannya sebagai layanan kepada pihak lain;
+   i. men-deploy atau memasangnya; atau
+   j. menggunakan kode atau dokumentasi apa pun untuk melatih, menyetel ulang
+      (fine-tuning), atau mengevaluasi model pembelajaran mesin atau kecerdasan
+      artifisial, atau memasukkannya ke dalam kumpulan data untuk tujuan
+      tersebut.
+   Tidak ada izin yang tersirat karena Karya dapat diakses publik, karena diam,
+   atau karena tindakan.
+
+3. Melihat di GitHub
+   Satu-satunya pengecualian adalah apa yang diwajibkan oleh Ketentuan Layanan
+   GitHub untuk repositori publik: pengguna GitHub lain dapat melihat dan
+   melakukan fork melalui fungsi GitHub sendiri. Hal itu tidak memberi hak untuk
+   melakukan apa pun dalam bagian 2 di luar fungsi tersebut.
+
+4. Tidak ada lisensi paten atau merek
+   Tidak ada lisensi yang diberikan, baik secara tegas maupun tersirat, atas
+   paten apa pun, atau atas merek dagang, merek jasa, nama dagang, nama produk,
+   atau logo apa pun, termasuk "GARDA" dan "SecurePatrol".
+
+5. Komponen pihak ketiga
+   Pustaka, fon, image kontainer, dan materi lain milik pihak ketiga yang
+   disertakan dalam, dirujuk oleh, atau dibangun ke dalam Karya tetap tunduk
+   pada lisensi dan pemberitahuan hak ciptanya masing-masing. Pemberitahuan ini
+   tidak melisensikan ulang, membatasi, atau menggantikannya. Contohnya adalah
+   fon di backend/internal/export/fonts/ dan mobile/assets/fonts/, masing-masing
+   dengan berkas lisensi di sebelahnya.
+
+6. Tanpa jaminan
+   Karya disediakan "sebagaimana adanya", tanpa jaminan apa pun, tegas maupun
+   tersirat, termasuk jaminan kelayakan untuk diperdagangkan, kesesuaian untuk
+   tujuan tertentu, ketepatan, keamanan, atau tidak adanya pelanggaran hak.
+
+7. Batasan tanggung jawab
+   Sejauh diizinkan oleh hukum, Pemegang Hak Cipta tidak bertanggung jawab atas
+   klaim, kerusakan, kerugian, atau tanggung jawab lain, baik langsung, tidak
+   langsung, insidental, khusus, maupun konsekuensial, yang timbul dari atau
+   berkaitan dengan Karya atau akses atau penggunaannya, sekalipun telah
+   diberi tahu tentang kemungkinan kerugian tersebut.
+
+8. Permohonan izin dan perjanjian terpisah
+   Permohonan izin harus diajukan kepada Pemegang Hak Cipta. Izin hanya sah
+   jika diberikan secara tertulis. Perjanjian tertulis yang ditandatangani atau
+   diterima oleh Pemegang Hak Cipta didahulukan atas pemberitahuan ini sejauh
+   perjanjian itu menyatakannya.
+
+9. Hukum yang berlaku
+   Pemberitahuan ini diatur oleh hukum Negara Republik Indonesia. Tidak ada
+   ketentuan di dalamnya yang membatasi hak yang menurut hukum yang berlaku
+   tidak boleh dibatasi.

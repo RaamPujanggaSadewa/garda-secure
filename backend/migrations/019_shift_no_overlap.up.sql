@@ -27,11 +27,37 @@ CREATE TRIGGER shifts_no_overlap BEFORE INSERT OR UPDATE OF guard_id, start_time
 
 -- Leftovers of guards moved to another site before the move cleaned up: they
 -- would block the roster at the new site and flag the guard absent every day.
--- Past shifts and shifts with attendance stay.
-UPDATE shift_templates t SET active = false, updated_at = now()
-FROM guards g
-WHERE g.id = t.guard_id AND t.active AND g.site_id IS DISTINCT FROM t.site_id;
+-- Past shifts, shifts with attendance and guards without a site stay. What is
+-- removed or switched off is kept here (runbook: how to put it back). The rows
+-- are jsonb, so this is not another table that "uses" a site (TAQ-25).
+CREATE TABLE IF NOT EXISTS roster_cleanup (
+    id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    kind       text        NOT NULL,  -- shift | template
+    data       jsonb       NOT NULL,
+    removed_at timestamptz NOT NULL DEFAULT now()
+);
 
-DELETE FROM shifts s USING guards g
-WHERE g.id = s.guard_id AND g.site_id IS DISTINCT FROM s.site_id AND s.start_time > now()
-  AND NOT EXISTS (SELECT 1 FROM attendance_records a WHERE a.shift_id = s.id);
+WITH off AS (
+    UPDATE shift_templates t SET active = false, updated_at = now()
+    FROM guards g
+    WHERE g.id = t.guard_id AND t.active AND g.site_id <> t.site_id
+    RETURNING t.*
+)
+INSERT INTO roster_cleanup (kind, data) SELECT 'template', to_jsonb(off) FROM off;
+
+WITH gone AS (
+    DELETE FROM shifts s USING guards g
+    WHERE g.id = s.guard_id AND g.site_id <> s.site_id AND s.start_time > now()
+      AND NOT EXISTS (SELECT 1 FROM attendance_records a WHERE a.shift_id = s.id)
+    RETURNING s.*
+)
+INSERT INTO roster_cleanup (kind, data) SELECT 'shift', to_jsonb(gone) FROM gone;
+
+DO $$
+DECLARE n bigint;
+BEGIN
+    SELECT count(*) INTO n FROM roster_cleanup;
+    IF n > 0 THEN
+        RAISE WARNING 'migration 019 removed or switched off % roster rows of moved guards, see table roster_cleanup', n;
+    END IF;
+END $$;

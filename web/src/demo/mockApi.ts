@@ -313,7 +313,9 @@ on('POST', '/devices/:id/reset', ({ params }) => {
 })
 
 // Schedules
-on('GET', '/shift-templates', ({ query }) => w.templates.filter((t) => t.site_id === query.site_id))
+on('GET', '/shift-templates', ({ query }) =>
+  w.templates.filter((t) => t.site_id === query.site_id).map((t) => ({ ...t, skipped_days: skippedDays(t) })),
+)
 on('POST', '/shift-templates', ({ body }) => {
   const t = { id: uid(), active: true, created_at: iso(now()), updated_at: iso(now()), ...body } as World['templates'][0]
   assertNoClash(t)
@@ -357,6 +359,12 @@ function assertNoClash(t: World['templates'][0]) {
 function assertFree(s: { id?: string; guard_id: string; start_time: string; end_time: string }) {
   const busy = w.shifts.some((o) => o.id !== s.id && o.guard_id === s.guard_id && overlaps(Date.parse(s.start_time), Date.parse(s.end_time), o.start_time, o.end_time))
   if (busy) throw new HttpError(409, 'shift_overlap', 'the guard already has a shift at that time')
+}
+/** Dates a template gets no shift because the guard has another one then. */
+function skippedDays(t: World['templates'][0]): string[] {
+  return occurrences(t)
+    .filter(([start, end]) => !w.shifts.some((s) => s.template_id === t.id && s.start_time === iso(start)) && w.shifts.some((s) => s.template_id !== t.id && s.guard_id === t.guard_id && overlaps(start.getTime(), end.getTime(), s.start_time, s.end_time)))
+    .map(([start]) => new Date(start.getTime() + 7 * 3600_000).toISOString().slice(0, 10))
 }
 function generate(t: World['templates'][0]): { generated_shifts: number; skipped_shifts: number } {
   const res = { generated_shifts: 0, skipped_shifts: 0 }
