@@ -268,6 +268,17 @@ on('PATCH', '/sites/:id/deactivate', ({ params }) => {
 })
 on('PATCH', '/sites/:id/activate', ({ params }) => Object.assign(byId(w.sites, params.id), { active: true }))
 
+// Client companies: the demo is a vendor install with the feature enabled.
+on('GET', '/clients', () => w.clients ?? [])
+on('POST', '/clients', ({ body }) => {
+  const name = String(body.name ?? '').trim()
+  if (!name) throw bad('name_required', 'name is required')
+  if (w.clients?.some((c) => c.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, 'client_name_taken', 'a client company with this name already exists')
+  const c = { id: uid(), name, active: true, created_at: iso(now()) }
+  ;(w.clients ??= []).push(c)
+  return c
+})
+
 // Guards
 on('GET', '/guards', ({ query }) => w.guards.filter((g) => !query.site_id || g.site_id === query.site_id))
 on('GET', '/guards/:id', ({ params }) => byId(w.guards, params.id))

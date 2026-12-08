@@ -76,7 +76,7 @@ function DeviceModal({ device, onClose }: { device: Device; onClose: () => void 
 }
 
 /** One pending tablet with inline site selection and approval. */
-function PendingRow({ device, onReject }: { device: Device; onReject: () => void }) {
+export function PendingRow({ device, onReject }: { device: Device; onReject?: () => void }) {
   const { t, lang } = useI18n()
   const { sites, siteId: currentSite, site } = useSite()
   const qc = useQueryClient()
@@ -121,9 +121,11 @@ function PendingRow({ device, onReject }: { device: Device; onReject: () => void
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           {t('dev.approve')}
         </Button>
-        <Button variant="ghost" onClick={onReject} aria-label={`${t('adm.dev.reject')} — ${device.name}`} className="text-gray-600">
-          {t('adm.dev.reject')}
-        </Button>
+        {onReject && (
+          <Button variant="ghost" onClick={onReject} aria-label={`${t('adm.dev.reject')} — ${device.name}`} className="text-gray-600">
+            {t('adm.dev.reject')}
+          </Button>
+        )}
       </div>
     </li>
   )

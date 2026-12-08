@@ -1169,3 +1169,15 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
   into an inactive client.
 - The shift generator skips every deactivated site, not only those of inactive clients.
 - Vendor staff still see only their own realm; seeing every client is design PR 4 (owner choices C and G).
+
+### D-099 - Guided onboarding wizard (TAQ-36)
+- **Date:** 2026-12-08 · **Status:** Accepted
+- `/setup/wizard` (admin) leads through client company, location, patrol route, guard and PIN, tablet, QR print and a test patrol.
+  The checklist at `/setup` stays and links to it. Web only: no API or schema change.
+- It opens the same dialogs as the normal screens and works on the location of the global selector.
+- Progress is read from the server, so another browser resumes it. Only three things are kept in the browser: the client picked
+  before the location exists, "set up a new location", and which QR sheets were sent to print.
+- The client step shows only when `GET /clients` does not answer `clients_disabled` or `vendor_admin_required` (D-097). It can be
+  skipped, creates clients without a home realm, and applies to the new location only (`POST /sites` `client_org_id`).
+- The test patrol is a completed session with at least one scan on an active route, made on the real tablet; the wizard polls for
+  it and looks back 60 days. There is no simulated patrol: it would write records into the append-only chain.

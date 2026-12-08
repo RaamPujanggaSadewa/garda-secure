@@ -9,6 +9,7 @@ import { exportsEn } from './exports.en'
 import { usersEn } from './users.en'
 import { patrol2En } from './patrol2.en'
 import { pushEn } from './push.en'
+import { onboardEn } from './onboard.en'
 
 /** English dictionary. Keys are the source of truth for the `Key` type. */
 export const en = {
@@ -449,6 +450,7 @@ export const en = {
   ...usersEn,
   ...patrol2En,
   ...pushEn,
+  ...onboardEn,
 } as const
 
 export type Key = keyof typeof en
