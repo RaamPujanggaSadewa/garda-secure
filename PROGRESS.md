@@ -9,6 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
+| TAQ-36: guided onboarding wizard (web) | `mikbalt/taq-36-wizard` | 2026-12-08 | PR open for review (D-101); not yet run against a real stack or tablet; no migration |
 | TAQ-28: per-client SLA and compliance scorecard | `mikbalt/taq-28-scorecard` | 2026-12-08 | PR ready for review (D-100, migration 018). Open: response-time definition (median vs average, unverified acks, incidents), who of a client may see SOS figures and set targets, `patrol_not_started` e-mail still says "petugas" |
 | TAQ-35: one-command installer (`install.sh`) and its CI proof | `mikbalt/taq-35-installer` | 2026-12-08 | PR #107 ready for review (D-096); owner choices (domain, licence, support scope, images) listed there; no migration |
 

@@ -1,10 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, BellRing, Building2, CalendarClock, Clock, QrCode, ShieldCheck, Tablet, UserPlus } from 'lucide-react'
 import { useSite } from '../context/site'
 import { useAuth } from '../hooks/useAuth'
 import { useI18n, type Key } from '../i18n/context'
-import { SiteModal } from '../pages/settings/SiteModal'
 import { TableSkeleton } from './LoadingSkeleton'
 import { ErrorState } from './ui/States'
 import { Button } from './ui/Button'
@@ -24,7 +23,6 @@ function Welcome() {
   const { t } = useI18n()
   const { can } = useAuth()
   const navigate = useNavigate()
-  const [creating, setCreating] = useState(false)
   const admin = can('manageSites')
 
   return (
@@ -41,8 +39,8 @@ function Welcome() {
             <p className="mt-3 max-w-lg text-base leading-relaxed text-gray-300">{admin ? t('welcome.body') : t('welcome.noAccess')}</p>
             {admin && (
               <div className="mt-7 flex flex-wrap items-center gap-4">
-                <Button size="lg" onClick={() => setCreating(true)} className="!bg-white !text-gray-900 hover:!bg-gray-100">
-                  {t('welcome.cta')}
+                <Button size="lg" onClick={() => navigate('/setup/wizard')} className="!bg-white !text-gray-900 hover:!bg-gray-100">
+                  {t('onb.start')}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
                 <span className="inline-flex items-center gap-1.5 text-sm text-gray-400">
@@ -70,14 +68,13 @@ function Welcome() {
           </div>
         </div>
       </div>
-      {creating && <SiteModal site={null} onClose={() => setCreating(false)} onSaved={() => navigate('/setup')} />}
     </div>
   )
 }
 
 /**
  * Renders children with the selected site, or a loading / error / first-run
- * welcome state (admins can create the first location right there).
+ * welcome state (admins start the guided setup from it).
  */
 export function RequireSite({ children }: { children: (site: Site) => ReactNode }) {
   const { site, isLoading, error, retry } = useSite()

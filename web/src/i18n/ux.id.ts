@@ -59,7 +59,6 @@ export const uxId: Record<keyof typeof uxEn, string> = {
 
   'welcome.title': 'Selamat datang di GARDA',
   'welcome.body': 'Organisasi Anda belum memiliki lokasi. Mulai dengan membuat lokasi pertama — panduan setup akan menemani Anda sampai patroli pertama berjalan.',
-  'welcome.cta': 'Buat lokasi pertama',
   'welcome.stepsTitle': 'Yang akan Anda siapkan',
   'welcome.minutes': 'Sekitar 15 menit',
   'welcome.noAccess': 'Administrator Anda belum membuat lokasi. Hubungi administrator.',

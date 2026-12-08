@@ -47,16 +47,19 @@ export function QrSheet({
   route,
   onClose,
   onRegenerate,
+  onPrint,
 }: {
   route: PatrolRoute
   onClose: () => void
   /** Admins: regenerate the route's codes (D-037); opens the confirmation. */
   onRegenerate?: () => void
+  onPrint?: () => void
 }) {
   const { t } = useI18n()
   const legacy = route.checkpoints.filter((c) => c.qr_signed === false).length
 
   const print = () => {
+    onPrint?.()
     document.body.classList.add('printing-sheet')
     const done = () => {
       document.body.classList.remove('printing-sheet')

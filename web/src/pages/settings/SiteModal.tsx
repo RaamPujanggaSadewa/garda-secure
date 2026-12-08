@@ -40,7 +40,18 @@ function timeZones(): string[] {
 }
 
 /** Create / edit a site including its operational config_json. */
-export function SiteModal({ site, onClose, onSaved }: { site: Site | null; onClose: () => void; onSaved?: (s: Site) => void }) {
+export function SiteModal({
+  site,
+  onClose,
+  onSaved,
+  clientOrgId,
+}: {
+  site: Site | null
+  onClose: () => void
+  onSaved?: (s: Site) => void
+  /** New sites only: the client company to group the site under (TAQ-25). */
+  clientOrgId?: string
+}) {
   const { t, lang } = useI18n()
   const qc = useQueryClient()
   const toast = useToast()
@@ -67,7 +78,7 @@ export function SiteModal({ site, onClose, onSaved }: { site: Site | null; onClo
         timezone: timezone.trim(),
         config_json,
       }
-      const res = site ? await apiClient.put<Site>(`/sites/${site.id}`, body) : await apiClient.post<Site>('/sites', body)
+      const res = site ? await apiClient.put<Site>(`/sites/${site.id}`, body) : await apiClient.post<Site>('/sites', clientOrgId ? { ...body, client_org_id: clientOrgId } : body)
       return res.data
     },
     onSuccess: (saved) => {
