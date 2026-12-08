@@ -310,7 +310,8 @@ func (h *Handler) exportChainBundle(c *fiber.Ctx) error {
 	return c.Send(buf.buf.Bytes())
 }
 
-// auditExport appends the export_audit row of an export by the caller.
+// auditExport appends the export_audit row of an export by the caller, under the
+// site's realm. The actor names the caller's realm: vendor staff export too.
 func (h *Handler) auditExport(c *fiber.Ctx, site *model.Site, kind string, from, to time.Time, bytes int64, result, signing, detail string) error {
 	p := middleware.GetPrincipal(c)
 	actor := p.Username
@@ -318,7 +319,7 @@ func (h *Handler) auditExport(c *fiber.Ctx, site *model.Site, kind string, from,
 		actor = p.Subject
 	}
 	return repository.InsertExportAudit(c.Context(), h.DB, repository.ExportAuditNew{
-		Realm: p.Realm, SiteID: site.ID, Actor: actor, ActorSub: p.Subject, Kind: kind, From: from, To: to,
+		Realm: realmOf(site), SiteID: site.ID, Actor: p.Realm + "/" + actor, ActorSub: p.Subject, Kind: kind, From: from, To: to,
 		Bytes: bytes, Result: result, Signing: signing, Detail: detail})
 }
 
@@ -371,7 +372,7 @@ func (h *Handler) listExports(c *fiber.Ctx) error {
 		return h.fail(c, service.BadRequest("invalid_kind", "kind must be bundle, proof_pack or scheduled"))
 	}
 	rows, err := repository.ListExportAudit(c.Context(), h.DB, repository.ExportAuditFilter{
-		Realm: scopeOf(c).Realm, SiteID: site.ID, Actor: c.Query("actor"), Kind: kind,
+		SiteID: site.ID, Actor: c.Query("actor"), Kind: kind,
 		IncludeSystem: c.Query("include_system") == "true", Limit: limit + 1, Offset: offset})
 	if err != nil {
 		return h.fail(c, err)

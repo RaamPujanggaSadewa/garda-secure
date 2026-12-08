@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/securepatrol/backend/internal/middleware"
+	"github.com/securepatrol/backend/internal/model"
 	"github.com/securepatrol/backend/internal/repository"
 	"github.com/securepatrol/backend/internal/service"
 )
@@ -35,9 +36,8 @@ func (h *Handler) vendorAdmin(c *fiber.Ctx) (string, error) {
 	return vendor, nil
 }
 
-// clientForSite loads the named client and checks a site of the realm may
-// belong to it: its own realm, or the vendor realm when it has none.
-func (h *Handler) clientForSite(c *fiber.Ctx, db repository.DBTX, id, vendor, siteRealm string) (*string, error) {
+// namedClient loads the client a request names.
+func namedClient(c *fiber.Ctx, db repository.DBTX, id string) (*model.ClientOrg, error) {
 	u, err := uuid.Parse(id)
 	if err != nil {
 		return nil, service.BadRequest("unknown_client", "unknown client company")
@@ -46,34 +46,43 @@ func (h *Handler) clientForSite(c *fiber.Ctx, db repository.DBTX, id, vendor, si
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil, service.BadRequest("unknown_client", "unknown client company")
 	}
-	if err != nil {
-		return nil, err
-	}
-	home := vendor
-	if client.HomeRealm != nil {
-		home = *client.HomeRealm
-	}
-	if siteRealm != home {
-		return nil, service.Conflict("client_realm_mismatch", "this client's locations belong to another organisation (realm)")
-	}
-	return &client.ID, nil
+	return client, err
 }
 
-// clientForNewSite is the client of a site created in realm: the client whose
-// own realm it is, unless an unrestricted vendor admin names one.
-func (h *Handler) clientForNewSite(c *fiber.Ctx, realm string, named *string) (*string, error) {
-	derived, err := repository.HomeClientID(c.Context(), h.DB, realm)
+// clientRealm is where a client's sites live: its own realm, or the vendor's.
+func clientRealm(client *model.ClientOrg, vendor string) string {
+	if client.HomeRealm != nil {
+		return *client.HomeRealm
+	}
+	return vendor
+}
+
+// clientForNewSite is the realm and client of a new site: the caller's realm
+// and the client whose own realm that is, unless an unrestricted vendor admin
+// names one, whose realm the site then gets (I1).
+func (h *Handler) clientForNewSite(c *fiber.Ctx, callerRealm string, named *string) (string, *string, error) {
+	derived, err := repository.HomeClientID(c.Context(), h.DB, callerRealm)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if named == nil || *named == "" || (derived != nil && strings.EqualFold(*derived, *named)) {
-		return derived, nil
+		return callerRealm, derived, nil
 	}
 	vendor, err := h.vendorAdmin(c)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
-	return h.clientForSite(c, h.DB, *named, vendor, realm)
+	client, err := namedClient(c, h.DB, *named)
+	if err != nil {
+		return "", nil, err
+	}
+	// An inactive client may have left KEYCLOAK_REALMS; that refusal comes first.
+	if client.HomeRealm != nil && client.Active {
+		if err := h.homeRealm(*client.HomeRealm, vendor); err != nil {
+			return "", nil, err
+		}
+	}
+	return clientRealm(client, vendor), &client.ID, nil
 }
 
 // setSiteClient groups a site under a client. A client once set cannot be
@@ -105,9 +114,15 @@ func (h *Handler) setSiteClient(c *fiber.Ctx) error {
 		}
 		var next *string
 		if named != nil && *named != "" {
-			if next, err = h.clientForSite(c, tx, *named, vendor, *cur.KeycloakRealm); err != nil {
+			client, err := namedClient(c, tx, *named)
+			if err != nil {
 				return err
 			}
+			// A site's realm never changes.
+			if clientRealm(client, vendor) != *cur.KeycloakRealm {
+				return service.Conflict("client_realm_mismatch", "this client's locations belong to another organisation (realm)")
+			}
+			next = &client.ID
 		}
 		if next != nil && (cur.ClientOrgID == nil || *next != *cur.ClientOrgID) {
 			active, err := repository.LockClient(ctx, tx, *next, false)

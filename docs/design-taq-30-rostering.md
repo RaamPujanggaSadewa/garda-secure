@@ -68,8 +68,9 @@ instant the previous one ends. Travel time between sites is not modelled.
   placements) only by an admin who sees the home site. A caller gets `site_ids` limited to their
   `Scope`, and `site_id` and the PIN lock only when the home site is in it. A tablet gets its own
   site as the guard's `site_id`.
-- Placements need both sites in the caller's `Scope`, so they stay within one realm. Placing across
-  realms waits for TAQ-25 PR 4. Replacing the set never touches sites the caller cannot see.
+- Placements need both sites in the caller's `Scope`: a realm's own staff stay in their realm,
+  vendor staff (TAQ-25 PR 4, D-104) may place across realms. The other realm sees the guard narrowed
+  to its own sites. Employee IDs are unique only in the realm of the home site. Replacing the set never touches sites the caller cannot see.
 - `409 shift_overlap` never says where the other shift is; an admin can infer when (§2). Only admins
   can trigger it.
 - Client users in the vendor realm are `client-readonly` and cannot call `/guards`. They see the name

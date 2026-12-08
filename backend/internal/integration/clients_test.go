@@ -117,8 +117,9 @@ func TestOnlyAnUnrestrictedVendorAdminManagesClients(t *testing.T) {
 		e.expect(e.do("GET", "/api/v1/clients", tok, "", nil), 403, role+" list")
 		e.expect(e.setClient(tok, site, client), 403, role+" assign")
 	}
-	// A vendor admin does not reach another realm's site (that is design PR 4).
-	e.expect(e.setClient(admin, other, client), 404, "another realm's site")
+	// The vendor admin reaches another realm's site, but a client's sites stay in
+	// its own realm.
+	e.wantCode(e.setClient(admin, other, client), 409, "client_realm_mismatch", "another realm's site")
 	if got := e.siteClient(site); got != "" {
 		t.Fatalf("a refused call assigned the site to %s", got)
 	}
@@ -213,8 +214,9 @@ func TestNewSitesGetTheClientOfTheirRealm(t *testing.T) {
 	if got := e.newSite(admin, map[string]any{"name": "grouped", "client_org_id": local}).str("client_org_id"); got != local {
 		t.Fatalf("vendor admin's choice not stored: %q", got)
 	}
-	e.wantCode(e.do("POST", "/api/v1/sites", admin, "", map[string]any{"name": "wrong realm", "client_org_id": ded}),
-		409, "client_realm_mismatch", "a dedicated client's site in the vendor realm")
+	if got := e.newSite(admin, map[string]any{"name": "in its realm", "client_org_id": ded}).str("keycloak_realm"); got != realmD {
+		t.Fatalf("a dedicated client's site is in %q", got)
+	}
 	e.wantCode(e.do("POST", "/api/v1/sites", admin, "", map[string]any{
 		"name": "nobody", "client_org_id": "11111111-1111-1111-1111-111111111111"}), 400, "unknown_client", "unknown client")
 	limited := e.webSites(realmV, "cl-lim", []string{derived.str("id")}, "admin")

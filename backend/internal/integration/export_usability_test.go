@@ -393,7 +393,7 @@ func TestEveryExportWritesOneAuditRowAndOnlyOpsOfTheRealmReadIt(t *testing.T) {
 		t.Fatalf("rows: %s", r.raw)
 	}
 	newest, oldest := rows[0].(map[string]any), rows[1].(map[string]any)
-	if oldest["kind"] != "bundle" || newest["kind"] != "proof_pack" || oldest["actor"] != "exporter" || newest["actor"] != "auditor-admin" ||
+	if oldest["kind"] != "bundle" || newest["kind"] != "proof_pack" || oldest["actor"] != realm4+"/exporter" || newest["actor"] != realm4+"/auditor-admin" ||
 		oldest["result"] != "ok" || oldest["bytes"].(float64) < 100 || oldest["signing"] != signer.OutcomeNotSetup || oldest["site_id"] != site.site {
 		t.Fatalf("rows: %s", r.raw)
 	}
@@ -423,7 +423,7 @@ func TestEveryExportWritesOneAuditRowAndOnlyOpsOfTheRealmReadIt(t *testing.T) {
 		t.Fatalf("too large: %d", code)
 	}
 	var result string
-	if err := e.pool.QueryRow(context.Background(), `SELECT result FROM export_audit WHERE site_id = $1 AND actor = 'other-exporter'`, site.site).Scan(&result); err != nil || result != "too_large" {
+	if err := e.pool.QueryRow(context.Background(), `SELECT result FROM export_audit WHERE site_id = $1 AND actor = $2`, site.site, realm4+"/other-exporter").Scan(&result); err != nil || result != "too_large" {
 		t.Fatalf("refused export: %q %v", result, err)
 	}
 	rt := rolePool(t, "sp_runtime")

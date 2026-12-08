@@ -313,3 +313,34 @@ func TestGuardSavedWithSitesAtOnce(t *testing.T) {
 	e.expect(r.do("POST", "/api/v1/guards", adminB, "", map[string]any{
 		"name": "AT poach", "site_id": b, "site_ids": []string{a}}), 404, "outside the caller's view")
 }
+
+// With TAQ-25 PR 4, vendor staff may place a guard at another realm's site; that
+// realm sees the guard narrowed to its own sites and cannot manage them.
+func TestPlacementAcrossRealms(t *testing.T) {
+	e := clientsEnv(t, func(c *config.Config) { c.VendorRealm = realm3 })
+	vendor, other := e.web(realm3, "xr-vendor", "admin"), e.web(realm4, "xr-other", "admin")
+	r := roster{e, vendor}
+	home := r.site("XR vendor site", "Asia/Jakarta")
+	away := roster{e, other}.site("XR other realm site", "Asia/Jakarta")
+	g := r.guard("XR guard", home)
+
+	e.expect(r.place(other, g, away), 404, "the other realm cannot take the guard")
+	e.expect(r.place(vendor, g, away), 200, "vendor staff place across realms")
+	for _, path := range []string{"/api/v1/guards", "/api/v1/guards/" + g, "/api/v1/guards?site_id=" + away} {
+		res := e.expect(r.do("GET", path, other, "", nil), 200, path)
+		if !strings.Contains(string(res.raw), g) || strings.Contains(string(res.raw), home) {
+			t.Fatalf("%s as the other realm: %s", path, res.raw)
+		}
+	}
+	if res := e.expect(r.do("GET", "/api/v1/guards", vendor, "", nil), 200, "vendor list"); !strings.Contains(string(res.raw), g) {
+		t.Fatalf("vendor list: %s", res.raw)
+	}
+	e.expect(r.save(other, g, away), 403, "only the home side edits")
+
+	tablet := e.token(realm4, "xr-tab", "securepatrol-tablet", "device")
+	id := e.expect(r.do("POST", "/api/v1/device/register", tablet, "", map[string]any{"name": "xr"}), 200, "register").str("id")
+	e.expect(r.do("PUT", "/api/v1/devices/"+id, other, "", map[string]any{"status": "active", "site_id": away}), 200, "approve")
+	if !r.onRoster(tablet, g) {
+		t.Fatal("the other realm's tablet does not list the placed guard")
+	}
+}
