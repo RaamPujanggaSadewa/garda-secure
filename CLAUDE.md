@@ -34,7 +34,7 @@ below before touching code.
 
 ```
 backend/   Go 1.26 + Fiber v2 — REST API; `securepatrol worker` = notification worker + scheduler
-web/       React 18 + Vite + TS + TanStack Query + Tailwind — admin/HR/client dashboard
+web/       React 19 + Vite + TS + TanStack Query + Tailwind — admin/HR/client dashboard
 mobile/    Flutter shared-tablet app (D-024)
 infra/     Docker Compose (postgres, redis, minio, keycloak, nginx, grafana, prometheus)
 ```

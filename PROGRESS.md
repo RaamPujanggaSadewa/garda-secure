@@ -9,7 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| TAQ-40 upgrade: React 19 (web only; Vite/Tailwind/Zod stay) | `mikbalt/taq-40-react19` | 2026-12-08 | no migration |
+| *(nothing claimed)* | | | |
 
 ## Migration numbers
 
@@ -92,7 +92,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
-| One access `Scope` for web callers (no behaviour change) and a route-matrix test; no migration (D-093, TAQ-25 design PR 1) | `mokhataq/taq-25-build` | 2026-12-08 | this PR |
+| One access `Scope` for web callers (no behaviour change) and a route-matrix test; no migration (D-094, TAQ-25 design PR 1) | `mokhataq/taq-25-build` | 2026-12-08 | this PR |
 | Incident photos limited to the `incident` kind on write and read; `/audit` refused to site-limited users; no migration (D-092, TAQ-25 design PR 0) | `mokhataq/taq-25-build` | 2026-12-08 | this PR |
 | Web toolchain on Node 24 LTS: `ci-web.yml`, web builder image, `@types/node` (D-091, first upgrade of TAQ-40; React, Vite/Zod/Tailwind, Flutter, Redis, Grafana stay open) | `mikbalt/taq-40-node24` | 2026-12-08 | this PR |
 | Mobile dark mode: setup, pending, incident, defect and visitor screens and the setup dialogs on theme tokens (D-090, TAQ-63). Follow-up: clock-in, outbox, SOS alerts and tablet info still use `AppColors`; not yet seen on a device or emulator | `mokhataq/taq-63` | 2026-12-07 | this PR (in review) |
@@ -150,3 +150,4 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 | Signer service, `signed_heads` + `keyring` (migration 013), owner/runtime role split, `signer verify`, runbook §10 "Signer service" (D-071, TAQ-56; stacked on #63; offline CLI TAQ-18, anchor delivery TAQ-22; follow-up: Prometheus alert on signer down, separate minimal image) | `mikbalt/taq-56-signer` | 2026-11-26 | this PR |
 | Verification endpoint and offline CLI: `GET /sites/:id/chain/verify` + `/chain/export`, `garda-verify` (static binary), bundle format, `internal/chainproof`, migration 014, docs/chain-verification (EN, ID) (D-073, TAQ-18; follow-ups: web UI button, audit-log of exports, TAQ-22 anchor delivery can feed `--anchor`) | `mikbalt/taq-18-verify` | 2026-11-26 | this PR |
 | Compact SOS banner: one row per alert, "+N" opens the rest (2 rows on phones, 5 on desktop), tokens only; alert and acknowledge logic unchanged (TAQ-61) | `mikbalt/sprat` | 2026-12-07 | this PR |
+| React 19 (web only), recharts 2.15.4, `react` chunk fix (D-093, TAQ-40; follow-ups: Recharts 3, Vite 8, Zod 4, Tailwind 4; browser e2e against the real stack is manual) | `mikbalt/taq-40-react19` | 2026-12-08 | this PR |

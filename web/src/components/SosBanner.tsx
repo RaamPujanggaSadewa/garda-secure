@@ -30,7 +30,7 @@ const byArrival = (a: SosAlert, b: SosAlert) => b.received_at.localeCompare(a.re
  */
 function useShowArrivals(data: SosAlert[] | undefined, expand: () => void) {
   const list = useRef<HTMLUListElement>(null)
-  const known = useRef<Set<string>>()
+  const known = useRef<Set<string>>(undefined)
   useEffect(() => {
     if (!data) return
     const before = known.current

@@ -1071,7 +1071,18 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
   the stored keys; `GET /media/url` checks the role by kind, so a key alone opens nothing.
 - `GET /audit` answers 403 `audit_site_limited` to a user with a `sites` claim: audit rows have no site.
 
-### D-093 - One access scope for web callers; every route classified (TAQ-25, design PR 1)
+### D-093 - Web app on React 19 (TAQ-40)
+- **Date:** 2026-12-08 · **Status:** Accepted
+- `react`, `react-dom` and their types move to 19.3. `recharts` moves to 2.15.4,
+  because 2.12.7 does not accept React 19. Recharts 3 is a separate upgrade.
+- `overrides` gives recharts the `react-is` of our React version (`$react`).
+  With `react-is` 18, a series wrapped in a fragment is silently not drawn.
+- `vite.config.ts` lists `react-dom/client` in the `react` chunk. React 19 keeps
+  the renderer in that module; without the entry it lands in the app chunk.
+- `forwardRef` and `Context.Provider` stay. Both still work in React 19.
+- No API, schema or behaviour change.
+
+### D-094 - One access scope for web callers; every route classified (TAQ-25, design PR 1)
 - Status: accepted 2026-12-08. No migration, no behaviour or API change.
 - `model.Scope` (`Principal.Scope()`) is what a web caller may see: its realm, narrowed by the `sites` claim. `siteFor`, the tablet
   checks, user and tablet-account visibility, `/audit` and the site, guard and tablet lists use it. A handler must not decide access by

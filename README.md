@@ -12,7 +12,7 @@ App icon and favicons come from one file: see [branding/README.md](branding/READ
 ```
 garda-secure/
 ├── backend/        # Go + Fiber — REST API + notification worker/scheduler
-├── web/            # React 18 + Vite + TypeScript — admin/HR/client dashboard
+├── web/            # React 19 + Vite + TypeScript — admin/HR/client dashboard
 ├── mobile/         # Flutter — shared site tablet app (D-024)
 ├── infra/          # Docker Compose stack, nginx, Keycloak, monitoring, backups, ops scripts
 ├── branding/       # App icon source (icon.svg) + generator for web/tablet icons
@@ -99,7 +99,7 @@ Deploy secrets, environment protection and rollback: [docs/runbook.md](docs/runb
 | Database | PostgreSQL 16 |
 | Object Storage | S3-compatible (Silo — maintained MinIO fork): photos, backups |
 | Cache / Queue | Redis 7 |
-| Web Frontend | React 18 + Vite + TanStack Query |
+| Web Frontend | React 19 + Vite + TanStack Query |
 | Mobile App | Flutter 3.47 (Dart 3.13), pinned in `ci-mobile.yml` |
 | Reverse Proxy | nginx 1.30 (TLS, CSP, rate limits) |
 | Monitoring | Prometheus + Alertmanager + Grafana, node/cAdvisor/Postgres/Redis/blackbox exporters |
