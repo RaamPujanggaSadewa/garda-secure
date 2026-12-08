@@ -67,6 +67,8 @@ export const CAPABILITIES = {
   reportPatrol: OPS_CLIENT,
   reportIncidents: OPS_CLIENT,
   reportKpi: STAFF,
+  /** SLA and compliance scorecard (GET /reports/scorecard); who may set targets comes from the response. */
+  reportScorecard: WEB,
   /** Signed monthly proof pack and the chain export bundle (GET /sites/:id/proof-pack, /chain/export): same roles. */
   exportProofPack: OPS,
   // site creation
