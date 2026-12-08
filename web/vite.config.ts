@@ -22,6 +22,9 @@ export default defineConfig({
     },
   },
   build: {
+    // The floor Vite 7 built for. Vite 8's default is higher (Safari 16.4), and
+    // CSS for it uses media query ranges that older Safari ignores (D-095).
+    target: ['chrome107', 'edge107', 'firefox104', 'safari16', 'ios16'],
     rolldownOptions: {
       output: {
         // A group takes the matched packages and their dependencies; where

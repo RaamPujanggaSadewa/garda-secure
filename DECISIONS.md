@@ -1090,9 +1090,11 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
 - Vite 8 has no object form of `manualChunks`. The same three chunks (`react`,
   `charts`, `vendor`) are `build.rolldownOptions.output.codeSplitting` groups
   that match whole packages.
-- CI runs `web/scripts/check-chunks.mjs` after the build: the React renderer is
-  in the `react` chunk only, and `index.html` does not load `charts`.
-- We take Vite's new default browser floor: Chrome/Edge 111, Firefox 114,
-  Safari 16.4 (was 107, 107, 104, 16.0).
+- CI runs `web/scripts/check-build.mjs` after the build: the libraries are in
+  their chunks, `index.html` does not load `charts`, and the CSS has no media
+  query range syntax.
+- The browser floor does not move. `build.target` keeps what Vite 7 built for
+  (Chrome/Edge 107, Firefox 104, Safari/iOS 16.0); Vite 8's default is higher
+  (111, 114, 16.4). Raising it is a separate decision.
 - CSS is minified by Lightning CSS.
 - No API, schema or behaviour change.
