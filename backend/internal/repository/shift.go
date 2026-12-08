@@ -219,7 +219,15 @@ func CloseRoster(ctx context.Context, db DBTX, guardID string, after time.Time) 
 
 // DeleteFutureTemplateShifts removes a template's shifts that start after
 // `after` and have no attendance yet, so the template can be regenerated.
+// Shifts that still carry a deactivated guard's SOS (see onShift) are detached
+// from the template and kept: nothing would generate them again.
 func DeleteFutureTemplateShifts(ctx context.Context, db DBTX, templateID string, after time.Time) (int64, error) {
+	if _, err := db.Exec(ctx, `
+		UPDATE shifts s SET template_id = NULL FROM guards g
+		WHERE s.template_id = $1 AND s.start_time > $2 AND g.id = s.guard_id AND g.status <> 'active'
+		  AND s.start_time <= g.deactivated_at + `+afterDeactivation, templateID, after); err != nil {
+		return 0, fmt.Errorf("DeleteFutureTemplateShifts keep: %w", err)
+	}
 	tag, err := db.Exec(ctx, `
 		DELETE FROM shifts s
 		WHERE s.template_id = $1 AND s.start_time > $2
@@ -316,18 +324,23 @@ func OnDuty(ctx context.Context, db DBTX, guardID, siteID string, now time.Time,
 	return on, nil
 }
 
+// afterDeactivation (SQL) is how far past a deactivation a planned shift still
+// counts: back-to-back, split and same-day shifts elsewhere (D-110).
+const afterDeactivation = `interval '24 hours'`
+
 // onShift is the SQL for "guard (an expression) was on a shift at the site at
 // time t": inside a shift's clock window and not clocked out before t, or
 // clocked in within the day before t and not clocked out before it. Without a
-// clock-in, a shift whose window had not opened when the guard was deactivated
-// does not count. The five parameters starting at $n are onShiftArgs.
+// clock-in, a shift that starts more than afterDeactivation after the guard was
+// deactivated does not count. The four parameters starting at $n are
+// onShiftArgs.
 func onShift(guard string, n int) string {
 	p := func(i int) string { return "$" + strconv.Itoa(n+i) }
-	site, at, startBy, endAfter, window := p(0), p(1), p(2), p(3), p(4)
+	site, at, startBy, endAfter := p(0), p(1), p(2), p(3)
 	return `(EXISTS (SELECT 1 FROM shifts s WHERE s.guard_id = ` + guard + ` AND s.site_id = ` + site + `
 			AND s.start_time <= ` + startBy + ` AND s.end_time > ` + endAfter + `
 			AND s.start_time <= COALESCE((SELECT d.deactivated_at FROM guards d WHERE d.id = ` + guard + `)
-				+ make_interval(secs => ` + window + `), 'infinity')
+				+ ` + afterDeactivation + `, 'infinity')
 			AND NOT EXISTS (SELECT 1 FROM attendance_records a WHERE a.shift_id = s.id AND a.clock_out_at < ` + at + `))
 		OR EXISTS (SELECT 1 FROM attendance_records a WHERE a.guard_id = ` + guard + ` AND a.site_id = ` + site + `
 			AND a.clock_in_at <= ` + at + ` AND a.clock_in_at > ` + at + `::timestamptz - interval '24 hours'
@@ -335,7 +348,7 @@ func onShift(guard string, n int) string {
 }
 
 func onShiftArgs(siteID string, at time.Time, window time.Duration) []any {
-	return []any{siteID, at, at.Add(window), at.Add(-window), window.Seconds()}
+	return []any{siteID, at, at.Add(window), at.Add(-window)}
 }
 
 // OnShiftAt reports whether the guard was on a shift at the site at that time

@@ -232,15 +232,18 @@ unchanged. `GET /device/status` shows the tablet's own site as the guard's `site
 `POST /sos` and `/attendance/clock-out` still accept a deactivated guard from the tablet of a site
 where they are on a shift, either now or at the body's `fired_at` / `clock_out_at`. On a shift means:
 
-- inside a shift's clock window and not clocked out before that time, where the window had already
-  opened when the guard was deactivated (a running or past shift, or one about to start; later ones,
-  one-off or from a template, do not count), or
+- inside a shift's clock window and not clocked out before that time, where the shift starts no
+  later than 24 hours after the guard was deactivated, or
 - clocked in there within the 24 hours before that time and not clocked out before it.
 
 While that holds now, `GET /device/roster` keeps them listed with `pin_hash: null`, so the lock
 screen has their SOS button and no sign-in. Everything else, and both routes outside a shift, answer
-403 `guard_not_allowed`. Templates generate no shifts for a deactivated guard (`generated_shifts`
-is 0); shifts planned before stay.
+403 `guard_not_allowed`.
+
+Templates generate no shifts for a deactivated guard (`generated_shifts` is 0). Editing or deleting
+such a template keeps the guard's shifts that start no later than 24 hours after the deactivation
+(they become one-off shifts) and removes the later ones, which are not generated again until the
+guard is reactivated. Shifts not touched by an edit stay in the schedule.
 
 ## Devices — `admin`
 
@@ -256,8 +259,8 @@ is 0); shifts planned before stay.
 |---|---|---|
 | GET | `/shift-templates?site_id=` | |
 | POST | `/shift-templates` | `{site_id, guard_id, start_time "HH:MM", end_time "HH:MM" (≤ start = next day), weekdays [1=Mon…7=Sun], valid_from "YYYY-MM-DD", valid_until?, active?}` → `{template, generated_shifts, skipped_shifts}`; 409 `shift_overlap` if it collides with another active template of the guard |
-| PUT | `/shift-templates/:id` | same minus site_id → regenerates future shifts; same answer and errors as `POST` |
-| DELETE | `/shift-templates/:id` | removes future shifts without attendance |
+| PUT | `/shift-templates/:id` | same minus site_id → regenerates future shifts; same answer and errors as `POST`. Deactivated guard: see *A deactivated guard who is on a shift* |
+| DELETE | `/shift-templates/:id` | removes future shifts without attendance, except a deactivated guard's shifts that still count (TAQ-66) |
 | GET | `/shifts?site_id=&from=&to=&guard_id=` | max 62 days |
 | POST | `/shifts` | one-off `{site_id, guard_id, start_time, end_time}` (RFC 3339); 409 `shift_overlap` |
 | PUT | `/shifts/:id` | `{guard_id?, start_time, end_time}` — detaches from template; 409 if attendance exists, 409 `shift_overlap` |

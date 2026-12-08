@@ -1208,19 +1208,27 @@ guard. Down script 021 drops only the deactivation times; run it before 020 down
 **Deactivating a guard who is on shift.** One status covers all locations, so check the schedule of
 the other locations too, if you can see them.
 
-* SOS still goes out for a shift whose clock window had opened at the deactivation, and while the
-  guard is clocked in (24 hours at most). Their name stays on that tablet's lock screen without a
-  PIN, so anyone at the tablet can raise an SOS in their name; it is flagged unverified.
-* **An admin of that location must close the open attendance** (web, *Correct attendance*, with the
-  clock-out time). An online tablet signs the guard out within about a minute and gives no way back
-  in; only a clock-out made before that, or while offline, still arrives. Closing it removes the
-  name at the next roster sync.
-* If the clock-in was still waiting on the tablet at the deactivation, the server refuses it. SOS
-  then works only until the shift's end plus the clock window; an overstay is not covered.
-* A shift whose window opens after the deactivation does not count: no name on the lock screen and
-  the SOS is refused. Do not deactivate before a shift the guard will still work.
-* Reassign the guard's planned shifts. Templates generate none while they are inactive (they resume
-  within an hour of reactivation).
+* SOS still goes out for shifts that start no later than **24 hours after the deactivation**
+  (running, back-to-back, split, later the same day at any location), and while the guard is clocked
+  in (24 hours at most after the clock-in). During such a shift their name stays on that tablet's
+  lock screen without a PIN, so anyone at the tablet can raise an SOS in their name; it is flagged
+  unverified. For a guard who must not return, also delete those shifts.
+* **Once the guard has left the post, an admin of that location must close the open attendance**
+  (web, *Correct attendance*, with the clock-out time). Never before: closing it can take away the
+  SOS of someone still there. An online tablet signs the guard out within about a minute and gives
+  no way back in; only a clock-out made before that, or while offline, still arrives.
+* Not covered:
+  * Shifts starting more than 24 hours after the deactivation: no name on the lock screen, SOS
+    refused. Reactivate the guard if they will still work them.
+  * A tablet offline since before a shift's clock window opened (and synced after the deactivation)
+    has no name to press. A tablet offline since before the deactivation still lets the guard sign
+    in, but its SOS is accepted only under the rules above when it arrives.
+  * A clock-in still waiting on the tablet at the deactivation is refused. SOS then works only until
+    the shift's end plus the clock window; an overstay is not covered.
+  * Removing the guard from a location, or moving or deleting a shift, removes what it covered.
+* Templates generate no shifts while the guard is inactive (they resume within an hour of
+  reactivation). Editing or deleting their template keeps the shifts inside the 24 hours as one-off
+  shifts and removes the later ones. Give the post to someone else.
 
 **Step 0 — who would see more on older code.** Older releases ignore `client_org`, and a
 user without a `sites` attribute sees the whole realm. From `infra/`, with the new code

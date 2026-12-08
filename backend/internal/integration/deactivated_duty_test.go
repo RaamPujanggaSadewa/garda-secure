@@ -4,6 +4,7 @@ package integration
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -166,77 +167,116 @@ func TestDeactivatedGuardOnShift(t *testing.T) {
 	}
 }
 
-// TAQ-66 review: only the shift running or about to start when the guard is
-// deactivated counts without a clock-in. Later ones, one-off or from a
-// template, do not make a dismissed guard "on shift" again.
+// TAQ-66 review: without a clock-in a deactivated guard counts for shifts that
+// start no later than 24 hours after the deactivation. Time is simulated by
+// moving the recorded deactivation into the past.
 func TestDeactivationEndsTheSchedule(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	r := roster{e, e.web(realm2, "de-admin", "admin")}
-	// No clock window, so that "later" can be seconds away.
-	exact := e.expect(r.do("POST", "/api/v1/sites", r.admin, "", map[string]any{
-		"name": "DE exact", "timezone": "Asia/Jakarta", "config_json": map[string]any{"clock_window_minutes": 0}}), 201, "site").str("id")
-	wide := r.site("DE wide", "Asia/Jakarta") // the default 15 minutes
-	atExact, atWide := r.tablet("de-tab-exact", exact), r.tablet("de-tab-wide", wide)
-	setStatus := func(g, site, name, status string) {
+	a := r.site("DE home", "Asia/Jakarta")
+	b := r.site("DE other", "Asia/Jakarta")
+	atA, atB := r.tablet("de-tab-a", a), r.tablet("de-tab-b", b)
+	setStatus := func(g, name, status string) {
 		t.Helper()
-		e.expect(r.do("PUT", "/api/v1/guards/"+g, r.admin, "", map[string]any{"name": name, "site_id": site, "status": status}), 200, status)
+		e.expect(r.do("PUT", "/api/v1/guards/"+g, r.admin, "", map[string]any{"name": name, "site_id": a, "status": status}), 200, status)
+	}
+	deactivated := func(g string, ago time.Duration) {
+		t.Helper()
+		setStatus(g, "DE gone", "inactive")
+		ownerExec(t, e.pool, fmt.Sprintf(`UPDATE guards SET deactivated_at = now() - interval '%d minutes' WHERE id = '%s'`,
+			int(ago.Minutes()), g))
 	}
 	sos := func(tab, g string, body map[string]any) resp { return e.do("POST", "/api/v1/sos", tab, g, body) }
-	now := time.Now().UTC().Truncate(time.Second)
-	today := now.Format("2006-01-02")
-	future := func(g string) int {
-		return r.count(`SELECT count(*) FROM shifts WHERE guard_id = $1 AND start_time > now()`, g)
-	}
-
-	soon := r.guard("DE soon", wide)
-	e.expect(r.shift(wide, soon, now.Add(10*time.Minute), now.Add(4*time.Hour)), 201, "starts in 10 minutes")
-	setStatus(soon, wide, "DE soon", "inactive")
-	e.expect(sos(atWide, soon, map[string]any{}), 201, "SOS for the shift about to start")
-
-	past := r.guard("DE past", wide)
-	e.expect(r.shift(wide, past, now.Add(-30*time.Hour), now.Add(-22*time.Hour)), 201, "yesterday, no clock-in")
-	setStatus(past, wide, "DE past", "inactive")
-	e.expect(sos(atWide, past, map[string]any{"fired_at": rfc(now.Add(-28 * time.Hour))}), 201, "queued SOS from before the deactivation")
-
-	later := r.guard("DE later", exact)
-	e.expect(r.template(exact, later, "08:00", "16:00", today, everyDay...), 201, "template")
-	if future(later) == 0 {
-		t.Fatal("no generated shifts to start with")
-	}
-	setStatus(later, exact, "DE later", "inactive")
-	time.Sleep(2100 * time.Millisecond)
-	start := time.Now().UTC().Truncate(time.Second)
-	// Replace whatever is running today with a shift that starts after the deactivation.
-	ownerExec(t, e.pool, `DELETE FROM shifts WHERE guard_id = '`+later+`' AND start_time < now() + interval '1 day'`)
-	e.expect(r.shift(exact, later, start, start.Add(time.Hour)), 201, "a shift after the deactivation")
-	refused := func(what string) {
+	counts := func(tab, g, what string) {
 		t.Helper()
-		if res := e.expect(sos(atExact, later, map[string]any{}), 403, what); res.str("code") != "guard_not_allowed" {
+		e.expect(sos(tab, g, map[string]any{}), 201, what)
+		if entry := r.rosterEntry(tab, g); entry == nil || entry["pin_hash"] != nil {
+			t.Fatalf("%s: roster entry %v", what, entry)
+		}
+	}
+	refused := func(tab, g, what string) {
+		t.Helper()
+		if res := e.expect(sos(tab, g, map[string]any{}), 403, what); res.str("code") != "guard_not_allowed" {
 			t.Fatalf("%s: %s", what, res.raw)
 		}
-		if r.rosterEntry(atExact, later) != nil {
+		if r.rosterEntry(tab, g) != nil {
 			t.Fatalf("%s: on the roster", what)
 		}
 	}
-	refused("shift after the deactivation")
-	setStatus(later, exact, "DE later renamed", "inactive")
-	refused("after editing the deactivated guard")
+	now := time.Now().UTC().Truncate(time.Second)
 
-	// The generator makes nothing for a deactivated guard, and resumes on reactivation.
-	ownerExec(t, e.pool, `DELETE FROM shifts WHERE guard_id = '`+later+`' AND start_time > now()`)
+	soon := r.guard("DE soon", a)
+	e.expect(r.shift(a, soon, now.Add(10*time.Minute), now.Add(4*time.Hour)), 201, "starts in 10 minutes")
+	setStatus(soon, "DE soon", "inactive")
+	counts(atA, soon, "shift about to start")
+
+	past := r.guard("DE past", a)
+	e.expect(r.shift(a, past, now.Add(-30*time.Hour), now.Add(-22*time.Hour)), 201, "yesterday, no clock-in")
+	setStatus(past, "DE past", "inactive")
+	e.expect(sos(atA, past, map[string]any{"fired_at": rfc(now.Add(-28 * time.Hour))}), 201, "queued SOS from before the deactivation")
+
+	double := r.guard("DE double", a)
+	e.expect(r.shift(a, double, now.Add(-9*time.Hour), now.Add(-time.Hour)), 201, "first shift")
+	e.expect(r.shift(a, double, now.Add(-time.Hour), now.Add(7*time.Hour)), 201, "back to back")
+	deactivated(double, 5*time.Hour) // during the first one
+	counts(atA, double, "back-to-back shift")
+
+	across := r.guard("DE across", a)
+	e.expect(r.place(r.admin, across, b), 200, "place")
+	e.expect(r.shift(b, across, now.Add(-time.Hour), now.Add(7*time.Hour)), 201, "later the same day elsewhere")
+	deactivated(across, 10*time.Hour)
+	counts(atB, across, "same day at another site")
+	refused(atA, across, "no shift at home")
+
+	beyond := r.guard("DE beyond", a)
+	e.expect(r.shift(a, beyond, now.Add(-time.Hour), now.Add(7*time.Hour)), 201, "a day and more later")
+	deactivated(beyond, 26*time.Hour)
+	refused(atA, beyond, "shift starting 25 hours after the deactivation")
+	setStatus(beyond, "DE renamed", "inactive")
+	refused(atA, beyond, "after editing the deactivated guard")
+	setStatus(beyond, "DE beyond", "active")
+	e.expect(sos(atA, beyond, map[string]any{}), 201, "active again")
+
+	// A template of a deactivated guard: editing or deleting it keeps the shifts
+	// that still count, removes the later ones and generates none.
+	jakarta := mustLoc(t, "Asia/Jakarta")
+	begin := now.In(jakarta).Add(10 * time.Minute)
+	from, to, today := begin.Format("15:04"), begin.Add(4*time.Hour).Format("15:04"), now.In(jakarta).Format("2006-01-02")
+	patterned := r.guard("DE patterned", a)
+	tpl := e.expect(r.template(a, patterned, from, to, today, everyDay...), 201, "template").obj()["template"].(map[string]any)["id"].(string)
+	shifts := func(g, cond string) int {
+		return r.count(`SELECT count(*) FROM shifts WHERE guard_id = $1 AND `+cond, g)
+	}
+	const inside, later = `start_time <= now() + interval '23 hours'`, `start_time > now() + interval '25 hours'`
+	if shifts(patterned, inside) != 1 || shifts(patterned, later) == 0 {
+		t.Fatal("expected one shift today and more later")
+	}
+	setStatus(patterned, "DE patterned", "inactive")
 	if _, _, err := service.GenerateAllShifts(ctx, e.pool); err != nil {
 		t.Fatal(err)
 	}
-	if n := future(later); n != 0 {
-		t.Fatalf("%d shifts generated for a deactivated guard", n)
+	counts(atA, patterned, "generated shift about to start")
+
+	edit := func(guard, end string) resp {
+		return e.expect(r.do("PUT", "/api/v1/shift-templates/"+tpl, r.admin, "", map[string]any{
+			"guard_id": guard, "start_time": from, "end_time": end, "weekdays": everyDay, "valid_from": today}), 200, "edit template")
 	}
-	setStatus(later, exact, "DE later", "active")
-	e.expect(sos(atExact, later, map[string]any{}), 201, "active again")
-	if _, _, err := service.GenerateAllShifts(ctx, e.pool); err != nil {
-		t.Fatal(err)
+	res := edit(patterned, begin.Add(5*time.Hour).Format("15:04"))
+	if res.obj()["generated_shifts"] != float64(0) || shifts(patterned, inside) != 1 || shifts(patterned, `start_time > now() + interval '23 hours'`) != 0 {
+		t.Fatalf("after the edit: %s, inside %d", res.raw, shifts(patterned, inside))
 	}
-	if future(later) == 0 {
-		t.Fatal("no shifts after the reactivation")
+	counts(atA, patterned, "after the template edit")
+
+	// Giving the template to someone else rosters them from today as usual.
+	cover := r.guard("DE cover", a)
+	edit(cover, to)
+	if shifts(cover, inside) != 1 || shifts(patterned, inside) != 1 {
+		t.Fatalf("after the reassignment: cover %d, gone %d", shifts(cover, inside), shifts(patterned, inside))
+	}
+	setStatus(cover, "DE cover", "inactive")
+	e.expect(r.do("DELETE", "/api/v1/shift-templates/"+tpl, r.admin, "", nil), 204, "delete template")
+	if shifts(cover, inside) != 1 || shifts(cover, later) != 0 {
+		t.Fatalf("after the delete: %d inside, %d later", shifts(cover, inside), shifts(cover, later))
 	}
 }

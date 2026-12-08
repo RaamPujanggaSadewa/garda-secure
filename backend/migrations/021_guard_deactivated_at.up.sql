@@ -1,5 +1,5 @@
--- TAQ-66: when a guard was deactivated. A shift that starts after it (plus the
--- site's clock window) no longer counts as one the guard is on. The trigger
+-- TAQ-66: when a guard was deactivated. A shift that starts long enough after
+-- it (D-110) no longer counts as one the guard is on. The trigger
 -- covers every writer, also an older release after a rollback of the images.
 ALTER TABLE guards ADD COLUMN deactivated_at timestamptz;
 
