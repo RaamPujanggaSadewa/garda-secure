@@ -35,9 +35,10 @@ var unscopedRoutes = map[string][]string{
 		"POST /api/v1/sites", // always created in the caller's realm
 		"POST /api/v1/device/register", "GET /api/v1/device/me", "GET /api/v1/device/roster",
 		"GET /api/v1/device/routes", "GET /api/v1/device/shifts", "GET /api/v1/device/status",
-		"GET /api/v1/device/sos", "POST /api/v1/device/telemetry", "POST /api/v1/device/guard-sessions",
+		"GET /api/v1/device/sos", "POST /api/v1/device/telemetry",
 		"PUT /api/v1/device/push-token", "DELETE /api/v1/device/push-token",
-		// Tablet writes go to the tablet's site; the ones that take IDs are scoped.
+		// Tablet creates go to the tablet's site. Replaying another owner's record
+		// ID is TestIdempotentReplayIsScopedToOwner.
 		"POST /api/v1/attendance/clock-in", "POST /api/v1/incidents", "POST /api/v1/sos",
 		"POST /api/v1/defects", "POST /api/v1/visitors", "POST /api/v1/media",
 		"GET /api/v1/notifications/event-types", "GET /api/v1/notifications/channels",
@@ -136,6 +137,7 @@ func scopedRoutes(today, from, to string) []matrixCall {
 		{route: "GET /api/v1/flags", path: "/flags?site_id={site}&" + span},
 
 		// Tablet writes before the route is changed under the session.
+		{route: "POST /api/v1/device/guard-sessions", path: "/device/guard-sessions", body: map[string]any{"guard_id": "{guard}", "pin": "4826"}, tablet: true, has: "{guard}"},
 		{route: "POST /api/v1/patrol/sessions/:id/scans", path: "/patrol/sessions/{session}/scans", body: map[string]any{"qr_code": "{mark}-QR"}, tablet: true, own: 201, has: "{session}"},
 		{route: "POST /api/v1/patrol/sessions/:id/end", path: "/patrol/sessions/{session}/end", tablet: true, has: "{session}"},
 		{route: "POST /api/v1/attendance/clock-out", path: "/attendance/clock-out", body: map[string]any{"attendance_id": "{attendance}"}, tablet: true, has: "{attendance}"},
@@ -340,9 +342,16 @@ func TestRouteMatrix(t *testing.T) {
 
 	adminA := e.web(realm3, "mx-admin-a", "admin")
 	adminB := e.web(realm4, "mx-admin-b", "admin")
-	today := time.Now().UTC().Format("2006-01-02")
-	from := time.Now().UTC().AddDate(0, 0, -2).Format("2006-01-02")
-	to := time.Now().UTC().AddDate(0, 0, 5).Format("2006-01-02")
+	// Days are the sites' days (their default zone), not UTC ones. Each tenant's
+	// shift starts a minute ago and `today` has to be its day.
+	zone, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Add(-time.Minute).In(zone)
+	today := now.Format("2006-01-02")
+	from := now.AddDate(0, 0, -2).Format("2006-01-02")
+	to := now.AddDate(0, 0, 5).Format("2006-01-02")
 	calls := scopedRoutes(today, from, to)
 
 	t.Run("every route is classified", func(t *testing.T) {
@@ -454,6 +463,25 @@ func TestRouteMatrix(t *testing.T) {
 							t.Errorf("%s shows records of %s (%s)", l.route, f.mark, s)
 						}
 					}
+				}
+			}
+
+			// A tablet waiting for a site is listed in its own realm only, also
+			// for a limited admin, who has to be able to approve it.
+			for realm, name := range map[string]string{realm3: "mx-free-own-" + suffix, realm4: "mx-free-oth-" + suffix} {
+				tablet := e.token(realm, "tablet-"+uuid.NewString(), "securepatrol-tablet", "device")
+				e.expect(e.do("POST", "/api/v1/device/register", tablet, "", map[string]any{"name": name}), 200, "register "+name)
+			}
+			devices := e.expect(e.do("GET", "/api/v1/devices", token, "", nil), 200, "devices").raw
+			if !bodyHas(devices, "mx-free-own-"+suffix) || bodyHas(devices, "mx-free-oth-"+suffix) {
+				t.Errorf("GET /devices: want the own realm's unassigned tablet and not the other's: %.400s", devices)
+			}
+
+			// A tablet acts only for guards of its site.
+			for _, f := range []*tenant{other, sibling} {
+				r := e.do("POST", "/api/v1/defects", own.tablet, f.guard, map[string]any{"defect_type": "CCTV"})
+				if r.status != 403 {
+					t.Errorf("defect filed as the guard of %s: %d %.200s, want 403", f.mark, r.status, r.raw)
 				}
 			}
 
