@@ -1227,3 +1227,12 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
 - The tablet step does not move on by itself: the one-time tablet password is shown inside it.
 - The test patrol is a completed session with at least one scan on an active route, made on the real tablet; the wizard polls for
   it and looks back 60 days. There is no simulated patrol: it would write records into the append-only chain.
+
+### D-105 - Proprietary licence, source-available
+- **Date:** 2026-12-08 · **Status:** Accepted (owner); the wording is a draft for a lawyer to check
+- The repository is public but not open source: [LICENSE](LICENSE) reserves all rights (English governs, Indonesian
+  translation, law of the Republic of Indonesia). Using, deploying or copying needs prior written permission.
+- `web/package.json` says `"license": "UNLICENSED"` and stays `private`; `mobile/pubspec.yaml` stays `publish_to: 'none'`.
+- Third-party components keep their own licences and notices. A new dependency under GPL or AGPL must not be linked into
+  the API/signer/verifier binaries, the web bundle or the tablet app.
+- `install.sh` is unchanged: it checks no licence, permission is a matter of agreement.
