@@ -1247,6 +1247,15 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
 - Found while building: the scorecard grouped sites without a client by "no client" alone; with several realms in scope it now also
   groups them by realm.
 
+### D-105 - Proprietary licence, source-available
+- **Date:** 2026-12-08 · **Status:** Accepted (owner); the wording is a draft for a lawyer to check
+- The repository is public but not open source: [LICENSE](LICENSE) reserves all rights (English governs, Indonesian
+  translation, law of the Republic of Indonesia). Using, deploying or copying needs prior written permission.
+- `web/package.json` says `"license": "UNLICENSED"` and stays `private`; `mobile/pubspec.yaml` stays `publish_to: 'none'`.
+- Third-party components keep their own licences and notices. A new dependency under GPL or AGPL must not be linked into
+  the API/signer/verifier binaries, the web bundle or the tablet app.
+- `install.sh` is unchanged: it checks no licence, permission is a matter of agreement.
+
 ### D-106 - Client logins (TAQ-25, design PR 5)
 - **Date:** 2026-12-08 · **Status:** Accepted. No migration.
 - `/users` takes `client_org`. In `VENDOR_REALM` a `client-readonly`-only account must have one, no other account may, its
