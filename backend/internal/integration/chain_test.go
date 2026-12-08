@@ -79,7 +79,9 @@ func (s chainSite) attendance(t *testing.T, pool *pgxpool.Pool) string {
 	ctx := context.Background()
 	var shift string
 	if err := pool.QueryRow(ctx, `INSERT INTO shifts (guard_id, site_id, start_time, end_time)
-		VALUES ($1, $2, now(), now() + interval '8 hours') RETURNING id`, s.guard, s.site).Scan(&shift); err != nil {
+		SELECT $1, $2, d, d + interval '8 hours'
+		FROM (SELECT COALESCE(max(end_time), now()) AS d FROM shifts WHERE guard_id = $1) AS t
+		RETURNING id`, s.guard, s.site).Scan(&shift); err != nil {
 		t.Fatal(err)
 	}
 	r, err := repository.InsertClockIn(ctx, pool, repository.ClockInParams{
@@ -495,7 +497,7 @@ func TestChainCoversOtherWritePaths(t *testing.T) {
 	// Override of that record, and of a shift that has no record yet.
 	var shift string
 	if err := pool.QueryRow(ctx, `INSERT INTO shifts (guard_id, site_id, start_time, end_time)
-		VALUES ($1, $2, now(), now() + interval '8 hours') RETURNING id`, s.guard, s.site).Scan(&shift); err != nil {
+		VALUES ($1, $2, now() + interval '6 hours', now() + interval '14 hours') RETURNING id`, s.guard, s.site).Scan(&shift); err != nil {
 		t.Fatal(err)
 	}
 	for _, sh := range []string{flags[0].ShiftID, shift} {
