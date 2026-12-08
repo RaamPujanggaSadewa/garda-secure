@@ -371,7 +371,7 @@ func (h *Handler) listExports(c *fiber.Ctx) error {
 		return h.fail(c, service.BadRequest("invalid_kind", "kind must be bundle, proof_pack or scheduled"))
 	}
 	rows, err := repository.ListExportAudit(c.Context(), h.DB, repository.ExportAuditFilter{
-		Realm: middleware.GetPrincipal(c).Realm, SiteID: site.ID, Actor: c.Query("actor"), Kind: kind,
+		Realm: scopeOf(c).Realm, SiteID: site.ID, Actor: c.Query("actor"), Kind: kind,
 		IncludeSystem: c.Query("include_system") == "true", Limit: limit + 1, Offset: offset})
 	if err != nil {
 		return h.fail(c, err)

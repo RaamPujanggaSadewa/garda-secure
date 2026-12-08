@@ -111,7 +111,7 @@ func (h *Handler) checkSites(c *fiber.Ctx, sites []string) ([]string, error) {
 			out = append(out, id)
 		}
 	}
-	if middleware.GetPrincipal(c).SitesRestricted && len(out) == 0 {
+	if scopeOf(c).Limited && len(out) == 0 {
 		return nil, service.Forbidden("sites_required", "you can only manage users limited to your sites").WithField("sites")
 	}
 	slices.Sort(out)
@@ -120,15 +120,15 @@ func (h *Handler) checkSites(c *fiber.Ctx, sites []string) ([]string, error) {
 
 // visibleTo reports whether a site-scoped caller may see a user: only users
 // limited to a non-empty subset of the caller's sites.
-func visibleTo(p *middleware.Principal, sites []string) bool {
-	if !p.SitesRestricted {
+func visibleTo(scope model.Scope, sites []string) bool {
+	if !scope.Limited {
 		return true
 	}
 	if len(sites) == 0 {
 		return false
 	}
 	for _, s := range sites {
-		if !p.CanSeeSite(s) {
+		if !scope.AllowsSiteID(s) {
 			return false
 		}
 	}
@@ -154,7 +154,7 @@ func (h *Handler) userFor(c *fiber.Ctx, id string) (*kcadmin.User, kcadmin.View,
 		names[i] = r.Name
 	}
 	v := kcadmin.ViewOf(u, names)
-	if slices.Contains(v.Roles, kcadmin.RoleDevice) || strings.HasPrefix(u.Username, "service-account-") || !visibleTo(p, v.Sites) {
+	if slices.Contains(v.Roles, kcadmin.RoleDevice) || strings.HasPrefix(u.Username, "service-account-") || !visibleTo(scopeOf(c), v.Sites) {
 		return nil, v, service.NotFound("user_not_found", "user not found")
 	}
 	if slices.Contains(v.Roles, middleware.RolePlatformAdmin) && !h.canGrantPlatform(p) {
@@ -209,7 +209,7 @@ func (h *Handler) listUsers(c *fiber.Ctx) error {
 	for i := range users {
 		v := kcadmin.ViewOf(&users[i], idx[users[i].ID])
 		switch {
-		case slices.Contains(v.Roles, kcadmin.RoleDevice), !visibleTo(p, v.Sites),
+		case slices.Contains(v.Roles, kcadmin.RoleDevice), !visibleTo(scopeOf(c), v.Sites),
 			role != "" && !slices.Contains(v.Roles, role),
 			enabled != nil && v.Enabled != *enabled,
 			search != "" && !strings.Contains(strings.ToLower(v.Username+" "+v.Email+" "+v.FirstName+" "+v.LastName), search):
@@ -603,8 +603,8 @@ func deviceAccountOf(u *kcadmin.User, d *model.Device) DeviceAccount {
 
 // deviceVisible: a site-scoped admin sees accounts of tablets at their
 // sites and accounts not linked to an assigned tablet yet.
-func deviceVisible(p *middleware.Principal, d *model.Device) bool {
-	return d == nil || d.SiteID == nil || p.CanSeeSite(*d.SiteID)
+func deviceVisible(scope model.Scope, d *model.Device) bool {
+	return d == nil || d.SiteID == nil || scope.AllowsSiteID(*d.SiteID)
 }
 
 // GET /device-accounts
@@ -621,7 +621,7 @@ func (h *Handler) listDeviceAccounts(c *fiber.Ctx) error {
 	out := []DeviceAccount{}
 	for i := range users {
 		d := idx[users[i].ID]
-		if deviceVisible(p, d) {
+		if deviceVisible(scopeOf(c), d) {
 			out = append(out, deviceAccountOf(&users[i], d))
 		}
 	}
@@ -658,7 +658,7 @@ func (h *Handler) deviceAccountFor(c *fiber.Ctx, id string) (*kcadmin.User, Devi
 		return nil, DeviceAccount{}, err
 	}
 	d := idx[u.ID]
-	if !deviceVisible(p, d) {
+	if !deviceVisible(scopeOf(c), d) {
 		return nil, DeviceAccount{}, service.NotFound("user_not_found", "device account not found")
 	}
 	return u, deviceAccountOf(u, d), nil

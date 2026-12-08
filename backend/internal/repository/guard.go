@@ -32,16 +32,16 @@ func ListGuardsBySite(ctx context.Context, db DBTX, siteID string) ([]model.Guar
 	return collect(rows, scanGuardRows)
 }
 
-// ListGuardsByRealm returns all guards assigned to sites of a realm.
-func ListGuardsByRealm(ctx context.Context, db DBTX, realm string) ([]model.Guard, error) {
+// ListGuards returns the guards assigned to sites in a web caller's scope.
+func ListGuards(ctx context.Context, db DBTX, scope model.Scope) ([]model.Guard, error) {
 	rows, err := db.Query(ctx, `
 		SELECT `+prefixed("g", guardColumns)+`
 		FROM guards g
 		JOIN sites s ON s.id = g.site_id
-		WHERE s.keycloak_realm = $1
-		ORDER BY g.name`, realm)
+		WHERE s.keycloak_realm = $1 AND (NOT $2 OR s.id = ANY($3::uuid[]))
+		ORDER BY g.name`, scope.Realm, scope.Limited, scope.Sites)
 	if err != nil {
-		return nil, fmt.Errorf("ListGuardsByRealm: %w", err)
+		return nil, fmt.Errorf("ListGuards: %w", err)
 	}
 	return collect(rows, scanGuardRows)
 }

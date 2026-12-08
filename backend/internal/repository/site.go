@@ -21,14 +21,15 @@ func scanSite(row pgx.Row) (model.Site, error) {
 
 func scanSiteRows(rows pgx.Rows) (model.Site, error) { return scanSite(rows) }
 
-// ListSitesByRealm returns the sites belonging to one Keycloak realm (client);
-// deactivated sites only with includeInactive.
-func ListSitesByRealm(ctx context.Context, db DBTX, realm string, includeInactive bool) ([]model.Site, error) {
+// ListSites returns the sites in a web caller's scope; deactivated sites only
+// with includeInactive.
+func ListSites(ctx context.Context, db DBTX, scope model.Scope, includeInactive bool) ([]model.Site, error) {
 	rows, err := db.Query(ctx,
-		`SELECT `+siteColumns+` FROM sites WHERE keycloak_realm = $1 AND ($2 OR active) ORDER BY name`,
-		realm, includeInactive)
+		`SELECT `+siteColumns+` FROM sites
+		 WHERE keycloak_realm = $1 AND ($2 OR active) AND (NOT $3 OR id = ANY($4::uuid[])) ORDER BY name`,
+		scope.Realm, includeInactive, scope.Limited, scope.Sites)
 	if err != nil {
-		return nil, fmt.Errorf("ListSitesByRealm: %w", err)
+		return nil, fmt.Errorf("ListSites: %w", err)
 	}
 	return collect(rows, scanSiteRows)
 }
