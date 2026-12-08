@@ -12,7 +12,7 @@ trap 'rm -rf "$tmp"' EXIT
 # ── toolbox: the only real programs the installer can see ───────────────────
 tools="$tmp/tools"
 mkdir -p "$tools"
-for t in sh dirname basename mktemp openssl make git grep sed awk cut tr cat cp mv rm mkdir chmod \
+for t in sh head dirname basename mktemp openssl make git grep sed awk cut tr cat cp mv rm mkdir chmod \
          date head tail wc od sort ln ls stat env sleep touch find printf; do
   p=$(command -v "$t" 2>/dev/null) || continue
   case $p in /*) ln -sf "$p" "$tools/$t" ;; esac
@@ -33,23 +33,34 @@ stub getent '[ "${STUB_DNS:-ok}" = ok ]'
 stub hostname 'echo 192.0.2.10'
 stub systemctl 'echo "systemctl $*" >> "$STUB_LOG"'
 stub dpkg 'echo amd64'
-stub curl 'echo "curl $*" >> "$STUB_LOG"; [ "${STUB_HEALTH:-ok}" = ok ] || exit 22
+stub curl 'echo "curl $*" >> "$STUB_LOG"; [ "${STUB_HEALTH:-ok}" = ok ] || case "$*" in *--connect-to*) exit 22 ;; esac
+if [ -n "${STUB_UNREACHABLE:-}" ]; then case "$*" in *"$STUB_UNREACHABLE"*) exit 7 ;; esac; fi
 out=; while [ $# -gt 0 ]; do [ "$1" != -o ] || out=$2; shift; done
 case $out in ""|/dev/null) ;; *) : > "$out" ;; esac'
+stub ip 'for r in $(echo "${STUB_ROUTES:-192.0.2.0/24}" | tr , " "); do echo "$r dev eth0 scope link"; done'
 # apt-get "installs" docker by dropping the docker stub into the PATH.
 stub apt-get 'echo "apt-get $*" >> "$STUB_LOG"
-case " $* " in *" docker-ce "*) cp "$STUB_DOCKER" "$STUB_BIN/docker" ;; esac'
+case " $* " in
+  *" update "*) [ -z "${STUB_APT_FAIL:-}" ] || [ ! -f "$GARDA_APT_DIR/sources.list.d/docker.list" ] || exit 100 ;;
+  *" docker-ce "*) cp "$STUB_DOCKER" "$STUB_BIN/docker" ;;
+esac'
 stub docker 'case "$*" in
-  info*) [ "${STUB_DAEMON:-up}" = up ] ;;
+  info) [ "${STUB_DAEMON:-up}" = up ] ;;
+  "info --format "*) echo "${STUB_DOCKER_ROOT:-/var/lib/docker}" ;;
+  "buildx version") [ "${STUB_BUILDX:-ok}" = ok ] ;;
   "compose version --short") echo "${STUB_COMPOSE:-2.39.1}" ;;
+  "compose ps --status running --services") echo postgres ;;
+  "compose exec -T postgres pg_dump "*) echo "docker pg_dump" >> "$STUB_LOG"; [ -z "${STUB_DUMP_FAIL:-}" ] || exit 1; echo dump ;;
+  "network ls "*) [ -z "${STUB_NETWORK:-}" ] || echo net1 ;;
   "volume ls "*) [ -z "${STUB_VOLUMES:-}" ] || printf "%s\n" $STUB_VOLUMES ;;
   "ps -a "*) [ -z "${STUB_STACK_DIR:-}" ] || echo "$STUB_STACK_DIR" ;;
   "ps -q "*) [ -z "${STUB_RUNNING:-}" ] || echo abc123 ;;
   *) echo "docker $*" >> "$STUB_LOG" ;;
 esac'
 # make env/certs are real (they are what must not overwrite); the rest needs a stack.
-stub make 'for a in "$@"; do case $a in env|certs|preflight|up|backup-db) target=$a ;; esac; done
+stub make 'for a in "$@"; do case $a in env|certs|preflight|up) target=$a ;; esac; done
 echo "make $target" >> "$STUB_LOG"
+if read -r leaked; then echo "stdin leaked: $leaked" >> "$STUB_LOG"; fi
 [ "${STUB_MAKE_FAIL:-}" != "$target" ] || { echo "boom from $target"; exit 2; }
 case $target in env|certs) exec '"$real_make"' "$@" ;; esac'
 
@@ -67,7 +78,12 @@ cp "$repo/install.sh" "$src/" 2>/dev/null || : > "$src/install.sh"
 cp -R "$repo/infra/Makefile" "$repo/infra/.env.example" "$repo/infra/scripts" "$src/infra/"
 git -C "$src" init -q
 git -C "$src" add -A
-git -C "$src" -c user.name=t -c user.email=t@example.invalid commit -qm src
+commit() { git -C "$src" -c user.name=t -c user.email=t@example.invalid commit -qm "$1"; }
+commit src
+old_ref=$(git -C "$src" rev-parse HEAD)
+echo newer > "$src/NEWER"
+git -C "$src" add -A
+commit newer
 
 fails=0
 n=0
@@ -180,7 +196,7 @@ status 1; says 'FAIL.*not a GARDA checkout'; not_called '^(make|apt-get)'
 new_case "fresh install"
 install_ok
 status 0
-called '^make env$'; called '^make certs$'; called '^make preflight$'; called '^make up$'; not_called 'make backup-db'
+called '^make env$'; called '^make certs$'; called '^make preflight$'; called '^make up$'; not_called 'pg_dump'
 called 'curl .*https://patrol\.example\.co\.id/ready'
 says 'https://patrol\.example\.co\.id'; says 'securepatrol-ca\.crt'
 [ -f "$(envfile)" ] || bad ".env missing"
@@ -199,7 +215,8 @@ cp "$root/infra/nginx/certs/cert.pem" "$fresh_case/cert.before"
 : > "$log"
 run STUB_RUNNING=1 STUB_VOLUMES=infra_pgdata STUB_STACK_DIR="$root/infra" -- --offsite /srv/elsewhere
 status 0
-not_called 'make env'; not_called 'make certs'; called '^make backup-db$'; called '^make up$'
+not_called 'make env'; not_called 'make certs'; called 'pg_dump'; called '^make up$'
+ls "$root"/infra/backups/*-install-rerun/securepatrol.dump >/dev/null 2>&1 || bad "no install-rerun dump"
 cmp -s "$(envfile)" "$fresh_case/env.before" || bad ".env changed"
 cmp -s "$root/infra/nginx/certs/cert.pem" "$fresh_case/cert.before" || bad "certificate changed"
 says 'WARN.*--offsite'
@@ -212,7 +229,7 @@ cmp -s "$(envfile)" "$fresh_case/env.before" || bad ".env changed"
 
 name="a failed pre-update dump stops the run"
 : > "$log"
-run STUB_RUNNING=1 STUB_STACK_DIR="$root/infra" STUB_MAKE_FAIL=backup-db --
+run STUB_RUNNING=1 STUB_STACK_DIR="$root/infra" STUB_DUMP_FAIL=1 --
 status 1; not_called '^make up$'
 
 # ── failures explain themselves ─────────────────────────────────────────────
@@ -255,6 +272,165 @@ new_case "Docker removed but its volumes remain: still no new secrets"
 rm "$case_dir/bin/docker"
 run STUB_VOLUMES=infra_pgdata -- --host patrol.example.co.id
 status 1; says 'infra_pgdata'; says 'restore'; not_called '^make'
+
+# ── review of PR #107 ───────────────────────────────────────────────────────
+for h in patrol.example.co.id. a..b -bad 999.1.1.1 'under_score'; do
+  new_case "bad --host $h is refused before anything changes"
+  run -- --host "$h"
+  status 1; says 'FAIL.*--host'; untouched
+done
+for h in 10.1.2.3 patrol server-1.lan; do
+  new_case "good --host $h"
+  run -- --host "$h" --check
+  status 0
+done
+
+new_case "lost .env without a checkout: the advice works"
+run STUB_VOLUMES=infra_pgdata -- --host patrol.example.co.id
+status 1; says "restore .*$root/infra/.env"
+mkdir -p "$root/infra"
+cp "$fresh_case/env.before" "$root/infra/.env"
+run STUB_VOLUMES=infra_pgdata -- --offsite "$case_dir/offsite"
+status 0; not_called 'make env'; called '^make up$'
+cmp -s "$(envfile)" "$fresh_case/env.before" || bad "restored .env changed"
+[ -f "$root/infra/Makefile" ] || bad "source not cloned around the restored .env"
+
+foreign() { mkdir -p "$1/infra" && printf 'env up:\n\t@echo FOREIGN\n' > "$1/infra/Makefile"; }
+new_case "another project's infra/Makefile is not run"
+foreign "$root"
+run -- --host patrol.example.co.id
+status 1; says 'FAIL.*not a GARDA checkout'; not_called '^make'
+
+new_case "an unrelated compose project named infra"
+foreign "$case_dir/other"
+run STUB_STACK_DIR="$case_dir/other/infra" -- --host patrol.example.co.id
+status 1; says 'FAIL.*not GARDA'; quiet 'with --dir'; untouched
+
+new_case "a GARDA stack from another directory: told to use it"
+run STUB_STACK_DIR="$fresh_case/opt/infra" -- --host patrol.example.co.id
+status 1; says "with --dir $fresh_case/opt"
+
+leftovers() { for f in "$root" "$root".partial.*; do [ ! -e "$f" ] || bad "left behind: $f"; done; }
+new_case "--ref installs that commit; re-running the same command is fine"
+install_ok_ref() { run -- --host patrol.example.co.id --offsite "$case_dir/offsite" --ref "$old_ref"; }
+install_ok_ref
+status 0; quiet 'WARN.*--ref'
+[ "$(git -C "$root" rev-parse HEAD)" = "$old_ref" ] || bad "wrong commit checked out"
+install_ok_ref
+status 0
+: > "$log"
+run -- --ref "$(git -C "$src" rev-parse HEAD)"
+status 1; says 'FAIL.*--ref'; not_called '^make'
+run -- --repo /nowhere
+status 1; says 'FAIL.*--repo'; not_called '^make'
+
+new_case "no --ref: says the tip of the branch is installed"
+install_ok
+status 0; says 'WARN.*--ref'
+
+new_case "unknown --ref leaves nothing behind"
+run -- --host patrol.example.co.id --ref does-not-exist
+status 1; says 'FAILED.*source'; leftovers; not_called '^make'
+
+new_case "failed clone leaves nothing behind"
+run -- --host patrol.example.co.id --repo /nowhere
+status 1; says 'FAILED.*source'; leftovers
+quiet 'docker compose ps'
+
+new_case "credentials in --repo are refused and not repeated"
+run -- --host patrol.example.co.id --repo https://me:s3cr3t-token@example.com/r.git
+status 1; says 'credentials'; quiet 's3cr3t'; untouched
+
+new_case "snap Docker"
+run STUB_DOCKER_ROOT=/var/snap/docker/common/var-lib-docker -- --host patrol.example.co.id
+status 1; says 'FAIL.*snap'; untouched
+
+new_case "no buildx"
+run STUB_BUILDX=no -- --host patrol.example.co.id
+status 1; says 'FAIL.*buildx'; untouched
+
+new_case "stack subnet clashes with a route"
+run STUB_ROUTES=default,172.28.0.0/16 -- --host patrol.example.co.id
+status 1; says 'FAIL.*172\.28\.0\.0/24.*--subnet'; untouched
+run STUB_ROUTES=default,172.28.0.0/16 -- --host patrol.example.co.id --offsite "$case_dir/offsite" --subnet 10.231.7.0/24
+status 0
+grep -qx 'SP_DOCKER_SUBNET=10.231.7.0/24' "$(envfile)" || bad "--subnet not written to .env"
+
+new_case "our own bridge is not a clash"
+run STUB_ROUTES=172.28.0.0/24 STUB_RUNNING=1 -- --host patrol.example.co.id --check
+status 0
+
+new_case "a network left by a half-failed run is not a clash"
+run STUB_ROUTES=172.28.0.0/24 STUB_NETWORK=1 -- --host patrol.example.co.id --check
+status 0
+
+new_case "download.docker.com unreachable on a bare server"
+rm "$case_dir/bin/docker"
+run STUB_UNREACHABLE=download.docker.com -- --host patrol.example.co.id
+status 1; says 'FAIL.*download\.docker\.com'; untouched
+
+new_case "repository unreachable"
+run STUB_UNREACHABLE=github.com -- --host patrol.example.co.id --repo https://github.com/x/y.git
+status 1; says 'FAIL.*github\.com'; untouched
+
+new_case "an unreachable image registry only warns"
+run STUB_UNREACHABLE=quay.io -- --host patrol.example.co.id --check
+status 0; says 'WARN.*quay\.io'
+
+new_case "failed apt step removes the apt source it added"
+rm "$case_dir/bin/docker"
+run STUB_APT_FAIL=1 -- --host patrol.example.co.id
+status 1; says 'FAILED.*Docker'; quiet 'docker compose ps'
+[ ! -e "$case_dir/apt/sources.list.d/docker.list" ] || bad "docker.list left behind"
+
+new_case "re-run after a half-failed first run"
+run STUB_MAKE_FAIL=certs -- --host patrol.example.co.id --offsite "$case_dir/offsite"
+status 1
+cp "$(envfile)" "$case_dir/env.first"
+: > "$log"
+run --
+status 0; not_called 'make env'; called '^make certs$'; called '^make up$'
+cmp -s "$(envfile)" "$case_dir/env.first" || bad ".env changed"
+
+new_case "no command can read the rest of a piped script"
+install_ok
+: > "$log"
+echo LEFTOVER | env -i PATH="$case_dir/bin:$tools" HOME="$case_dir" TMPDIR="$case_dir" STUB_LOG="$log" \
+  GARDA_OS_RELEASE="$tmp/ubuntu" GARDA_MEMINFO="$tmp/mem16g" GARDA_RETRY_SECONDS=0 \
+  sh "$root/install.sh" > "$out" 2>&1 || bad "run from the checkout failed"
+called '^make up$'; not_called 'stdin leaked'
+
+new_case "a restrictive umask does not make the source unreadable"
+saved=$(umask); umask 077
+install_ok
+umask "$saved"
+status 0
+case $(ls -l "$root/infra/Makefile") in -rw-r--r--*) ;; *) bad "cloned files are not world-readable" ;; esac
+
+new_case "a truncated download runs nothing"
+size=$(wc -c < "$repo/install.sh")
+cut=2
+while [ "$cut" -le 60 ]; do
+  head -c "$((size - cut))" "$repo/install.sh" \
+    | env -i PATH="$case_dir/bin:$tools" STUB_LOG="$log" GARDA_OS_RELEASE="$tmp/ubuntu" GARDA_MEMINFO="$tmp/mem16g" \
+      sh -s -- --check --host patrol.example.co.id --dir "$root" > "$out" 2>&1 || true
+  ! grep -q 'checking the server' "$out" || { bad "ran with the last $cut bytes missing"; break; }
+  cut=$((cut + 1))
+done
+
+new_case "re-run dumps never push out other database dumps"
+mkdir -p "$case_dir/infra/backups"
+cp -R "$repo/infra/scripts" "$case_dir/infra/"
+cp "$fresh_case/env.before" "$case_dir/infra/.env"
+i=10
+while [ "$i" -le 19 ]; do mkdir "$case_dir/infra/backups/202601${i}T000000Z-pre-v1.0.$i"; i=$((i + 1)); done
+dump() { env -i PATH="$case_dir/bin:$tools" STUB_LOG="$log" sh "$case_dir/infra/scripts/backup-db.sh" "$1" > "$out" 2>&1 || bad "backup-db $1 failed"; }
+count() { ls -d "$case_dir"/infra/backups/*"$1"* 2>/dev/null | wc -l | tr -d ' '; }
+dump install-rerun
+[ "$(count -pre-v)" = 10 ] || bad "a re-run dump removed a pre-deploy dump"
+dump manual
+[ "$(count -install-rerun)" = 1 ] || bad "another dump removed the re-run dump"
+[ "$(count Z-)" = 11 ] || bad "other labels are no longer limited to 10: $(count Z-)"
 
 # ── drift: the port list follows the compose files ──────────────────────────
 new_case "every published port is checked"

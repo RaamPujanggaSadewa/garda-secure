@@ -4,11 +4,11 @@ name: CI — Installer
 # minutes with one command, and a second run changes nothing it must keep.
 #
 # The runner is made to look like a bare server (Docker, its images and jq are
-# removed). It still does NOT prove: a really bare image (git, make, openssl and
-# curl stay preinstalled), real DNS, Let's Encrypt, a firewall or NAT, a second
-# disk for backups, arm64, another Ubuntu release, a smaller or slower server
-# (runners have 4 CPUs, 16 GB and a fast network), or the download of the script
-# from raw.githubusercontent.com (it is piped from the checkout).
+# removed). It still does NOT prove: a really bare cloud image (git, make,
+# openssl and curl stay preinstalled), real DNS, Let's Encrypt, a firewall or
+# NAT, a physical second disk or a NAS (a loop-mounted filesystem stands in),
+# arm64, another Ubuntu release, or a smaller or slower server (runners have
+# 4 CPUs, 16 GB and a fast network).
 on:
   push:
     branches: [init]
@@ -41,6 +41,8 @@ defaults:
 env:
   APP: /opt/securepatrol
   REALM: securepatrol-client1
+  HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   install:
@@ -48,11 +50,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
       - name: Make the runner a bare server (remove Docker, its data and jq)
         run: |
           sudo systemctl stop docker.socket docker containerd || true
@@ -67,19 +64,20 @@ jobs:
             if command -v "$c"; then echo "$c is still installed" >&2; exit 1; fi
           done
 
-      - name: Install with one command (hard limit 30 minutes)
+      - name: Install with the documented command (hard limit 30 minutes)
         run: |
-          # the clone reads this runner-owned checkout as root (CI only)
-          sudo git config --system --add safe.directory '*'
-          git branch -f ci-installer HEAD
           ip=$(hostname -I | awk '{print $1}')
           echo "SERVER_IP=$ip" >> "$GITHUB_ENV"
           start=$(date +%s)
-          cat install.sh | sudo timeout 1800 sh -s -- --host "$ip" --offsite /mnt/garda-ci-offsite \
-            --repo "file://$GITHUB_WORKSPACE" --ref ci-installer 2>&1 | tee "$RUNNER_TEMP/install.log"
+          # as in runbook section 1: the script and the source at the same commit,
+          # both downloaded from GitHub (--repo only differs for a fork)
+          curl -fsSL "https://raw.githubusercontent.com/$HEAD_REPO/$HEAD_SHA/install.sh" \
+            | sudo timeout 1800 sh -s -- --ref "$HEAD_SHA" --host "$ip" --offsite /mnt/garda-ci-offsite \
+                --repo "https://github.com/$HEAD_REPO.git" 2>&1 | tee "$RUNNER_TEMP/install.log"
           took=$(($(date +%s) - start))
           echo "First install: $((took / 60)) min $((took % 60)) s (limit 30 min)" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$took" -lt 1800
+          test "$(sudo git -C "$APP" rev-parse HEAD)" = "$HEAD_SHA"
 
       - name: Smoke checks from outside the installer
         run: |
@@ -113,7 +111,7 @@ jobs:
           truncate -s 2G "$RUNNER_TEMP/disk.img"
           mkfs.ext4 -q "$RUNNER_TEMP/disk.img"
           sudo mount -o loop "$RUNNER_TEMP/disk.img" /mnt/garda-ci-offsite
-          sudo make up
+          # no restart or recreate: the running container must see the mount
           sudo make offsite-backup
           # the restic repository must be on the new disk, not under the mount point
           sudo test -f /mnt/garda-ci-offsite/config
@@ -129,17 +127,17 @@ jobs:
           }
           state > "$RUNNER_TEMP/before"
           start=$(date +%s)
-          sudo timeout 1800 sh "$APP/install.sh" 2>&1 | tee "$RUNNER_TEMP/rerun.log"
+          sudo timeout 1800 sh "$APP/install.sh" --ref "$HEAD_SHA" 2>&1 | tee "$RUNNER_TEMP/rerun.log"
           echo "Second run: $(($(date +%s) - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
           state > "$RUNNER_TEMP/after"
           diff "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
           test "$(psql "select count(*) from sites where name = 'ci marker'")" = 1
-          sudo sh -c 'ls backups/*-manual/securepatrol.dump'
+          sudo sh -c 'ls backups/*-install-rerun/securepatrol.dump'
           if grep -qFf "$RUNNER_TEMP/secrets" "$RUNNER_TEMP/rerun.log"; then
             echo "a secret appears in the second log" >&2; exit 1
           fi
 
-      - name: Refusals — lost .env over existing data, busy port
+      - name: Refusals — lost .env over existing data, subnet clash, busy port
         run: |
           cd "$APP/infra"
           refused() { # expected text in the output, installer args...
@@ -155,6 +153,11 @@ jobs:
           sudo test ! -e .env
           sudo mv "$RUNNER_TEMP/env.saved" .env
           sudo make down
+          sudo ip link add ci-lan type dummy
+          sudo ip addr add 172.28.0.200/24 dev ci-lan
+          sudo ip link set ci-lan up
+          refused 'FAIL:.*172.28.0.0/24 overlaps.*--subnet' --check
+          sudo ip link del ci-lan
           sudo python3 -m http.server 443 >/dev/null 2>&1 &
           for _ in $(seq 50); do sudo ss -Htln | grep -q ':443 ' && break; sleep 0.2; done
           refused 'FAIL:.*port 443.*python3' --check

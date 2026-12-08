@@ -1,7 +1,8 @@
 #!/bin/sh
 # One-command install of GARDA on an Ubuntu server (TAQ-35, runbook §1).
-#   curl -fsSL https://raw.githubusercontent.com/mikbalt/garda-secure/init/install.sh \
-#     | sudo sh -s -- --host patrol.example.co.id
+#   REF=<release tag or commit id>
+#   curl -fsSL "https://raw.githubusercontent.com/mikbalt/garda-secure/$REF/install.sh" \
+#     | sudo sh -s -- --ref "$REF" --host patrol.example.co.id
 # It checks the server, installs what is missing (Docker, make, jq, ...), clones
 # the repository and then runs the usual make targets in infra/: env, certs,
 # preflight, up. Safe to run again: an existing infra/.env, certificate, signer
@@ -24,7 +25,10 @@ Usage: sudo sh install.sh --host <dns-name-or-ip> [options]
                   (first run only; default /mnt/securepatrol-offsite)
   --dir DIR       where to install (default $DEFAULT_DIR)
   --repo URL      repository to clone (default $REPO_URL)
-  --ref REF       branch, tag or commit to clone (default: the default branch)
+  --ref REF       release tag or commit to install (default: the tip of the
+                  default branch; on a re-run it must match what is installed)
+  --subnet CIDR   Docker network of the stack, if 172.28.0.0/24 is taken on
+                  this network (first run only)
   --check         only check the server; change nothing
 EOF
 }
@@ -49,10 +53,14 @@ failed() {
 FAILED at step: $1
   The messages above say why. Nothing was deleted. Fix the cause and run the
   same command again; it is safe to run again.
+EOF
+  if [ -f "$envfile" ] && is_garda "$root"; then
+    cat >&2 <<EOF
     state of the stack:  cd $root/infra && sudo docker compose ps -a
     logs of one service: sudo docker compose logs --tail=100 <service>
     known problems:      docs/runbook.md section 11
 EOF
+  fi
   exit 1
 }
 
@@ -63,6 +71,25 @@ env_value() {
 }
 
 is_ip_like() { case $1 in *[!0-9.]*) return 1 ;; esac; }
+
+# The rules of infra/scripts/lib.sh, needed here before there is a checkout.
+is_ipv4() {
+  printf '%s' "$1" | grep -Eq '^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$'
+}
+is_hostname() {
+  printf '%s' "$1" | grep -Eq '^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$' \
+    && [ "${#1}" -le 253 ]
+}
+
+# Only a GARDA tree is ever run as root; "infra/Makefile" alone is common.
+is_garda() {
+  [ -f "$1/infra/scripts/gen-env.sh" ] && grep -q '^# GARDA operations shortcuts' "$1/infra/Makefile" 2>/dev/null
+}
+
+# A directory holding nothing but a restored infra/.env.
+env_only() {
+  [ "$(ls -A "$1" 2>/dev/null)" = infra ] && [ "$(ls -A "$1/infra" 2>/dev/null)" = .env ]
+}
 
 # ── host checks: report every problem, change nothing ───────────────────────
 
@@ -99,9 +126,11 @@ check_address() {
     fail "--host is required: the DNS name or IP address browsers and tablets will use${ip:+ (this server has IP $ip)}"
     return
   fi
-  case $host in
-    *[!A-Za-z0-9.-]*) fail "--host must be a DNS name or IPv4 address without https://, port or path: $host"; return ;;
-  esac
+  if is_ip_like "$host"; then valid=is_ipv4; else valid=is_hostname; fi
+  if ! "$valid" "$host"; then
+    fail "--host must be a DNS name or IPv4 address without https://, port, path or trailing dot: $host"
+    return
+  fi
   if [ "$host" = localhost ] && [ "${PREFLIGHT_ALLOW_LOCALHOST:-0}" != 1 ]; then
     fail "--host localhost: tablets and other PCs cannot reach the server by that name"
     return
@@ -140,16 +169,20 @@ orphaned_data() {
   [ ! -f "$envfile" ] || return 0
   volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$project" | tr '\n' ' ')
   [ -n "$volumes" ] || return 0
-  echo "data of an earlier install exists (volumes: ${volumes% }) but $envfile does not. New secrets would not open that data: restore the old .env (password manager or off-site backup, runbook §5) to $envfile."
+  echo "data of an earlier install exists (volumes: ${volumes% }) but $envfile does not. New secrets would not open that data: restore the old .env (password manager or off-site backup, runbook §5) as $envfile (mode 600; create the directories if needed) and run again. If the volumes belong to another application whose Compose project is also called '$project', GARDA cannot be installed beside it."
 }
 
 check_docker() {
-  have_stack_running=
   command -v docker >/dev/null 2>&1 || { ok "Docker is not installed yet (will be installed)"; return; }
   if ! docker info >/dev/null 2>&1; then
     fail "Docker is installed but its daemon does not answer: sudo systemctl enable --now docker"
     return
   fi
+  case $(docker info --format '{{.DockerRootDir}}' 2>/dev/null) in
+    */snap/*) fail "Docker is the snap package, which cannot mount files from $root. Replace it with Docker's apt packages (\"snap remove docker\" deletes its containers and images: save what you need first)." ;;
+  esac
+  docker buildx version >/dev/null 2>&1 \
+    || fail "docker buildx is missing: install docker-buildx-plugin (Docker's apt repository) or docker-buildx (Ubuntu's)"
   compose_version=$(docker compose version --short 2>/dev/null | sed 's/^v//') || compose_version=
   major=${compose_version%%.*}
   minor=${compose_version#*.}
@@ -164,12 +197,73 @@ check_docker() {
 
   stack_dir=$(docker ps -a --filter "label=com.docker.compose.project=$project" \
     --format '{{.Label "com.docker.compose.project.working_dir"}}' | head -n 1)
+  have_stack_running=$(docker ps -q --filter "label=com.docker.compose.project=$project" | head -n 1)
+  # Containers or the network of an earlier run: our own route, not a clash.
+  have_stack=$stack_dir$(docker network ls -q --filter "label=com.docker.compose.project=$project" | head -n 1)
   if [ -n "$stack_dir" ] && [ "$stack_dir" != "$root/infra" ]; then
-    fail "a stack named '$project' already runs from $stack_dir: run the installer with --dir ${stack_dir%/infra} instead"
+    if is_garda "${stack_dir%/infra}"; then
+      fail "GARDA already runs from $stack_dir: run the installer with --dir ${stack_dir%/infra} instead"
+    else
+      fail "a Docker Compose project named '$project' that is not GARDA (or whose directory is gone) was started from $stack_dir. The names would collide: remove that project, or install GARDA on another server."
+    fi
+    return
   fi
   orphans=$(orphaned_data)
   [ -z "$orphans" ] || fail "$orphans"
-  have_stack_running=$(docker ps -q --filter "label=com.docker.compose.project=$project" | head -n 1)
+}
+
+check_subnet() {
+  [ -z "$have_stack$have_stack_running" ] && command -v ip >/dev/null 2>&1 || return 0
+  wanted=${subnet:-$(env_value SP_DOCKER_SUBNET)}
+  wanted=${wanted:-172.28.0.0/24}
+  clash=$(ip -4 route show 2>/dev/null | awk -v want="$wanted" '
+    function num(a,   o) { split(a, o, "."); return ((o[1] * 256 + o[2]) * 256 + o[3]) * 256 + o[4] }
+    BEGIN { split(want, w, "/") }
+    $1 ~ /^[0-9]/ {
+      len = split($1, r, "/") > 1 ? r[2] : 32
+      size = 2 ^ (32 - (len + 0 < w[2] + 0 ? len : w[2]))
+      if (int(num(r[1]) / size) == int(num(w[1]) / size)) { print $1; exit }
+    }')
+  [ -z "$clash" ] || fail "the stack network $wanted overlaps the route $clash on this server: choose a free private range with --subnet, e.g. --subnet 10.231.0.0/24 (installed server: SP_DOCKER_SUBNET in .env)"
+}
+
+# The installer never changes an existing source tree, so say when it would
+# have to: --ref and --repo must not be silently ignored.
+check_source() {
+  if is_garda "$root"; then
+    if [ -n "$ref" ]; then
+      head_commit=$(git -C "$root" rev-parse HEAD 2>/dev/null || true)
+      want_commit=$(git -C "$root" rev-parse -q --verify "$ref^{commit}" 2>/dev/null || true)
+      [ -n "$head_commit" ] && [ "$head_commit" = "$want_commit" ] \
+        || fail "--ref $ref is not what $root holds (${head_commit:-unknown}), and the installer does not change an existing source tree. Leave --ref out to run what is there; upgrades: runbook §7."
+    fi
+    if [ "$repo" != "$REPO_URL" ] && [ "$repo" != "$(git -C "$root" remote get-url origin 2>/dev/null || true)" ]; then
+      fail "--repo is not where $root was cloned from, and the installer does not change an existing source tree"
+    fi
+  elif [ -n "$(ls -A "$root" 2>/dev/null)" ] && ! env_only "$root"; then
+    fail "$root exists and is not a GARDA checkout: choose another --dir, or move it away"
+  elif [ -z "$ref" ]; then
+    warn "no --ref: this installs whatever the default branch holds today. For a server in use give a release tag or commit id (runbook §1)."
+  fi
+}
+
+reachable() { curl -sS -o /dev/null --max-time 10 "$1" >/dev/null 2>&1; }
+
+# Fail for what this script downloads itself; only warn for image registries,
+# which may be served by a mirror or already be on the server.
+check_network() {
+  command -v curl >/dev/null 2>&1 || return 0
+  if ! is_garda "$root"; then
+    case $repo in
+      http://*|https://*) reachable "$repo" || fail "cannot reach $repo: check DNS, the proxy and the outbound firewall" ;;
+    esac
+  fi
+  command -v docker >/dev/null 2>&1 || reachable https://download.docker.com/ \
+    || fail "cannot reach https://download.docker.com/: check DNS, the proxy and the outbound firewall"
+  [ ! -f "$envfile" ] || return 0
+  for url in https://registry-1.docker.io/v2/ https://quay.io/v2/ https://gcr.io/v2/; do
+    reachable "$url" || warn "cannot reach $url: pulling the images may fail"
+  done
 }
 
 check_ports() {
@@ -206,13 +300,16 @@ check_host() {
       *) fail "--offsite must be an absolute path" ;;
     esac
   fi
-  if [ ! -f "$root/infra/Makefile" ] && [ -n "$(ls -A "$root" 2>/dev/null)" ]; then
-    fail "$root exists and is not a GARDA checkout: choose another --dir, or move it away"
+  if [ -n "$subnet" ] && ! { is_ipv4 "${subnet%/*}" && printf '%s' "$subnet" | grep -Eq '/(1[6-9]|2[0-8])$'; }; then
+    fail "--subnet must be an IPv4 range from /16 to /28, e.g. 10.231.0.0/24"
   fi
-  have_stack_running=
+  check_source
+  check_network
+  have_stack_running='' have_stack=''
   if [ "$(id -u)" = 0 ]; then
     check_docker
     check_ports
+    check_subnet
   fi
   if [ "$fails" -gt 0 ]; then
     echo
@@ -243,42 +340,60 @@ install_docker() {
   command -v docker >/dev/null 2>&1 && return 0
   mkdir -p "$apt_dir/keyrings" "$apt_dir/sources.list.d" \
     && curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o "$apt_dir/keyrings/docker.asc" \
-    && chmod a+r "$apt_dir/keyrings/docker.asc" \
-    && echo "deb [arch=$(dpkg --print-architecture) signed-by=$apt_dir/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $codename stable" \
-         > "$apt_dir/sources.list.d/docker.list" \
-    && apt_get update \
-    && apt_get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin \
-    && systemctl enable --now docker
+    && chmod a+r "$apt_dir/keyrings/docker.asc" || return 1
+  list=$apt_dir/sources.list.d/docker.list
+  added=''
+  if [ ! -e "$list" ] && [ ! -e "$apt_dir/sources.list.d/docker.sources" ]; then
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=$apt_dir/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $codename stable" \
+      > "$list" || return 1
+    added=$list
+  fi
+  if ! { apt_get update && apt_get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin; }; then
+    # a source that does not work would break every later apt run
+    [ -z "$added" ] || rm -f "$added"
+    return 1
+  fi
+  systemctl enable --now docker
 }
 
 # Clone next to the target and rename, so a failed clone leaves nothing behind.
 fetch_source() {
-  [ -f "$root/infra/Makefile" ] && return 0
-  part="$root.partial.$$"
+  is_garda "$root" && return 0
+  part=$root.partial.$$
   mkdir -p "$(dirname -- "$root")" \
     && git clone --quiet "$repo" "$part" \
     && { [ -z "$ref" ] || git -C "$part" checkout --quiet "$ref"; } \
-    && { [ ! -d "$root" ] || rmdir "$root"; } \
-    && mv "$part" "$root" \
     || { rm -rf "$part"; return 1; }
+  if env_only "$root"; then
+    # keep the restored .env; the old directory goes only once all is in place
+    cp -p "$envfile" "$part/infra/.env" && mv "$root" "$root.restored.$$" && mv "$part" "$root" \
+      && rm -rf "$root.restored.$$" || { rm -rf "$part"; return 1; }
+  else
+    { [ ! -d "$root" ] || rmdir "$root"; } && mv "$part" "$root" || { rm -rf "$part"; return 1; }
+  fi
+}
+
+# set_env KEY VALUE — only used on the .env this run has just created.
+set_env() {
+  # cp -p first: the new file keeps mode 600 even where umask is ignored.
+  cp -p "$envfile" "$envfile.new" \
+    && sed "s|^$1=.*|$1=$2|" "$envfile" > "$envfile.new" \
+    && mv "$envfile.new" "$envfile"
 }
 
 create_env() {
   if [ -f "$envfile" ]; then
     info "keeping the existing $envfile (secrets are not changed)"
     [ -z "$offsite" ] || warn "--offsite is ignored: edit OFFSITE_BACKUP_REPO in $envfile instead"
+    [ -z "$subnet" ] || warn "--subnet is ignored: edit SP_DOCKER_SUBNET in $envfile instead"
     return 0
   fi
   # Again: Docker may only just have been installed over an old data directory.
   orphans=$(orphaned_data)
   [ -z "$orphans" ] || { echo "$orphans" >&2; return 1; }
   make -C "$root/infra" env SERVER_HOST="$host" >/dev/null || return 1
-  if [ -n "$offsite" ]; then
-    # cp -p first: the new file keeps mode 600 even where umask is ignored.
-    cp -p "$envfile" "$envfile.new" \
-      && sed "s|^OFFSITE_BACKUP_REPO=.*|OFFSITE_BACKUP_REPO=$offsite|" "$envfile" > "$envfile.new" \
-      && mv "$envfile.new" "$envfile" || return 1
-  fi
+  [ -z "$offsite" ] || set_env OFFSITE_BACKUP_REPO "$offsite" || return 1
+  [ -z "$subnet" ] || set_env SP_DOCKER_SUBNET "$subnet" || return 1
   mkdir -p "$(env_value OFFSITE_BACKUP_REPO)"
 }
 
@@ -295,7 +410,8 @@ create_certificates() {
 backup_before_update() {
   [ -n "$(docker ps -q --filter "label=com.docker.compose.project=$project" \
     --filter label=com.docker.compose.service=postgres)" ] || return 0
-  step "backing up the running databases" make -C "$root/infra" backup-db
+  # this label is never rotated away and never pushes out other dumps
+  step "backing up the running databases" sh "$root/infra/scripts/backup-db.sh" install-rerun
 }
 
 # Connect to localhost but keep the name for TLS: behind NAT a server often
@@ -330,20 +446,21 @@ Next:
   3. Create users at https://$host/auth/admin/ (private networks only; from
      outside use an SSH tunnel, runbook §2). The first admin is
      KC_BOOTSTRAP_ADMIN_USERNAME / KC_BOOTSTRAP_ADMIN_PASSWORD in .env.
-  4. Mount a second disk or NAS at $(env_value OFFSITE_BACKUP_REPO) (runbook §5),
-     and set ALERT_* and SMTP_* in .env, then run: sudo make up
+  4. Mount a second disk or NAS at $(env_value OFFSITE_BACKUP_REPO) (and add it to
+     /etc/fstab), then take a first copy: sudo make offsite-backup (runbook §5).
+  5. Set ALERT_* and SMTP_* in .env, then run: sudo make up
   Run the make commands as root, from $root/infra.
 EOF
 }
 
 main() {
   umask 022 # the containers must be able to read the cloned files
-  host='' offsite='' dir='' repo=$REPO_URL ref='' check_only=0
+  host='' offsite='' dir='' repo=$REPO_URL ref='' subnet='' check_only=0
   while [ $# -gt 0 ]; do
     case $1 in
       --check) check_only=1; shift; continue ;;
       -h|--help) usage; exit 0 ;;
-      --host|--offsite|--dir|--repo|--ref) [ $# -ge 2 ] || die "$1 needs a value" ;;
+      --host|--offsite|--dir|--repo|--ref|--subnet) [ $# -ge 2 ] || die "$1 needs a value" ;;
       *) usage >&2; die "unknown option $1" ;;
     esac
     case $1 in
@@ -352,9 +469,14 @@ main() {
       --dir) dir=$2 ;;
       --repo) repo=$2 ;;
       --ref) ref=$2 ;;
+      --subnet) subnet=$2 ;;
     esac
     shift 2
   done
+  # It would end up in .git/config and the process list.
+  case $repo in
+    http://*@*|https://*@*) die "--repo must not contain credentials: use an SSH deploy key or a git credential helper" ;;
+  esac
   # Overridable for the tests only.
   os_release=${GARDA_OS_RELEASE:-/etc/os-release}
   meminfo=${GARDA_MEMINFO:-/proc/meminfo}
@@ -366,7 +488,7 @@ main() {
     dir=$DEFAULT_DIR
     case $0 in
       *install.sh) here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
-                   [ ! -f "$here/infra/Makefile" ] || dir=$here ;;
+                   ! is_garda "$here" || dir=$here ;;
     esac
   fi
   case $dir in /*) ;; *) die "--dir must be an absolute path" ;; esac
@@ -392,6 +514,7 @@ main() {
   summary
 }
 
-# Everything is in functions and stdin is closed: when piped from curl, a half
-# downloaded script runs nothing and no command can swallow the rest of it.
-main "$@" </dev/null
+# Everything is in functions, stdin is closed and the call is braced: when piped
+# from curl, a half downloaded script is a syntax error and runs nothing, and no
+# command can swallow the rest of it.
+{ main "$@" </dev/null; }

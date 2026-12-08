@@ -215,7 +215,15 @@ services:
       MINIO_BUCKET_BACKUPS: ${MINIO_BUCKET_BACKUPS}
       SERVER_HOST: ${SERVER_HOST}
     volumes:
-      - ${OFFSITE_BACKUP_REPO:-/mnt/securepatrol-offsite}:/repo
+      # rslave: a disk or NAS share mounted on this path later (or late at
+      # boot) reaches the container; without it the copies silently stay on the
+      # system disk until the container is recreated.
+      - type: bind
+        source: ${OFFSITE_BACKUP_REPO:-/mnt/securepatrol-offsite}
+        target: /repo
+        bind:
+          propagation: rslave
+          create_host_path: true
       - offsite-staging:/cache
       - offsite-status:/status
       # Config bundle (read-only): secrets, TLS/CA keys, realm files.

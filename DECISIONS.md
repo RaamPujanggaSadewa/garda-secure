@@ -1119,7 +1119,15 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
   The make targets stay the way to operate the stack.
 - It never overwrites: `.env` and the certificate are created only when absent, the
   source tree is never updated, and it refuses data volumes without their `.env`
-  or a stack that runs from another directory. A re-run dumps the databases first.
+  or a stack that runs from another directory. A re-run dumps the databases first
+  if they are running.
+- Only a tree with GARDA's Makefile is run as root. The documented command pins the
+  script and the source to one tag or commit (`--ref`).
+- `backup-db.sh` neither counts nor rotates the sets labelled `install-rerun`, so
+  retrying a run cannot delete a pre-deploy dump.
+- The off-site repository is bind-mounted with `rslave` propagation, so a disk or
+  NAS mounted after the start receives the copies. `docker-compose.local.yml`
+  drops it for Docker Desktop.
 - It builds the images on the server (`VERSION=dev`), because there is no published
   release yet. Upgrades stay `deploy.sh` (runbook §7).
 - It installs Docker only when there is none, and does not change the firewall.

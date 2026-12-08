@@ -34,8 +34,9 @@ garda-secure/
 
 ### New Ubuntu server (one command)
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mikbalt/garda-secure/init/install.sh \
-  | sudo sh -s -- --host patrol.example.co.id
+REF=<release tag, or full commit id>
+curl -fsSL "https://raw.githubusercontent.com/mikbalt/garda-secure/$REF/install.sh" \
+  | sudo sh -s -- --ref "$REF" --host patrol.example.co.id
 ```
 Checks the server, installs Docker if needed and starts the stack; safe to run again.
 Options and limits: [runbook §1](docs/runbook.md#1-first-install).

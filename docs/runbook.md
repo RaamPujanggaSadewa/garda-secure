@@ -20,9 +20,15 @@ On a new Ubuntu 24.04 server (x86_64, 4 GB memory minimum and 8 GB recommended,
 already pointing at it (or use its IP address):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mikbalt/garda-secure/init/install.sh \
-  | sudo sh -s -- --host patrol.example.co.id --offsite /mnt/securepatrol-offsite
+REF=<release tag, or full commit id>   # what to install; see below
+curl -fsSL "https://raw.githubusercontent.com/mikbalt/garda-secure/$REF/install.sh" \
+  | sudo sh -s -- --ref "$REF" --host patrol.example.co.id --offsite /mnt/securepatrol-offsite
 ```
+
+`REF` pins the script and the source it installs to the same version. Use a release
+tag; while there is none, the commit id from
+`git ls-remote https://github.com/mikbalt/garda-secure.git init`. Without `--ref`
+the installer warns and takes whatever the default branch holds.
 
 [`install.sh`](../install.sh) checks the server and lists every problem before it
 changes anything, installs what is missing (git, make, openssl, jq, Docker from
@@ -35,19 +41,24 @@ devices, create users, mount the backup disk.
 
 * **Check only:** add `--check`. Nothing is changed.
 * **Run again** after a failure or at any time: `sudo sh /opt/securepatrol/install.sh`.
-  It keeps `infra/.env`, the certificate, the signer key and all data volumes, and
-  dumps the databases to `infra/backups/` first if they are running.
-* **It does not upgrade:** the source tree is never updated (§7).
+  It keeps `infra/.env`, the certificate, the signer key and all data volumes. If
+  the database is running it first dumps to `infra/backups/*-install-rerun/`; these
+  sets are never rotated away, so delete old ones by hand.
+* **It does not upgrade:** the source tree is never updated (§7). A `--ref` or
+  `--repo` that does not match the installed tree stops the run.
 * **It refuses** to continue if data volumes exist without their `.env` (restore the
-  file, §5), if a stack already runs from another directory, if `--host` differs
-  from the installed address, or if a needed port is taken. It does not replace an
-  existing Docker and does not touch the firewall.
+  file, §5; before a clone it may be the only file in the install directory), if
+  another stack or project uses the Compose name, if `--host` differs from the
+  installed address, if a needed port or the stack's subnet is taken (`--subnet`),
+  or with snap Docker. It does not replace an existing Docker and does not touch
+  the firewall.
 * **Firewall:** open TCP 80, 443 and 9443 to the devices. Ports published by Docker
   bypass `ufw`, so restrict them at the network or cloud firewall.
 * **Files belong to root.** Run `make` commands with `sudo` from
   `/opt/securepatrol/infra`.
-* CI runs this on `ubuntu-24.04` (`ci-installer.yml`). It does not prove real DNS,
-  Let's Encrypt (§6), a firewall or NAT, a second disk, arm64, or a small server.
+* CI runs this on `ubuntu-24.04` (`ci-installer.yml`). It does not prove a bare
+  cloud image, real DNS, Let's Encrypt (§6), a firewall or NAT, a physical second
+  disk or NAS, arm64, or a small server.
 
 ### By hand
 
@@ -743,6 +754,9 @@ Off-site and secrets:
   `SETTINGS_ENCRYPTION_KEY` saved SMTP/WhatsApp secrets are — keep `.env` in the
   password manager.
 * Manual runs: `make offsite-backup`, `make offsite-check`, `make offsite-snapshots`.
+* A disk or share mounted on that path while the stack runs (or late at boot) is
+  seen by the job without a restart. It then starts a new repository there; copies
+  taken before are still under the mount point on the system disk.
 
 **Encryption at rest (INF-B6):** put `/var/lib/docker` (database, photos, dumps) and
 the backup disk on LUKS-encrypted volumes (`cryptsetup luksFormat`, unlock at boot
