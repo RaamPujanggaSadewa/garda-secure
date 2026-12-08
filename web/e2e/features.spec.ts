@@ -17,6 +17,12 @@ test.describe('hardening features (demo) @desktop', () => {
     expect(problems).toEqual([])
   })
 
+  test('dashboard draws the weekly attendance chart', async ({ page, problems }) => {
+    await openAs(page, 'admin', '/')
+    await expect(page.locator('main path.recharts-rectangle').first()).toBeVisible()
+    expect(problems).toEqual([])
+  })
+
   test('platform operator lands on install-wide settings', async ({ page, problems }) => {
     await openAs(page, 'platform-admin', '/')
     await expect(page).toHaveURL(/\/settings/)
