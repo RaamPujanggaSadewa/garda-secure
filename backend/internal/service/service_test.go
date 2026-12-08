@@ -257,3 +257,13 @@ func TestCheckObjectKey(t *testing.T) {
 		}
 	}
 }
+
+// A stored key of another site is not shown either, whatever its kind.
+func TestIncidentKeys(t *testing.T) {
+	const site, other, id = "11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222", "33333333-3333-3333-3333-333333333333"
+	own := ObjectKey(site, "incident", id, "jpg")
+	got := IncidentKeys([]string{ObjectKey(other, "incident", id, "jpg"), own, ObjectKey(site, "selfie", id, "jpg"), ""}, site)
+	if len(got) != 1 || got[0] != own {
+		t.Errorf("IncidentKeys = %v, want only %s", got, own)
+	}
+}

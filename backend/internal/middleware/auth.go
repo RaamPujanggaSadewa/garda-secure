@@ -17,6 +17,8 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/rs/zerolog"
+
+	"github.com/securepatrol/backend/internal/model"
 )
 
 // Realm roles.
@@ -50,10 +52,9 @@ type Principal struct {
 	SitesRestricted bool
 }
 
-// CanSeeSite reports whether a site of the principal's realm is within the
-// principal's allowed sites.
-func (p *Principal) CanSeeSite(siteID string) bool {
-	return !p.SitesRestricted || slices.Contains(p.Sites, strings.ToLower(siteID))
+// Scope is what the principal may see.
+func (p *Principal) Scope() model.Scope {
+	return model.Scope{Realm: p.Realm, Limited: p.SitesRestricted, Sites: p.Sites}
 }
 
 // HasRole reports whether the principal holds any of the given roles.

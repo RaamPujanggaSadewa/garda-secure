@@ -399,9 +399,15 @@ func TestRouteMatrix(t *testing.T) {
 				if c.route == "POST /api/v1/sites/:id/floorplans" {
 					return e.uploadPlan(tok, ids.site, ids.mark+" plan 2")
 				}
+				// With an ID in the path, the body names own records: a
+				// refused body must not hide a missing check on the path.
+				bodyIDs := ids
+				if strings.Contains(c.path, "{") && !strings.Contains(c.path, "?") {
+					bodyIDs = own
+				}
 				var body any
 				if c.body != nil {
-					body = ids.fillAny(c.body)
+					body = bodyIDs.fillAny(c.body)
 				}
 				return e.do(method, "/api/v1"+ids.fill(c.path), tok, guard, body)
 			}
