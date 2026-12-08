@@ -1,6 +1,6 @@
 # TAQ-38: managed hosting, decision options
 
-Status: **proposed**. Nothing here is decided or built; the choice is the owner's. Written against `init` at `3cc7c64`.
+Status: **proposed**. Nothing here is decided or built; the choice is the owner's. Written against `init` at `a18f6e6`.
 
 Words: **operator** = the project operator who would run GARDA for others. **Vendor** = the security company that buys
 it (one install). **Client** = the vendor's customer.
@@ -24,6 +24,8 @@ not a third-party cloud). Facts that shape every option:
 - The product has no metering or billing.
 - The repository is public but **not open source**: [LICENSE](../LICENSE) reserves all rights, and using, deploying or
   hosting GARDA needs prior written permission (D-105). The wording is a **draft that a lawyer has yet to check**.
+- Third-party parts keep their own licences. The stack runs AGPL software (Silo, `mc`) and not all notices ship with the
+  images yet (D-107): the same lawyer should look at this, above all before C or handing over image bundles.
 
 ## 2. Options
 

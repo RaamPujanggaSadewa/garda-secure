@@ -45,6 +45,7 @@ jobs:
           shellcheck --version
           shellcheck --shell=sh --severity=warning scripts/*.sh keycloak/new-realm.sh postgres/init/*.sh minio/*.sh \
             nginx/docker-entrypoint.d/*.sh backup-offsite/*.sh backup-offsite/offsite-health \
+            backup-offsite/rclone/*.sh \
             alertmanager/entrypoint.sh ../web/docker-entrypoint.d/*.sh ../install.sh
       - name: install.sh tests (stubbed host; the real run is ci-installer.yml)
         run: sh scripts/test-install.sh
@@ -80,6 +81,24 @@ jobs:
           jq -e --arg u "https://$CI_HOST/*" \
             '.realm == "securepatrol-ci-test" and (.clients[] | select(.clientId == "securepatrol-web") | .redirectUris == [$u])' "$f"
           rm "$f"
+
+  # The one program we compile ourselves for an image outside backend/ (D-107).
+  vulncheck-rclone:
+    name: govulncheck (off-site rclone build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: infra/backup-offsite/rclone/go.sum
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+      - name: Run govulncheck
+        working-directory: infra/backup-offsite/rclone
+        run: govulncheck ./...
 
   validate-compose:
     name: Validate Docker Compose
