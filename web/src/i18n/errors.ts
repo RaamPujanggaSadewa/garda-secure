@@ -191,6 +191,10 @@ export const ERROR_CODES: Record<string, Pair> = {
   invalid_image: { en: 'The photo could not be read.', id: 'Foto tidak dapat dibaca.' },
   media_exists: { en: 'This photo was already uploaded and cannot be replaced.', id: 'Foto ini sudah diunggah dan tidak dapat diganti.' },
   media_forbidden: { en: 'Your role may not view this photo.', id: 'Peran Anda tidak boleh melihat foto ini.' },
+  audit_site_limited: {
+    en: 'The audit log covers all locations, so an account limited to some locations cannot open it.',
+    id: 'Log audit mencakup semua lokasi, sehingga akun yang dibatasi ke sebagian lokasi tidak dapat membukanya.',
+  },
   // ── notifications & channels ─────────────────────────────────────────────
   invalid_channel: { en: 'Unknown channel.', id: 'Saluran tidak dikenal.' },
   invalid_event_type: { en: 'Unknown event.', id: 'Kejadian tidak dikenal.' },

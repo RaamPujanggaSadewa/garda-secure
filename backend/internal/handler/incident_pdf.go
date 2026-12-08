@@ -10,6 +10,7 @@ import (
 
 	"github.com/securepatrol/backend/internal/export"
 	"github.com/securepatrol/backend/internal/repository"
+	"github.com/securepatrol/backend/internal/service"
 )
 
 // pdfPhotoMaxPx bounds embedded photos (longer side) to keep PDFs small.
@@ -75,9 +76,9 @@ func (h *Handler) incidentPDF(c *fiber.Ctx) error {
 			{Name: "Changes", Kind: export.Text, Width: 2.5}, {Name: "Reason", Kind: export.Text, Width: 2}}, rows)
 	}
 
-	if len(inc.PhotoObjectKeys) > 0 {
-		d.Heading(fmt.Sprintf("Photos (%d)", len(inc.PhotoObjectKeys)), 11)
-		for i, key := range inc.PhotoObjectKeys {
+	if keys := service.IncidentKeys(inc.PhotoObjectKeys, inc.SiteID); len(keys) > 0 {
+		d.Heading(fmt.Sprintf("Photos (%d)", len(keys)), 11)
+		for i, key := range keys {
 			data, ok, err := h.Storage.Get(ctx, h.Cfg.MinioBucketPhotos, key, MaxPhotoBytes)
 			if err != nil || !ok {
 				if err != nil {
