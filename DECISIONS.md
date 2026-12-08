@@ -1081,3 +1081,18 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
   the renderer in that module; without the entry it lands in the app chunk.
 - `forwardRef` and `Context.Provider` stay. Both still work in React 19.
 - No API, schema or behaviour change.
+
+### D-095 - Web build on Vite 8 (TAQ-40)
+- **Date:** 2026-12-08 · **Status:** Accepted
+- `vite` moves to 8.4 and `@vitejs/plugin-react` to 6.3. Vitest 4.1 already
+  supports Vite 8 and stays. Rolldown and Oxc replace Rollup and esbuild, so
+  `allowScripts` drops esbuild.
+- Vite 8 has no object form of `manualChunks`. The same three chunks (`react`,
+  `charts`, `vendor`) are `build.rolldownOptions.output.codeSplitting` groups
+  that match whole packages.
+- CI runs `web/scripts/check-chunks.mjs` after the build: the React renderer is
+  in the `react` chunk only, and `index.html` does not load `charts`.
+- We take Vite's new default browser floor: Chrome/Edge 111, Firefox 114,
+  Safari 16.4 (was 107, 107, 104, 16.0).
+- CSS is minified by Lightning CSS.
+- No API, schema or behaviour change.
