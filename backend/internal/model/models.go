@@ -37,13 +37,25 @@ type RosterGuard struct {
 type Site struct {
 	ID            string          `json:"id"`
 	Name          string          `json:"name"`
-	ClientID      *string         `json:"client_id,omitempty"`
+	ClientID      *string         `json:"client_id,omitempty"`     // free text, display only
+	ClientOrgID   *string         `json:"client_org_id,omitempty"` // client company (TAQ-25)
 	KeycloakRealm *string         `json:"keycloak_realm,omitempty"`
 	Address       *string         `json:"address,omitempty"`
 	Timezone      string          `json:"timezone"`
 	ConfigJSON    json.RawMessage `json:"config_json,omitempty"`
 	Active        bool            `json:"active"`
 	CreatedAt     time.Time       `json:"created_at"`
+}
+
+// ClientOrg is a customer company of the vendor (TAQ-25). HomeRealm is its own
+// Keycloak realm; nil = its users and sites live in the vendor realm.
+type ClientOrg struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	HomeRealm *string   `json:"home_realm,omitempty"`
+	Active    bool      `json:"active"`
+	CreatedAt time.Time `json:"created_at"`
+	SiteCount int       `json:"site_count"`
 }
 
 // SiteConfig holds the per-site operational settings stored in sites.config_json.

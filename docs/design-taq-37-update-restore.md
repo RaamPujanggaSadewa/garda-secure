@@ -1,7 +1,7 @@
 # TAQ-37 design: starting an update or a restore from the web
 
-Status: **proposed**; nothing here is built. The choice is the owner's. Written against `init` at `ef68a0e`.
-Built already (D-097): the read-only *Settings → System status* page and the restore drills (runbook §5).
+Status: **proposed**; nothing here is built. The choice is the owner's. Written against `init` at `a07317b`.
+Built already (D-098): the read-only *Settings → System status* page and the restore drills (runbook §5).
 
 ## 1. Today
 
@@ -19,8 +19,9 @@ Built already (D-097): the read-only *Settings → System status* page and the r
    without it the packages must be public, or a long-lived token stored on the server.
 3. Tags are not signed and the digest check is skipped for a deploy started on the server.
 4. "Rollback" is only simple without a migration: the older image does not start on a newer schema, and restoring
-   the pre-deploy dump loses the records written since and makes the signer refuse to sign (D-071). An automatic
-   rollback needs tested down scripts for every release, run by the thing that does the update.
+   the pre-deploy dump loses the records written since and makes the signer refuse to sign (D-071). Since D-097 the
+   runbook undoes a migration with its down script, by hand. An automatic rollback needs a tested one for every
+   release, run by the thing that does the update.
 
 ## 3. Options
 

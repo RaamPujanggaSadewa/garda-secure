@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -46,6 +47,9 @@ type Config struct {
 	AppVersion        string
 	UpdateCheckURL    string
 	OffsiteStatusFile string
+	// VendorRealm (VENDOR_REALM) is the security company's own realm; empty =
+	// client companies are off (TAQ-25).
+	VendorRealm string
 
 	// TrustedProxies are the proxy IPs/CIDRs whose X-Real-IP header is
 	// believed for the client IP (audit log, rate limits).
@@ -149,6 +153,7 @@ func Load() (*Config, error) {
 		AppVersion:              os.Getenv("APP_VERSION"),
 		UpdateCheckURL:          updateCheckURL(os.Getenv("UPDATE_CHECK_URL")),
 		OffsiteStatusFile:       envOrDefault("OFFSITE_STATUS_FILE", "/status/offsite/securepatrol_offsite.prom"),
+		VendorRealm:             strings.TrimSpace(os.Getenv("VENDOR_REALM")),
 		TrustedProxies:          splitList(envOrDefault("TRUSTED_PROXIES", DefaultTrustedProxies)),
 		WhatsAppAPIURLAllowlist: splitList(envOrDefault("WHATSAPP_API_URL_ALLOWLIST", "https://graph.facebook.com/")),
 		SMTPAllowedPrivateNets:  splitList(os.Getenv("SMTP_ALLOWED_PRIVATE_NETS")),
@@ -232,6 +237,23 @@ func Load() (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// CheckVendorRealm validates VENDOR_REALM against the other realm settings; the
+// API refuses to start when it fails and preflight.sh mirrors it (TAQ-25). A
+// typo would leave the real vendor realm treated as any other realm, and backups
+// are whole-install dumps, so only the vendor's platform admins may take them.
+func (c *Config) CheckVendorRealm() error {
+	if c.VendorRealm == "" {
+		return nil
+	}
+	if !slices.Contains(c.KeycloakRealms, c.VendorRealm) {
+		return fmt.Errorf("VENDOR_REALM %q is not listed in KEYCLOAK_REALMS", c.VendorRealm)
+	}
+	if len(c.PlatformAdminRealms) != 1 || c.PlatformAdminRealms[0] != c.VendorRealm {
+		return fmt.Errorf("PLATFORM_ADMIN_REALMS must be exactly %q (the VENDOR_REALM)", c.VendorRealm)
+	}
+	return nil
 }
 
 // DefaultTrustedProxies are the private ranges Docker networks use; nginx

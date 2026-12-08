@@ -247,13 +247,11 @@ jobs:
           grep -q "restore drill passed" /tmp/drill.log
           [ -z "$(docker ps -a -q --filter name=sp-restore-drill)" ]
 
+      # Without --no-lock restic retries its lock on the read-only mount for minutes, then fails.
       - name: Full restore drill, step 3 — restic on a read-only repository (runbook §5)
         run: |
           export RESTIC_PASSWORD="$(grep '^OFFSITE_RESTIC_PASSWORD=' .env | cut -d= -f2-)"
           echo "::add-mask::$RESTIC_PASSWORD"
-          # For the log: whether restic needs --no-lock on a read-only repository.
-          docker run --rm -e RESTIC_PASSWORD -v "$RUNNER_TEMP/offsite:/repo:ro" -v "$RUNNER_TEMP/dr0:/restore" \
-            restic/restic:0.19.1 -r /repo restore latest --target /restore || echo "without --no-lock: failed"
           docker run --rm -e RESTIC_PASSWORD -v "$RUNNER_TEMP/offsite:/repo:ro" -v "$RUNNER_TEMP/dr:/restore" \
             restic/restic:0.19.1 -r /repo --no-lock restore latest --target /restore
           sudo test -f "$RUNNER_TEMP/dr/cache/staging/config/infra.env"

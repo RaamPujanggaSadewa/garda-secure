@@ -9,12 +9,12 @@ import (
 	"github.com/securepatrol/backend/internal/model"
 )
 
-const siteColumns = `id, name, client_id, keycloak_realm, address, timezone, config_json, active, created_at`
+const siteColumns = `id, name, client_id, client_org_id, keycloak_realm, address, timezone, config_json, active, created_at`
 
 func scanSite(row pgx.Row) (model.Site, error) {
 	var s model.Site
 	var rawCfg []byte
-	err := row.Scan(&s.ID, &s.Name, &s.ClientID, &s.KeycloakRealm, &s.Address, &s.Timezone, &rawCfg, &s.Active, &s.CreatedAt)
+	err := row.Scan(&s.ID, &s.Name, &s.ClientID, &s.ClientOrgID, &s.KeycloakRealm, &s.Address, &s.Timezone, &rawCfg, &s.Active, &s.CreatedAt)
 	s.ConfigJSON = json.RawMessage(rawCfg)
 	return s, err
 }
@@ -59,10 +59,10 @@ func CreateSite(ctx context.Context, db DBTX, s model.Site) (*model.Site, error)
 		cfg = json.RawMessage("{}")
 	}
 	out, err := scanSite(db.QueryRow(ctx, `
-		INSERT INTO sites (name, client_id, keycloak_realm, address, timezone, config_json)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO sites (name, client_id, keycloak_realm, address, timezone, config_json, client_org_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING `+siteColumns,
-		s.Name, s.ClientID, s.KeycloakRealm, s.Address, s.Timezone, []byte(cfg)))
+		s.Name, s.ClientID, s.KeycloakRealm, s.Address, s.Timezone, []byte(cfg), s.ClientOrgID))
 	if err != nil {
 		return nil, fmt.Errorf("CreateSite: %w", err)
 	}

@@ -50,6 +50,11 @@ var unscopedRoutes = map[string][]string{
 		"POST /api/v1/users/:id/logout", "GET /api/v1/device-accounts", "POST /api/v1/device-accounts",
 		"PUT /api/v1/device-accounts/:id", "POST /api/v1/device-accounts/:id/reset-password",
 	},
+	// Unrestricted admin of the vendor realm only (clients_test.go).
+	"vendor": {
+		"GET /api/v1/clients", "GET /api/v1/clients/preview", "POST /api/v1/clients",
+		"PUT /api/v1/clients/:id", "PUT /api/v1/sites/:id/client",
+	},
 	// Install-wide, platform-admin only.
 	"platform": {
 		"GET /api/v1/notifications/ops-event-types", "GET /api/v1/notifications/ops-rules",

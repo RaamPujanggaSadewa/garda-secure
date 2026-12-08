@@ -72,6 +72,15 @@ func main() {
 		logger.Error().Strs("values", bad).Msg("CHAIN_KEY_PINS holds values that are not 64-character hex fingerprints: the per-record chain check answers \"not checked\" until it is fixed")
 	}
 
+	// A wrong VENDOR_REALM refuses to start the API, before it touches anything
+	// (TAQ-25). The worker only logs it: SOS delivery shares this config.
+	if err := cfg.CheckVendorRealm(); err != nil {
+		if mode == "api" {
+			logger.Fatal().Err(err).Msg("config")
+		}
+		logger.Error().Err(err).Msg("config")
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
@@ -151,6 +160,8 @@ func main() {
 	}
 	notifier.UsePush(pushSvc, cfg.Push.AudienceMaxAge)
 	logger.Info().Bool("webpush", pushSvc.WebEnabled()).Bool("fcm", pushSvc.FCMEnabled()).Msg("push notifications")
+
+	go jobs.WatchTenancy(ctx, pool, cfg, logger)
 
 	// ── Worker mode: notification dispatch + scheduled jobs ─────────────────
 	if mode == "worker" {

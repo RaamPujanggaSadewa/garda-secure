@@ -107,7 +107,12 @@ func (h *Handler) getSite(c *fiber.Ctx) error {
 }
 
 func (h *Handler) createSite(c *fiber.Ctx) error {
-	var b siteBody
+	// client_org_id is not part of siteBody: updateSite replaces every field of
+	// it, and a form without the field would clear the client (TAQ-25).
+	var b struct {
+		siteBody
+		ClientOrgID *string `json:"client_org_id"`
+	}
 	if err := parse(c, &b); err != nil {
 		return h.fail(c, err)
 	}
@@ -115,9 +120,13 @@ func (h *Handler) createSite(c *fiber.Ctx) error {
 		return h.fail(c, err)
 	}
 	realm := middleware.GetPrincipal(c).Realm
+	client, err := h.clientForNewSite(c, realm, b.ClientOrgID)
+	if err != nil {
+		return h.fail(c, err)
+	}
 	site, err := repository.CreateSite(c.Context(), h.DB, model.Site{
 		Name: b.Name, ClientID: b.ClientID, KeycloakRealm: &realm, Address: b.Address,
-		Timezone: b.Timezone, ConfigJSON: b.Config,
+		Timezone: b.Timezone, ConfigJSON: b.Config, ClientOrgID: client,
 	})
 	if err != nil {
 		return h.fail(c, err)

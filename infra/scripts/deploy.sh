@@ -73,11 +73,14 @@ info "starting $version"
 if ! compose up -d --no-build --remove-orphans --wait --wait-timeout 600; then
   compose ps -a || true
   echo
-  echo "DEPLOY FAILED. To roll back:" >&2
-  echo "  1. git checkout --detach refs/tags/$previous && infra/scripts/deploy.sh $previous" >&2
-  echo "  2. if $version ran DB migrations, restore the pre-deploy dump first:" >&2
-  echo "     RESTORE_FRESH=1 infra/scripts/restore-db.sh app infra/backups/<newest>-pre-$version-*/$POSTGRES_DB.dump" >&2
-  echo "     (RESTORE_FRESH=1 empties the schema first, so no table of $version survives)" >&2
+  echo "DEPLOY FAILED. To roll back, follow docs/runbook.md §7 (read it in THIS checkout):" >&2
+  echo "  - same migrations in $previous and $version:" >&2
+  echo "      git checkout --detach refs/tags/$previous && infra/scripts/deploy.sh $previous" >&2
+  echo "  - $version added a migration: stop api and notification-worker, copy its *.down.sql out of" >&2
+  echo "      backend/migrations BEFORE the checkout, run it as the owner role, set schema_migrations.version," >&2
+  echo "      then deploy $previous." >&2
+  echo "  Do NOT restore the pre-deploy dump for this: it drops every record written since, and the" >&2
+  echo "  signer then refuses to sign (SIGNED HEADS LOST FROM THE DATABASE, D-071)." >&2
   exit 1
 fi
 

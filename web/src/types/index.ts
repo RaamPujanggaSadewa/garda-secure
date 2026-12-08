@@ -35,6 +35,8 @@ export interface Site {
   id: string
   name: string
   client_id?: string
+  /** Client company (TAQ-25); absent = none. */
+  client_org_id?: string
   keycloak_realm?: string
   address?: string
   timezone: string
