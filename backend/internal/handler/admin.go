@@ -275,48 +275,6 @@ func (h *Handler) validateGuard(c *fiber.Ctx, b *guardBody, guardID string) erro
 	return nil
 }
 
-// guardFor loads a guard assigned to one of the caller's sites.
-func (h *Handler) guardFor(c *fiber.Ctx, id string) (*model.Guard, error) {
-	g, err := repository.GetGuard(c.Context(), h.DB, id)
-	if err != nil {
-		return nil, err
-	}
-	if g.SiteID == nil {
-		return nil, repository.ErrNotFound
-	}
-	if _, err := h.siteFor(c, *g.SiteID); err != nil {
-		return nil, err
-	}
-	return g, nil
-}
-
-func (h *Handler) listGuards(c *fiber.Ctx) error {
-	if siteID := c.Query("site_id"); siteID != "" {
-		site, err := h.siteFor(c, siteID)
-		if err != nil {
-			return h.fail(c, err)
-		}
-		guards, err := repository.ListGuardsBySite(c.Context(), h.DB, site.ID)
-		if err != nil {
-			return h.fail(c, err)
-		}
-		return c.JSON(guards)
-	}
-	guards, err := repository.ListGuards(c.Context(), h.DB, scopeOf(c))
-	if err != nil {
-		return h.fail(c, err)
-	}
-	return c.JSON(guards)
-}
-
-func (h *Handler) getGuard(c *fiber.Ctx) error {
-	g, err := h.guardFor(c, c.Params("id"))
-	if err != nil {
-		return h.fail(c, err)
-	}
-	return c.JSON(g)
-}
-
 func (h *Handler) createGuard(c *fiber.Ctx) error {
 	var b guardBody
 	if err := parse(c, &b); err != nil {
@@ -349,7 +307,7 @@ func (h *Handler) updateGuard(c *fiber.Ctx) error {
 	if err := h.validateGuard(c, &b, g.ID); err != nil {
 		return h.fail(c, err)
 	}
-	oldSite := g.SiteID
+	oldSite, oldSites := g.SiteID, g.SiteIDs
 	g.Name, g.EmployeeID, g.SiteID, g.Role, g.Status, g.KeycloakUserID =
 		b.Name, b.EmployeeID, b.SiteID, b.Role, b.Status, b.KeycloakUserID
 	var out *model.Guard
@@ -358,16 +316,23 @@ func (h *Handler) updateGuard(c *fiber.Ctx) error {
 		if out, err = repository.UpdateGuard(c.Context(), tx, *g); err != nil {
 			return err
 		}
-		if oldSite != nil && *oldSite != *out.SiteID {
-			return repository.CloseRoster(c.Context(), tx, out.ID, *out.SiteID, service.Now())
+		if oldSite != nil && *oldSite == *out.SiteID {
+			return nil
 		}
-		return nil
+		if err := repository.DropHomePlacement(c.Context(), tx, out.ID); err != nil {
+			return err
+		}
+		if err := repository.CloseRoster(c.Context(), tx, out.ID, service.Now()); err != nil {
+			return err
+		}
+		out, err = repository.GetGuard(c.Context(), tx, out.ID)
+		return err
 	})
 	if err != nil {
 		return h.fail(c, err)
 	}
-	markSync(c, oldSite, out.SiteID) // roster of both sites
-	return c.JSON(out)
+	syncSites(c, append(oldSites, out.SiteIDs...)) // roster of every site
+	return h.sendGuard(c, out)
 }
 
 var pinRe = regexp.MustCompile(`^[0-9]{4,6}$`)
@@ -403,7 +368,7 @@ func (h *Handler) setGuardPin(c *fiber.Ctx) error {
 	if err := repository.SetGuardPinHash(c.Context(), h.DB, g.ID, string(hash)); err != nil {
 		return h.fail(c, err)
 	}
-	markSync(c, g.SiteID) // the roster carries the PIN hash
+	syncSites(c, g.SiteIDs) // every roster carries the PIN hash
 	return c.JSON(fiber.Map{"has_pin": true})
 }
 
@@ -611,7 +576,10 @@ func (h *Handler) deviceStatus(c *fiber.Ctx) error {
 	g := middleware.GetGuard(c)
 	ctx := c.Context()
 	now := service.Now()
-	out := fiber.Map{"server_time": now, "config": site.Config(), "guard": g,
+	// The tablet learns nothing about the guard's other sites (TAQ-30).
+	own := *g
+	own.SiteID, own.SiteIDs = &site.ID, []string{site.ID}
+	out := fiber.Map{"server_time": now, "config": site.Config(), "guard": &own,
 		"guard_verified": middleware.GetGuardAuth(c).VerifiedAt(now, now)}
 
 	opt := func(v any, err error) (any, error) {

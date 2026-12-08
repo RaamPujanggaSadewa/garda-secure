@@ -1225,3 +1225,20 @@ Design: [docs/design-taq-30-rostering.md](docs/design-taq-30-rostering.md).
   (`skipped_shifts`): the one-off is the deliberate exception.
 - Moving a guard deactivates their templates and removes their future shifts without attendance at
   the site they leave; migration 019 does that once for earlier moves.
+
+### D-102 - A guard on several sites (TAQ-30)
+
+Design: [docs/design-taq-30-rostering.md](docs/design-taq-30-rostering.md). Assumes TAQ-25 choice
+G(1), which the owner has not confirmed.
+
+- `guards.site_id` is the home site and manages the guard; `guard_sites` (migration 020) holds extra
+  sites. Tablets of all of them accept the guard with the one PIN. Wire format unchanged, so old
+  tablet apps work.
+- Staff who see any of a guard's sites see the guard, narrowed to those; fields, PIN and placements
+  need the home site (`403 guard_managed_elsewhere`).
+- Placements stay inside the caller's `Scope`, so within one realm; across realms waits for TAQ-25
+  PR 4.
+- Reports stay per site. No vendor-wide recap (TAQ-33). Two sites on one day are one guard-day at
+  each.
+- Removing a placement does what moving does (D-101). A record a tablet queued offline for a removed
+  guard is refused and stays in its outbox until the guard is placed again.

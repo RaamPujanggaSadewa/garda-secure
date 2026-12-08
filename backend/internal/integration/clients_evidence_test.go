@@ -42,24 +42,28 @@ func snapshot(t *testing.T, pool *pgxpool.Pool) map[string]string {
 	return out
 }
 
-func TestClientOrgMigrationKeepsEvidenceVerifiable(t *testing.T) {
+// evidenceAt builds a database at a schema version holding records of every
+// kind, signed heads and an export; check fails when a later migration changed
+// anything hashed or signed.
+func evidenceAt(t *testing.T, name string, version uint) (m *migrate.Migrate, pool *pgxpool.Pool, site string, check func(stage string)) {
+	t.Helper()
 	ctx := context.Background()
 	admin := chainPool(t)
-	ownerExec(t, admin, `DROP DATABASE IF EXISTS client_mig`, `CREATE DATABASE client_mig`)
-	migDSN := strings.Replace(dsn, "/postgres?", "/client_mig?", 1)
+	ownerExec(t, admin, `DROP DATABASE IF EXISTS `+name, `CREATE DATABASE `+name)
+	migDSN := strings.Replace(dsn, "/postgres?", "/"+name+"?", 1)
 	m, err := migrate.New("file://../../migrations", migDSN)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer m.Close()
-	if err := m.Migrate(16); err != nil {
+	t.Cleanup(func() { _, _ = m.Close() })
+	if err := m.Migrate(version); err != nil {
 		t.Fatal(err)
 	}
-	pool, err := db.New(ctx, migDSN, db.Options{})
+	pool, err = db.New(ctx, migDSN, db.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 
 	// Records of every kind, signed, and a bundle as a client keeps it.
 	s, _ := seedAllKinds(t, pool, "evidence")
@@ -67,7 +71,7 @@ func TestClientOrgMigrationKeepsEvidenceVerifiable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer signerPool.Close()
+	t.Cleanup(signerPool.Close)
 	key := newKey(t)
 	sg, err := signer.New(signerPool, key, stateFile(t))
 	if err != nil {
@@ -128,7 +132,7 @@ func TestClientOrgMigrationKeepsEvidenceVerifiable(t *testing.T) {
 		t.Fatalf("proof pack before = %+v", packBefore)
 	}
 
-	check := func(stage string) {
+	check = func(stage string) {
 		t.Helper()
 		if after := snapshot(t, pool); !reflect.DeepEqual(before, after) {
 			t.Fatalf("%s: a hashed or signed table changed", stage)
@@ -143,6 +147,12 @@ func TestClientOrgMigrationKeepsEvidenceVerifiable(t *testing.T) {
 			t.Fatalf("%s: proof pack = %+v", stage, got)
 		}
 	}
+	return m, pool, s.site, check
+}
+
+func TestClientOrgMigrationKeepsEvidenceVerifiable(t *testing.T) {
+	ctx := context.Background()
+	m, pool, site, check := evidenceAt(t, "client_mig", 16)
 
 	if err := m.Migrate(17); err != nil {
 		t.Fatal(err)
@@ -152,7 +162,7 @@ func TestClientOrgMigrationKeepsEvidenceVerifiable(t *testing.T) {
 	// Group the site, as the API does, then take 017 away again.
 	ownerExec(t, pool,
 		`INSERT INTO client_orgs (id, name) VALUES ('22222222-2222-2222-2222-222222222222', 'Acme')`,
-		`UPDATE sites SET client_org_id = '22222222-2222-2222-2222-222222222222' WHERE id = '`+s.site+`'`)
+		`UPDATE sites SET client_org_id = '22222222-2222-2222-2222-222222222222' WHERE id = '`+site+`'`)
 	check("grouped")
 	// The runtime role the API runs as may use the new table.
 	var canUse bool
@@ -170,6 +180,34 @@ func TestClientOrgMigrationKeepsEvidenceVerifiable(t *testing.T) {
 		t.Fatalf("the down script left %d columns (%v)", left, err)
 	}
 	if err := m.Migrate(17); err != nil {
+		t.Fatal(err)
+	}
+	check("up again")
+}
+
+// Migrations 019 and 020 (TAQ-30) up and down on the same evidence.
+func TestRosteringMigrationKeepsEvidenceVerifiable(t *testing.T) {
+	m, pool, site, check := evidenceAt(t, "rostering_mig", 18)
+	if err := m.Migrate(20); err != nil {
+		t.Fatal(err)
+	}
+	check("after 019 and 020")
+	// Place the guard of the evidence elsewhere, as the API does.
+	ownerExec(t, pool,
+		`INSERT INTO sites (id, name) VALUES ('33333333-3333-3333-3333-333333333333', 'second')`,
+		`INSERT INTO guard_sites (guard_id, site_id)
+		 SELECT id, '33333333-3333-3333-3333-333333333333' FROM guards WHERE site_id = '`+site+`'`)
+	check("placed")
+	var canUse bool
+	if err := pool.QueryRow(context.Background(),
+		`SELECT has_table_privilege('sp_runtime', 'guard_sites', 'SELECT, INSERT, DELETE')`).Scan(&canUse); err != nil || !canUse {
+		t.Fatalf("sp_runtime on guard_sites = %v %v", canUse, err)
+	}
+	if err := m.Migrate(18); err != nil {
+		t.Fatal(err)
+	}
+	check("after the down scripts")
+	if err := m.Migrate(20); err != nil {
 		t.Fatal(err)
 	}
 	check("up again")

@@ -1097,7 +1097,7 @@ machine-specific settings belong in `.env`.
   1. Step 0.
   2. `docker compose stop api notification-worker`
   3. **Before** checking out the old tag (it does not contain them), copy the newer releases'
-     down scripts out: `cp ../backend/migrations/01[789]_*.down.sql /tmp/` (those the old release lacks). Read each one first:
+     down scripts out: `cp ../backend/migrations/01[789]_*.down.sql ../backend/migrations/020_*.down.sql /tmp/` (those the old release lacks). Read each one first:
      if it drops records you must keep (not just structure), do not run it — fix forward
      with a new release instead.
   4. Run them as the owner role, newest first, and set the version to the last migration the
@@ -1119,6 +1119,10 @@ machine-specific settings belong in `.env`.
   WHERE a.end_time > now();
   ```
   Down script 019 only drops the rule (version 18); it loses nothing.
+* **Rolling back across 020 (guards on several sites):** older releases refuse a placed guard at the
+  extra site's tablet and then flag their shifts there absent. Before the rollback, remove the
+  placements in the web (that also removes those future shifts). Down script 020 drops only the
+  placements; note them first if you will roll forward again: `SELECT * FROM guard_sites;`
 
   The dump restore (§5) stays what it is for: lost or damaged data, with the loss accepted.
 

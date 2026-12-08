@@ -186,10 +186,26 @@ check). Responses always contain the full effective config.
 | Method | Path | Body / notes |
 |---|---|---|
 | GET | `/guards?site_id=` | without `site_id`: all guards of the realm's sites |
-| GET | `/guards/:id` | guard has `has_pin`, `pin_locked_until?` (server PIN check locked) |
+| GET | `/guards/:id` | guard has `has_pin`, `pin_locked_until?` (server PIN check locked), `site_ids` (see *Guards on several sites*) |
 | POST | `/guards` | `{name, employee_id?, site_id, role: guard\|supervisor, status: active\|inactive, keycloak_user_id?}` — `employee_id` is unique per client realm: 409 `employee_id_taken` |
 | PUT | `/guards/:id` | same (full replace). Changing `site_id` deactivates the guard's templates and removes their future shifts without attendance at the site they leave |
+| PUT | `/guards/:id/sites` | admin: `{site_ids}` = the extra sites, see below |
 | PUT | `/guards/:id/pin` | `{pin}` 4–6 digits; trivial PINs rejected; clears a PIN lock |
+
+**Guards on several sites (TAQ-30).** A guard works at the home site `site_id` and at extra sites.
+`GET /guards`, `GET /guards?site_id=` and `GET /guards/:id` cover every guard who works at a site in
+the caller's view. `site_ids` lists only those sites (home first); `site_id` and `pin_locked_until`
+are omitted when the home site is outside it. `PUT /guards/:id`, `/pin` and `/sites` need the home
+site in view, else 403 `guard_managed_elsewhere`.
+
+`PUT /guards/:id/sites {"site_ids": [...]}` replaces the extra sites **within the caller's view**;
+others are kept and the home site is ignored. Each must be in view (404), a new one active (409
+`site_inactive`) and its client open. Errors: 400 `site_ids_required`, `too_many_sites` (max 100).
+Removing a site, or moving the home site, deactivates the guard's templates and removes their future
+shifts without attendance there; history stays.
+
+Tablets of every one of the guard's sites accept them with the same PIN; the roster format is
+unchanged. `GET /device/status` shows the tablet's own site as the guard's `site_id`.
 
 ## Devices — `admin`
 

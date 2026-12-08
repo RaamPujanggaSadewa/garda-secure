@@ -187,16 +187,18 @@ func ListGuardTemplates(ctx context.Context, db DBTX, guardID string) ([]model.S
 	return collect(rows, scanTemplateRows)
 }
 
-// CloseRoster ends the guard's planned work at every site but keepSiteID:
+// CloseRoster ends the guard's planned work at sites they no longer work at:
 // templates stop generating and future shifts without attendance are removed.
-func CloseRoster(ctx context.Context, db DBTX, guardID, keepSiteID string, after time.Time) error {
+func CloseRoster(ctx context.Context, db DBTX, guardID string, after time.Time) error {
+	const left = ` NOT IN (SELECT g.site_id FROM guards g WHERE g.id = $1 AND g.site_id IS NOT NULL
+		UNION SELECT p.site_id FROM guard_sites p WHERE p.guard_id = $1)`
 	if _, err := db.Exec(ctx, `UPDATE shift_templates SET active = false, updated_at = now()
-		WHERE guard_id = $1 AND site_id <> $2 AND active`, guardID, keepSiteID); err != nil {
+		WHERE guard_id = $1 AND active AND site_id`+left, guardID); err != nil {
 		return fmt.Errorf("CloseRoster templates: %w", err)
 	}
-	if _, err := db.Exec(ctx, `DELETE FROM shifts s WHERE s.guard_id = $1 AND s.site_id <> $2 AND s.start_time > $3
-		AND NOT EXISTS (SELECT 1 FROM attendance_records a WHERE a.shift_id = s.id)`,
-		guardID, keepSiteID, after); err != nil {
+	if _, err := db.Exec(ctx, `DELETE FROM shifts s WHERE s.guard_id = $1 AND s.start_time > $2
+		AND NOT EXISTS (SELECT 1 FROM attendance_records a WHERE a.shift_id = s.id)
+		AND s.site_id`+left, guardID, after); err != nil {
 		return fmt.Errorf("CloseRoster shifts: %w", err)
 	}
 	return nil

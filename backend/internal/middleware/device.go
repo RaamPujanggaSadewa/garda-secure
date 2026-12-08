@@ -16,7 +16,7 @@ import (
 )
 
 // GuardHeader carries the ID of the guard operating a shared tablet. The API
-// checks that the guard is active and assigned to the device's site.
+// checks that the guard is active and works at the device's site.
 const GuardHeader = "X-Guard-ID"
 
 // GuardTokenHeader optionally carries the guard token from
@@ -136,7 +136,7 @@ func ResolveGuard(c *fiber.Ctx, pool *pgxpool.Pool, tokens *fieldauth.GuardToken
 		}
 		return &Denial{fiber.StatusInternalServerError, "guard lookup failed", ""}
 	}
-	if g.Status != "active" || g.SiteID == nil || d == nil || d.SiteID == nil || *g.SiteID != *d.SiteID {
+	if g.Status != "active" || d == nil || d.SiteID == nil || !g.WorksAt(*d.SiteID) {
 		return &Denial{fiber.StatusForbidden, "guard is not allowed on this device", "guard_not_allowed"}
 	}
 	c.Locals("guard", g)

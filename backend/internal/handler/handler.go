@@ -124,6 +124,7 @@ func (h *Handler) Register(api fiber.Router) {
 	guards.Get("/:id", web(rolesStaff...), h.getGuard)
 	guards.Post("/", web(rolesAdmin...), h.createGuard)
 	guards.Put("/:id", web(rolesAdmin...), h.updateGuard)
+	guards.Put("/:id/sites", web(rolesAdmin...), h.putGuardSites)
 	guards.Put("/:id/pin", web(rolesAdmin...), h.setGuardPin)
 
 	devices := api.Group("/devices", web(rolesAdmin...))

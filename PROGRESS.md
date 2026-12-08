@@ -36,7 +36,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | 017 | client_orgs (TAQ-25 design PR 2) | `mokhataq/taq-25-clients` | pushed |
 | 018 | sla_targets (TAQ-28) | `mikbalt/taq-28-scorecard` | pushed |
 | 019 | shift_no_overlap (TAQ-30) | `mikbalt/taq-30-rostering` | pushed |
-| 020 | guard_sites (TAQ-30) | `mikbalt/taq-30-rostering` | reserved |
+| 020 | guard_sites (TAQ-30) | `mikbalt/taq-30-rostering` | pushed |
 | 021 | *(next free)* | | |
 
 ## Milestones (PRD §11)
