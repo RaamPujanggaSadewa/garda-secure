@@ -9,7 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| *(nothing claimed)* | | | |
+| TAQ-25 build PR 2 and PR 3 (design `docs/design-taq-25-multi-client.md`) | `mokhataq/taq-25-clients` | 2026-12-08 | PR 2: migration 017, `VENDOR_REALM`, `/clients`; PR 3: enforcement, stacked on PR 2 |
 
 ## Migration numbers
 
@@ -31,7 +31,8 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | 014 | chain_export (`chain_record_canonical`, chain time index; TAQ-18) | `mikbalt/taq-18-verify` | pushed |
 | 015 | export_audit (TAQ-58) | `mokhataq/taq-58` | pushed |
 | 016 | role_append_only (TAQ-57) | `mokhataq/taq-57` | pushed |
-| 017 | *(next free)* | | |
+| 017 | client_orgs (TAQ-25 design PR 2) | `mokhataq/taq-25-clients` | reserved |
+| 018 | *(next free)* | | |
 
 ## Milestones (PRD §11)
 
