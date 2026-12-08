@@ -338,7 +338,7 @@ with access to every site:
 * Create these accounts through the API, not in the Keycloak console: the API checks that
   the sites belong to the client.
 * Client users do not see employee ID numbers (screens, CSV / Excel exports, and the
-  daily recap e-mail of a site that belongs to a client company). A recap of a site
+  monthly recap e-mail of a site that belongs to a client company). A recap of a site
   **without** a client keeps them, so group a client's sites before adding its people as
   recipients.
 * A client company is a third party. Check that giving it guard names, attendance and
@@ -352,6 +352,15 @@ realm, and get their pushes. This starts as soon as the release with D-104 runs 
 their `sites` attribute (*Users* in the web). A tablet is still only assigned to a site of
 its own realm, and users and tablet accounts are still managed inside each realm: keep a
 vendor `admin` account in every client's own realm (choice A).
+
+**When a vendor staff member leaves or loses a role**, change the account in *Users* in the
+web: that also logs them out and updates who gets pushes. A change made only in the Keycloak
+console does not reach the API: their browser or phone keeps getting the pushes of **every**
+client (SOS and incidents included) until the stored snapshot is 30 days old. After a console
+change, delete it:
+`docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c "DELETE FROM push_users WHERE keycloak_realm = '<vendor realm>' AND username = '<user>';"`
+The API does not ask Keycloak when it sends: an SOS push must not depend on that answer, and
+a shorter age limit would silently stop pushes to staff who rarely open the dashboard.
 
 * **New clients live inside the vendor realm** (choice H): create them without `home_realm`.
   Do not add a realm per new client; existing client realms stay as they are.

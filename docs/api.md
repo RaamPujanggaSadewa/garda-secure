@@ -203,7 +203,7 @@ check). Responses always contain the full effective config.
 | Method | Path | Body |
 |---|---|---|
 | GET | `/devices` | devices of the realm (site-scoped admins: their sites + unassigned; vendor admins: every realm, and unassigned tablets of other realms only when not limited by `sites`) incl. `health?` (the latest `/device/telemetry` beacon plus `received_at`), `health_at?` and `push_enabled` (the tablet registered an FCM token) |
-| PUT | `/devices/:id` | `{name?, site_id, status: pending\|active\|revoked}` — `active` requires `site_id`. The site must be in the tablet's own realm (409 `device_realm_mismatch`, except when revoking). A changed status or site sends the tablet an FCM `device_status` message; `revoked` then clears its push token |
+| PUT | `/devices/:id` | `{name?, site_id, status: pending\|active\|revoked}` — `active` requires `site_id`. The site must be in the tablet's own realm (409 `device_realm_mismatch`; revoking may repeat the tablet's current site, never name another realm's). A changed status or site sends the tablet an FCM `device_status` message; `revoked` then clears its push token |
 | POST | `/devices/:id/reset` | `admin` or `platform-admin`. Resets a device back to `pending`: clears `last_seen_at`, `online_since` and `push_token`. Realm-scoped. Idempotent (200 if already pending). 404 if not found or belongs to a different realm → `{device}` |
 
 ## Schedules — read `admin, supervisor, hr`; write `admin`
