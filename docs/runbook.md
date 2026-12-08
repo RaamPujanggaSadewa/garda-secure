@@ -801,6 +801,48 @@ the backup disk on LUKS-encrypted volumes (`cryptsetup luksFormat`, unlock at bo
 with a key file on the root disk or a passphrase via console/Clevis-Tang). restic
 encrypts its repository itself; `.env` and `nginx/certs/*-key.pem` are mode 600.
 
+### Status in the web app (*Settings → System status*)
+
+For the operator (`platform-admin`, limited by `PLATFORM_ADMIN_REALMS`); a client
+company's `admin` cannot open it. It only reads, it starts nothing. Set
+`PLATFORM_ADMIN_REALMS` to the operator's realm (§2): while it is empty, a
+`platform-admin` role granted in any realm opens it.
+
+| Item | Comes from | "Unknown" or "none" means |
+|---|---|---|
+| Running version | `VERSION`, the image tag Compose runs (`deploy.sh` sets it) | `dev`: the images were built on this server (installer, `make up`), so there is no release number. `git -C /opt/securepatrol log -1` shows the source |
+| Newest release | the highest `vX.Y.Z` tag of the repository, asked from `api.github.com` when the page is opened (cached 6 h) | no tag yet, no way out to the internet, or `UPDATE_CHECK_URL=off`. A tag is not proof that its release build passed: check the *CD* run before deploying (§7) |
+| Database backup | the `backups` table (daily dump and *Back up now*; not the pre-deploy dumps) | no run has succeeded yet |
+| Off-site copy | the result file of `backup-offsite` | no run recorded (job not started, or the stack runs without `docker-compose.ops.yml`). "Up to date" means restic wrote to `OFFSITE_BACKUP_REPO`, not that this path is a separate disk |
+| Off-site integrity check | the monthly `restic check` | not run yet, or no check has ever succeeded. "Overdue": the last pass is more than 35 days old |
+
+For the two backups "overdue" is more than 26 h without a success, as in the alerts. None of this
+shows that a backup can be restored: that is what the drills below are for.
+
+### Monthly restore drill (nothing live is touched)
+
+```bash
+cd /opt/securepatrol/infra && make restore-drill
+```
+[`scripts/restore-drill.sh`](../infra/scripts/restore-drill.sh) reads the newest
+off-site snapshot, restores its newest application and Keycloak dumps into a
+throwaway PostgreSQL container (no network, removed afterwards) and prints row
+counts next to the live ones. It needs the running stack and, on the Docker disk,
+free space of twice the size of both databases plus 1 GiB (it stops before restoring
+otherwise: the live database is on the same disk). Do not run it around the off-site
+job (`OFFSITE_SCHEDULE`, 03:30): its lock on the repository can make the prune fail.
+
+* **Pass:** exit status 0 and `restore drill passed`: both dumps are at most 36 h
+  old, they restore, and the login database has users. Also look at the counts:
+  restored ones are at or a little below the live ones (the difference is what
+  arrived since the dump). A large gap is a failure even though the script passed.
+* **Fail:** treat it like a failed backup. `docker compose logs backup-offsite
+  notification-worker`, `make offsite-check`, then `make offsite-backup` and repeat.
+* Record the date, the printed dump names and the result in the operations log.
+
+It does not restore photos, `.env`, certificates or the signer key, and it does not
+start the app on the restored data. The full drill does.
+
 ### Restore one database (e.g. bad data, failed migration)
 
 ```bash
@@ -825,7 +867,10 @@ Practise the restore on a spare machine at least once before go-live (drill belo
 ### Full restore drill (disaster recovery, ≤ 4 h)
 
 Practise this on a spare machine before go-live and then **every quarter** (record the
-date, duration and problems in the operations log).
+date, duration and problems in the operations log). You need, from outside the server:
+the off-site disk, `OFFSITE_RESTIC_PASSWORD`, and the offline copy of the **signer
+key** and `signed-heads.jsonl` (§10 *Signer service*; they are not in the off-site
+copy on purpose).
 
 1. **Server:** install Docker, `make`, `jq`, `openssl`, `git`; clone the repo and check
    out the deployed tag (`git checkout --detach refs/tags/vX.Y.Z`).
@@ -834,7 +879,7 @@ date, duration and problems in the operations log).
    ```bash
    export RESTIC_PASSWORD='…'   # typed, not saved in history: use `read -rs RESTIC_PASSWORD`
    docker run --rm -e RESTIC_PASSWORD -v /mnt/securepatrol-offsite:/repo:ro -v /tmp/sp-restore:/restore \
-     restic/restic:0.19.1 -r /repo restore latest --target /restore
+     restic/restic:0.19.1 -r /repo --no-lock restore latest --target /restore
    cd /opt/securepatrol/infra
    install -m 600 /tmp/sp-restore/cache/staging/config/infra.env .env
    mkdir -p nginx/certs && cp -a /tmp/sp-restore/cache/staging/config/certs/. nginx/certs/
@@ -858,15 +903,41 @@ date, duration and problems in the operations log).
    docker compose run --rm --no-deps --entrypoint sh -v /tmp/sp-restore/cache/staging:/restore:ro \
      minio-init -c 'mc mirror --overwrite /restore/$MINIO_BUCKET_PHOTOS sp/$MINIO_BUCKET_PHOTOS && mc mirror --overwrite /restore/$MINIO_BUCKET_BACKUPS sp/$MINIO_BUCKET_BACKUPS'
    ```
-6. **Start everything:** `make up` (or `infra/scripts/deploy.sh vX.Y.Z` for registry
-   images). Check: web login with OTP, a tablet syncs, photos of last week open,
-   *Settings → Backups* shows history, Grafana shows all targets up.
-7. `shred -u` / `rm -rf /tmp/sp-restore` when done — it contains secrets.
+6. **Signer key**, before anything starts the signer: it only runs with the key the
+   restored database knows, and `make up` would create a new one if the volume is empty.
+   Put the offline copy on its volume (`VERSION=dev`: `docker compose build api` first):
+   ```bash
+   docker compose run --rm --no-deps -T --entrypoint sh signer \
+     -c 'umask 277 && cat > /keys/signer.key' < /path/to/signer.key
+   docker compose run --rm --no-deps -T signer pubkey      # must be the recorded fingerprint
+   # signed-heads.jsonl, if you have a copy:
+   docker compose run --rm --no-deps -T --entrypoint sh signer \
+     -c 'umask 077 && cat > /keys/signed-heads.jsonl' < /path/to/signed-heads.jsonl
+   ```
+   If the key is lost, start the stack and follow *Loss or compromise* in §10 (new
+   epoch; every client must pin the new fingerprint).
+7. **Start.**
+   * **Real disaster:** `make up` (or `infra/scripts/deploy.sh vX.Y.Z` for registry images).
+   * **Rehearsal:** never `make up`. The restored copy has the real recipients and
+     secrets: the worker would send queued alerts and reports to real people, and
+     `backup-offsite` would write to the real repository. Leave both out
+     (`VERSION=dev`: `docker compose build api web` first). `make preflight` creates the
+     files in `infra/secrets/`, which the off-site copy does not hold and the API needs:
+     ```bash
+     make preflight
+     docker compose up -d --wait postgres redis minio keycloak api web nginx signer
+     sh scripts/keycloak-config.sh
+     ```
+8. **Check:** web login with OTP, photos of last week open, *Settings → Backups* shows
+   history, `docker compose ps signer` is healthy. After a real disaster also: a tablet
+   syncs, *Settings → System status* turns green after the next backup and off-site run,
+   Grafana shows all targets up.
+9. `shred -u` / `rm -rf /tmp/sp-restore` when done — it contains secrets. After a
+   rehearsal also `docker compose down -v` on the spare machine.
 
-**Test-restore without disaster:** run steps 1–6 on a spare VM against the real
-off-site disk (read-only mount); compare row counts of a few tables
-(`docker compose exec postgres psql -U postgres -d securepatrol -c 'select count(*) from incidents'`)
-with production. `make offsite-check` verifies 10 % of the stored data.
+**Comparing a rehearsal with production:** count rows of a few tables
+(`docker compose exec postgres psql -U postgres -d securepatrol -c 'select count(*) from incidents'`).
+`make offsite-check` on the production server verifies 10 % of the stored data.
 
 ## 6. Certificates (INF-D3, INF-N5)
 

@@ -604,6 +604,21 @@ export interface Backup {
   keycloak_size_bytes?: number
 }
 
+export type BackupHealth = 'ok' | 'stale' | 'failed' | 'none'
+
+/** GET /system/status (platform-admin, TAQ-37). A missing field is unknown. */
+export interface SystemStatus {
+  version: { running?: string }
+  update: {
+    state: 'current' | 'available' | 'unknown'
+    reason?: 'unreleased_build' | 'no_release' | 'unreachable' | 'disabled'
+    latest?: string
+    checked_at?: string
+  }
+  backup: { state: BackupHealth; last_success_at?: string; size_bytes?: number; includes_login_db: boolean; last_failure_at?: string }
+  offsite: { state: BackupHealth | 'unknown'; last_success_at?: string; check_state: 'ok' | 'stale' | 'failed' | 'unknown'; check_last_success_at?: string }
+}
+
 /** Install-wide operations alert recipient (platform-admin, D-027). */
 export interface OpsRule {
   id: string

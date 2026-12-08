@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { BellRing, Building2, DatabaseBackup, History, Send, ServerCog, Settings2, Siren, Tablet, type LucideIcon } from 'lucide-react'
+import { Activity, BellRing, Building2, DatabaseBackup, History, Send, ServerCog, Settings2, Siren, Tablet, type LucideIcon } from 'lucide-react'
 import { apiGet } from '../api/client'
 import { PageHeader } from '../components/ui/States'
 import { useAuth } from '../hooks/useAuth'
@@ -13,13 +13,14 @@ import { RulesTab } from './settings/RulesTab'
 import { ChannelsTab } from './settings/ChannelsTab'
 import { LogTab } from './settings/LogTab'
 import { BackupsTab } from './settings/BackupsTab'
+import { SystemStatusTab } from './settings/SystemStatusTab'
 import { OpsRulesTab } from './settings/OpsRulesTab'
 import { PlatformInfo } from './settings/PlatformInfo'
 import type { Device, NotificationLogEntry } from '../types'
 
-type TabKey = 'sites' | 'devices' | 'rules' | 'log' | 'channels' | 'ops' | 'opslog' | 'backups' | 'platform'
+type TabKey = 'sites' | 'devices' | 'rules' | 'log' | 'channels' | 'ops' | 'opslog' | 'backups' | 'system' | 'platform'
 
-const PLATFORM_KEYS: TabKey[] = ['channels', 'ops', 'opslog', 'backups']
+const PLATFORM_KEYS: TabKey[] = ['channels', 'ops', 'opslog', 'backups', 'system']
 
 /** Who sees a section: realm admin, platform-admin, or a realm admin without platform rights. */
 type Audience = 'realm' | 'platform' | 'realmOnly'
@@ -43,6 +44,7 @@ const SECTIONS: Section[] = [
   { key: 'ops', icon: Siren, label: 'plat.opsRules', desc: 'plat.opsRulesDesc', group: 'plat.group', audience: 'platform' },
   { key: 'opslog', icon: History, label: 'plat.opsLog', desc: 'plat.opsLogDesc', group: 'plat.group', audience: 'platform' },
   { key: 'backups', icon: DatabaseBackup, label: 'adm.set.backups', desc: 'adm.set.backupsDesc', group: 'plat.group', audience: 'platform' },
+  { key: 'system', icon: Activity, label: 'sys.title', desc: 'sys.desc', group: 'plat.group', audience: 'platform' },
   { key: 'platform', icon: ServerCog, label: 'plat.infoTitle', desc: 'plat.infoDesc', group: 'plat.group', audience: 'realmOnly' },
 ]
 
@@ -198,6 +200,7 @@ export default function Settings() {
           {tab === 'ops' && <OpsRulesTab />}
           {tab === 'opslog' && <LogTab mode="ops" />}
           {tab === 'backups' && <BackupsTab />}
+          {tab === 'system' && <SystemStatusTab />}
           {tab === 'platform' && <PlatformInfo />}
         </div>
       </div>

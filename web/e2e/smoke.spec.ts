@@ -30,7 +30,7 @@ const PAGES: Record<DemoRole, string[]> = {
   supervisor: ['/', '/attendance', '/flags', '/patrol', '/patrol?view=plan', '/incidents', '/incidents?tab=visitors', '/schedules', '/guards', '/reports', '/reports?tab=compliance', '/notifications'],
   hr: ['/', '/attendance', '/schedules', '/guards', '/reports', '/reports?tab=monthly', '/notifications'],
   'client-readonly': ['/', '/attendance', '/patrol', '/patrol?view=plan', '/incidents', '/reports', '/reports?tab=compliance', '/notifications'],
-  'platform-admin': ['/settings?tab=channels', '/settings?tab=ops', '/settings?tab=opslog', '/settings?tab=backups', '/notifications'],
+  'platform-admin': ['/settings?tab=channels', '/settings?tab=ops', '/settings?tab=opslog', '/settings?tab=backups', '/settings?tab=system', '/notifications'],
 }
 
 for (const [role, pages] of Object.entries(PAGES) as [DemoRole, string[]][]) {

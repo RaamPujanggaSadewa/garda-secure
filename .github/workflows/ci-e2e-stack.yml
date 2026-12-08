@@ -224,6 +224,49 @@ jobs:
           docker compose exec -T backup-offsite /usr/local/bin/entrypoint.sh snapshots
           docker compose exec -T backup-offsite cat /status/securepatrol_offsite.prom | grep -q 'sp_offsite_backup_last_result 1'
 
+      - name: System status inputs — the API can read the off-site result and knows its tag (TAQ-37)
+        run: |
+          docker compose exec -T api cat /status/offsite/securepatrol_offsite.prom | grep -qx 'sp_offsite_backup_last_result 1'
+          docker compose exec -T api printenv APP_VERSION | grep -qx dev
+
+      - name: Restore drill — worker dumps, off-site copy, restore into a throwaway PostgreSQL (TAQ-37)
+        run: |
+          envv() { grep "^$1=" .env | head -1 | cut -d= -f2-; }
+          q() { docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$(envv POSTGRES_USER)" -d "$(envv POSTGRES_DB)" -At -c "$1"; }
+          key="postgres/securepatrol-$(date -u +%Y%m%d-%H%M%S).dump"
+          q "insert into backups (object_key, trigger) values ('$key', 'manual')"
+          for _ in $(seq 1 36); do
+            status=$(q "select status from backups where object_key = '$key'")
+            [ "$status" = succeeded ] && break
+            [ "$status" != failed ] || { q "select error from backups where object_key = '$key'" >&2; exit 1; }
+            sleep 5
+          done
+          [ "$status" = succeeded ]
+          docker compose exec -T backup-offsite /usr/local/bin/entrypoint.sh run
+          make restore-drill | tee /tmp/drill.log
+          grep -q "restore drill passed" /tmp/drill.log
+          [ -z "$(docker ps -a -q --filter name=sp-restore-drill)" ]
+
+      # Without --no-lock restic retries its lock on the read-only mount for minutes, then fails.
+      - name: Full restore drill, step 3 — restic on a read-only repository (runbook §5)
+        run: |
+          export RESTIC_PASSWORD="$(grep '^OFFSITE_RESTIC_PASSWORD=' .env | cut -d= -f2-)"
+          echo "::add-mask::$RESTIC_PASSWORD"
+          docker run --rm -e RESTIC_PASSWORD -v "$RUNNER_TEMP/offsite:/repo:ro" -v "$RUNNER_TEMP/dr:/restore" \
+            restic/restic:0.19.1 -r /repo --no-lock restore latest --target /restore
+          sudo test -f "$RUNNER_TEMP/dr/cache/staging/config/infra.env"
+
+      - name: Full restore drill, signer key — the offline copy restores the same fingerprint (runbook §5)
+        run: |
+          copy=$(mktemp)
+          docker compose run --rm --no-deps -T --entrypoint cat signer /keys/signer.key > "$copy"
+          fp=$(docker compose run --rm --no-deps -T signer pubkey)
+          docker compose run --rm --no-deps -T -v sp-ci-keys:/keys --entrypoint sh signer \
+            -c 'umask 277 && cat > /keys/signer.key' < "$copy"
+          [ "$(docker compose run --rm --no-deps -T -v sp-ci-keys:/keys signer pubkey)" = "$fp" ]
+          docker volume rm sp-ci-keys
+          rm -f "$copy"
+
       - name: Keycloak rollback path — restore its dump into an emptied schema (RESTORE_FRESH)
         run: |
           RESTORE_FRESH=1 RESTORE_CONFIRM=keycloak sh scripts/restore-db.sh keycloak backups/*-ci/keycloak.dump
@@ -234,6 +277,20 @@ jobs:
           curl -fsS --cacert "$CACERT" -d grant_type=password -d client_id=securepatrol-tablet -d username=tablet-ci \
             --data-urlencode "password=$DEVICE_PW" -d scope=openid \
             "$BASE/auth/realms/$REALM/protocol/openid-connect/token" | jq -e '.access_token | length > 0' >/dev/null
+
+      - name: Full restore drill, rehearsal start — no infra/secrets, no worker, no off-site job (runbook §5)
+        run: |
+          docker compose down
+          rm -rf secrets
+          make preflight
+          docker compose up -d --wait --wait-timeout 600 postgres redis minio keycloak api web nginx signer
+          sh scripts/keycloak-config.sh
+          running=$(docker compose ps --status running --services)
+          echo "$running"
+          if echo "$running" | grep -qxE 'notification-worker|backup-offsite'; then
+            echo "the rehearsal started a service that sends or writes outside" >&2; exit 1
+          fi
+          curl -fsS --cacert "$CACERT" "$BASE/ready"
 
       - name: Diagnostics
         if: failure()

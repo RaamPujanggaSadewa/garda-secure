@@ -41,6 +41,12 @@ type Config struct {
 	// PlatformAdminRealms limits which realms' platform-admin users may change
 	// install-wide settings; empty = any configured realm.
 	PlatformAdminRealms []string
+	// AppVersion, UpdateCheckURL and OffsiteStatusFile feed GET /system/status
+	// (TAQ-37): the image tag Compose runs, the GitHub "list tags" endpoint
+	// (empty = do not ask) and the metrics file of the off-site job.
+	AppVersion        string
+	UpdateCheckURL    string
+	OffsiteStatusFile string
 	// VendorRealm (VENDOR_REALM) is the security company's own realm; empty =
 	// client companies are off (TAQ-25).
 	VendorRealm string
@@ -144,6 +150,9 @@ func Load() (*Config, error) {
 		KeycloakWebClient:       envOrDefault("KEYCLOAK_WEB_CLIENT", "securepatrol-web"),
 		KeycloakTabletClient:    envOrDefault("KEYCLOAK_TABLET_CLIENT", "securepatrol-tablet"),
 		PlatformAdminRealms:     splitList(os.Getenv("PLATFORM_ADMIN_REALMS")),
+		AppVersion:              os.Getenv("APP_VERSION"),
+		UpdateCheckURL:          updateCheckURL(os.Getenv("UPDATE_CHECK_URL")),
+		OffsiteStatusFile:       envOrDefault("OFFSITE_STATUS_FILE", "/status/offsite/securepatrol_offsite.prom"),
 		VendorRealm:             strings.TrimSpace(os.Getenv("VENDOR_REALM")),
 		TrustedProxies:          splitList(envOrDefault("TRUSTED_PROXIES", DefaultTrustedProxies)),
 		WhatsAppAPIURLAllowlist: splitList(envOrDefault("WHATSAPP_API_URL_ALLOWLIST", "https://graph.facebook.com/")),
@@ -369,6 +378,20 @@ func envDuration(key string, def time.Duration) (time.Duration, error) {
 		return 0, fmt.Errorf("%s must be a duration like 30s or 1h", key)
 	}
 	return d, nil
+}
+
+// DefaultUpdateCheckURL lists the release tags of the GARDA repository.
+const DefaultUpdateCheckURL = "https://api.github.com/repos/mikbalt/garda-secure/tags?per_page=100"
+
+// updateCheckURL reads UPDATE_CHECK_URL: unset = the default, "off" = never ask.
+func updateCheckURL(v string) string {
+	switch strings.TrimSpace(v) {
+	case "":
+		return DefaultUpdateCheckURL
+	case "off":
+		return ""
+	}
+	return strings.TrimSpace(v)
 }
 
 func envOrDefault(key, def string) string {

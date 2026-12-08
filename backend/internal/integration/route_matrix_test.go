@@ -64,6 +64,7 @@ var unscopedRoutes = map[string][]string{
 		"POST /api/v1/notifications/ops-log/:id/retry",
 		"GET /api/v1/settings/channels", "PUT /api/v1/settings/channels", "POST /api/v1/settings/channels/test",
 		"GET /api/v1/backups", "POST /api/v1/backups",
+		"GET /api/v1/system/status",
 	},
 	// No tenant data without a ticket from the scoped POST /ws/ticket.
 	"public": {"GET /api/v1/ws/patrol"},

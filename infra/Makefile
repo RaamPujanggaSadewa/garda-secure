@@ -8,7 +8,7 @@ COMPOSE_INFRA = $(COMPOSE) -f docker-compose.yml
 SERVER_HOST ?=
 
 .PHONY: help env certs certs-renew acme-issue acme-renew preflight up up-infra down logs ps build restart \
-        keycloak-config keycloak-smoke signer-key db-roles backup-db offsite-backup offsite-check offsite-snapshots
+        keycloak-config keycloak-smoke signer-key db-roles backup-db offsite-backup offsite-check offsite-snapshots restore-drill
 
 help:
 	@echo "make env SERVER_HOST=<dns|ip> - create .env with random secrets (once)"
@@ -84,6 +84,9 @@ offsite-backup:
 
 offsite-check:
 	$(COMPOSE) exec backup-offsite /usr/local/bin/entrypoint.sh check 10%
+
+restore-drill:
+	sh scripts/restore-drill.sh
 
 offsite-snapshots:
 	$(COMPOSE) exec backup-offsite /usr/local/bin/entrypoint.sh snapshots
