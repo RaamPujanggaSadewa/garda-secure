@@ -116,6 +116,8 @@ export interface ShiftTemplate {
   active: boolean
   created_at: string
   updated_at: string
+  /** Upcoming dates without a shift because the guard has another one then. */
+  skipped_days?: string[]
 }
 
 export interface ShiftTemplateInput {
@@ -132,6 +134,8 @@ export interface ShiftTemplateInput {
 export interface ShiftTemplateResult {
   template: ShiftTemplate
   generated_shifts: number
+  /** Days left out because the guard has another shift then. */
+  skipped_shifts: number
 }
 
 export interface Shift {

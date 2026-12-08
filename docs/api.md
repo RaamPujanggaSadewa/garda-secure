@@ -195,7 +195,7 @@ check). Responses always contain the full effective config.
 | GET | `/guards?site_id=` | without `site_id`: all guards of the realm's sites |
 | GET | `/guards/:id` | guard has `has_pin`, `pin_locked_until?` (server PIN check locked) |
 | POST | `/guards` | `{name, employee_id?, site_id, role: guard\|supervisor, status: active\|inactive, keycloak_user_id?}` — `employee_id` is unique in the realm of the guard's site: 409 `employee_id_taken` |
-| PUT | `/guards/:id` | same (full replace) |
+| PUT | `/guards/:id` | same (full replace). Changing `site_id` deactivates the guard's templates and removes their future shifts without attendance at the site they leave |
 | PUT | `/guards/:id/pin` | `{pin}` 4–6 digits; trivial PINs rejected; clears a PIN lock |
 
 ## Devices — `admin`
@@ -211,13 +211,19 @@ check). Responses always contain the full effective config.
 | Method | Path | Body / notes |
 |---|---|---|
 | GET | `/shift-templates?site_id=` | |
-| POST | `/shift-templates` | `{site_id, guard_id, start_time "HH:MM", end_time "HH:MM" (≤ start = next day), weekdays [1=Mon…7=Sun], valid_from "YYYY-MM-DD", valid_until?, active?}` → `{template, generated_shifts}` |
-| PUT | `/shift-templates/:id` | same minus site_id → regenerates future shifts |
+| POST | `/shift-templates` | `{site_id, guard_id, start_time "HH:MM", end_time "HH:MM" (≤ start = next day), weekdays [1=Mon…7=Sun], valid_from "YYYY-MM-DD", valid_until?, active?}` → `{template, generated_shifts, skipped_shifts}`; 409 `shift_overlap` if it collides with another active template of the guard |
+| PUT | `/shift-templates/:id` | same minus site_id → regenerates future shifts; same answer and errors as `POST` |
 | DELETE | `/shift-templates/:id` | removes future shifts without attendance |
 | GET | `/shifts?site_id=&from=&to=&guard_id=` | max 62 days |
-| POST | `/shifts` | one-off `{site_id, guard_id, start_time, end_time}` (RFC 3339) |
-| PUT | `/shifts/:id` | `{guard_id?, start_time, end_time}` — detaches from template; 409 if attendance exists |
+| POST | `/shifts` | one-off `{site_id, guard_id, start_time, end_time}` (RFC 3339); 409 `shift_overlap` |
+| PUT | `/shifts/:id` | `{guard_id?, start_time, end_time}` — detaches from template; 409 if attendance exists, 409 `shift_overlap` |
 | DELETE | `/shifts/:id` | 409 if attendance exists |
+
+A guard never has two shifts at the same time, over all sites (TAQ-30, migration 019): `[start, end)`
+compared as instants, so back-to-back shifts are fine. `shift_overlap` never names the other shift.
+A template day that falls on another shift of the guard is not generated (`skipped_shifts`), and
+`GET /shift-templates` lists such upcoming dates in `skipped_days`. A one-off shift on a day an
+active template generates only later is refused with `shift_overlap` too.
 
 ## Attendance
 

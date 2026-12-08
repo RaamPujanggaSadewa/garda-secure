@@ -134,6 +134,9 @@ type ShiftTemplate struct {
 	Active     bool      `json:"active"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
+	// SkippedDays are upcoming site-local dates without a shift because the
+	// guard has another one then (TAQ-30); filled by the list only.
+	SkippedDays []string `json:"skipped_days,omitempty"`
 }
 
 // Shift represents a concrete scheduled work period for a guard at a site.
