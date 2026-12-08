@@ -123,6 +123,13 @@ for item in $WEB_KEYCLOAK_REALMS; do
   case " $realms " in *" $id "*) ;; *) fail "WEB_KEYCLOAK_REALMS lists '$id', which is not in KEYCLOAK_REALMS" ;; esac
 done
 IFS=$old_ifs
+# Client companies (TAQ-25): the API refuses to start on the same two mistakes.
+vendor=$(printf '%s' "${VENDOR_REALM:-}" | xargs)
+if [ -n "$vendor" ]; then
+  case " $realms " in *" $vendor "*) ;; *) fail "VENDOR_REALM '$vendor' is not in KEYCLOAK_REALMS" ;; esac
+  platform=$(printf '%s' "${PLATFORM_ADMIN_REALMS:-}" | tr ',' ' ' | xargs)
+  [ "$platform" = "$vendor" ] || fail "VENDOR_REALM is set: PLATFORM_ADMIN_REALMS must be exactly '$vendor' (got '${PLATFORM_ADMIN_REALMS:-}')"
+fi
 [ "${KEYCLOAK_DEV_REDIRECTS:-false}" = true ] && warnp "KEYCLOAK_DEV_REDIRECTS=true allows http://localhost:5173 redirects — dev only"
 
 # ── other values ────────────────────────────────────────────────────────────

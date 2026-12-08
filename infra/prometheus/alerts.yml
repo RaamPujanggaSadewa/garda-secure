@@ -25,6 +25,13 @@ groups:
         annotations:
           summary: "{{ $value }} SOS alert(s) unacknowledged for more than 5 minutes"
           description: A guard pressed SOS and no supervisor acknowledged it in the web app. Call the site.
+      - alert: TenancyDataInconsistent
+        expr: max(sp_tenancy_errors) > 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} client company value(s) do not fit VENDOR_REALM / KEYCLOAK_REALMS"
+          description: Affected client users may see nothing. Check the API log ("client company data is inconsistent") and runbook §2 "Client companies".
       - alert: NotificationsFailing
         expr: sum by (event) (increase(sp_notifications_failed_total[15m])) > 0
         labels: {severity: critical}

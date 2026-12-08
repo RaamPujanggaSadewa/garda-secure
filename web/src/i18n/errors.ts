@@ -225,6 +225,33 @@ export const ERROR_CODES: Record<string, Pair> = {
     en: 'Active tablets are still assigned to this location. Revoke or move them first, then deactivate.',
     id: 'Masih ada tablet aktif di lokasi ini. Cabut atau pindahkan dulu, lalu nonaktifkan.',
   },
+  // Client companies (TAQ-25).
+  clients_disabled: { en: 'Client companies are not enabled on this installation.', id: 'Perusahaan klien belum diaktifkan pada instalasi ini.' },
+  vendor_admin_required: {
+    en: 'Only a vendor administrator with access to every location can do this.',
+    id: 'Hanya administrator vendor dengan akses ke semua lokasi yang dapat melakukan ini.',
+  },
+  client_org_id_required: { en: 'Choose the client company, or none.', id: 'Pilih perusahaan klien, atau tanpa klien.' },
+  unknown_client: { en: 'This client company does not exist.', id: 'Perusahaan klien ini tidak ada.' },
+  client_name_taken: { en: 'A client company with this name already exists.', id: 'Perusahaan klien dengan nama ini sudah ada.' },
+  client_realm_unknown: { en: 'This organisation (realm) is not set up on the server.', id: 'Organisasi (realm) ini belum disiapkan di server.' },
+  client_realm_vendor: {
+    en: "The security company's own organisation cannot belong to a client.",
+    id: 'Organisasi milik perusahaan keamanan sendiri tidak bisa dijadikan milik klien.',
+  },
+  client_realm_taken: { en: 'Another client company already uses this organisation.', id: 'Organisasi ini sudah dipakai perusahaan klien lain.' },
+  client_realm_in_use: {
+    en: 'This organisation already has locations of another client company.',
+    id: 'Organisasi ini sudah punya lokasi milik perusahaan klien lain.',
+  },
+  client_realm_mismatch: {
+    en: "This client's locations belong to another organisation.",
+    id: 'Lokasi klien ini berada di organisasi lain.',
+  },
+  site_client_locked: {
+    en: 'This location already has records, so its client company cannot change. Ask the operator.',
+    id: 'Lokasi ini sudah punya catatan, jadi perusahaan kliennya tidak bisa diubah. Hubungi operator.',
+  },
   site_inactive: { en: 'This location is deactivated. Activate it again to edit it.', id: 'Lokasi ini nonaktif. Aktifkan lagi untuk mengubahnya.' },
   ...PATROL_ERROR_CODES,
   ...PUSH_ERROR_CODES,

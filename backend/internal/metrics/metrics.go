@@ -116,9 +116,16 @@ var (
 	})
 )
 
+// TenancyErrors counts stored client-company values that break the rules
+// (TAQ-25); API process.
+var TenancyErrors = prometheus.NewGauge(prometheus.GaugeOpts{
+	Name: "sp_tenancy_errors",
+	Help: "Stored client company data that does not fit VENDOR_REALM / KEYCLOAK_REALMS (see the API log).",
+})
+
 // RegisterAPI registers the API metrics and the Go/process collectors.
 func RegisterAPI(r prometheus.Registerer) {
-	r.MustRegister(HTTPRequests, HTTPDuration, DeviceOutboxPending, PushSent)
+	r.MustRegister(HTTPRequests, HTTPDuration, DeviceOutboxPending, PushSent, TenancyErrors)
 	registerRuntime(r)
 }
 

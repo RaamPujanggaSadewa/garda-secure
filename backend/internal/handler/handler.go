@@ -95,6 +95,7 @@ func (h *Handler) Register(api fiber.Router) {
 	sites.Get("/:id", web(rolesWeb...), h.getSite)
 	sites.Post("/", web(rolesAdmin...), h.createSite)
 	sites.Put("/:id", web(rolesAdmin...), h.updateSite)
+	sites.Put("/:id/client", web(rolesAdmin...), h.setSiteClient)
 	sites.Patch("/:id/deactivate", web(rolesAdmin...), h.deactivateSite)
 	sites.Patch("/:id/activate", web(rolesAdmin...), h.activateSite)
 	// Chain verification (TAQ-18): the result needs no record content; the bundle has it.
@@ -106,6 +107,13 @@ func (h *Handler) Register(api fiber.Router) {
 	sites.Get("/:id/floorplans", web(rolesWeb...), h.listFloorplans)
 	sites.Post("/:id/floorplans", web(rolesAdmin...), h.uploadFloorplan)
 	sites.Delete("/:id/floorplans/:floorplanId", web(rolesAdmin...), h.deleteFloorplan)
+
+	// Client companies (TAQ-25): the vendor's unrestricted admins only.
+	cli := api.Group("/clients", web(rolesAdmin...))
+	cli.Get("/", h.listClients)
+	cli.Get("/preview", h.previewClientRealm)
+	cli.Post("/", h.createClient)
+	cli.Put("/:id", h.renameClient)
 
 	guards := api.Group("/guards")
 	guards.Get("/", web(rolesStaff...), h.listGuards)

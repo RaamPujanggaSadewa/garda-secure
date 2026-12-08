@@ -305,6 +305,26 @@ realm to `KEYCLOAK_REALMS` and `WEB_KEYCLOAK_REALMS` in `.env`, then `make up`
 (Keycloak imports new realm files on start, existing realms are untouched;
 `keycloak-config` then sets redirect URIs and enforces MFA).
 
+### Client companies inside one vendor (TAQ-25)
+
+`VENDOR_REALM` in `.env` names the security company's own realm. Empty = off (the
+`/clients` API answers `clients_disabled`). To set it: the realm must be in
+`KEYCLOAK_REALMS`, `PLATFORM_ADMIN_REALMS` must be exactly that realm (create a
+`platform-admin` account there first), then `make preflight && make up`. The API does
+not start on either mistake.
+
+* `GET /clients/preview?home_realm=<realm>` first, then `POST /clients`: a client with its
+  own realm takes **all** of that realm's sites. Do not do this for a realm that holds two
+  customers (the preview lists the distinct `client_id` texts).
+* A site's client cannot be changed once anything references the site. A **wrong
+  assignment on a used site** is corrected by the operator in the database (record why and
+  who in your change log; the audit log does not see it):
+  `docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c "UPDATE sites SET client_org_id = '<client uuid>' WHERE id = '<site uuid>'"`
+* Alert `TenancyDataInconsistent` / API log "client company data is inconsistent":
+  `VENDOR_REALM` or `KEYCLOAK_REALMS` was changed after sites were grouped. If
+  `VENDOR_REALM` is some client's own realm, client companies are off until it is fixed.
+* Never set `VENDOR_REALM` back to empty, or roll images back, without §7 step 0.
+
 ### Keycloak 26 settings (INF-D8, D-034)
 
 Keycloak (`quay.io/keycloak/keycloak:26.x`, pinned by tag and digest) runs `start`
@@ -976,14 +996,67 @@ machine-specific settings belong in `.env`.
 
 * Release: `git tag v1.2.3 && git push origin v1.2.3` (or *Run workflow* with an
   existing tag).
-* **Rollback without schema change:** run the workflow with the previous tag
-  (`cat infra/.deploy/previous` on the server) — its images are still on the server.
-* **Rollback across a migration:** migrations only go forward. Stop the app
-  (`docker compose stop api notification-worker`), restore the pre-deploy dump
-  (`RESTORE_FRESH=1 sh scripts/restore-db.sh app infra/backups/<time>-pre-vX.Y.Z-…/securepatrol.dump`;
-  `RESTORE_FRESH=1` empties the schema first so no table of the newer version survives,
-  same for keycloak if needed), then deploy the previous tag. Data written between
-  the deploy and the rollback is lost — announce a short freeze for risky releases.
+* **Before every image rollback, and before emptying `VENDOR_REALM`:** step 0 below, while
+  the new code still runs.
+* **Rollback without schema change** (both releases have the same migrations): step 0, then
+  run the workflow with the previous tag (`cat infra/.deploy/previous` on the server) — its
+  images are still on the server.
+* **Turning off only `VENDOR_REALM`:** step 0, empty it in `.env`, `docker compose up -d`.
+* **Rollback across a migration: do not restore the pre-deploy dump.** It drops every record
+  written since the deploy, and the signer then refuses to sign (`SIGNED HEADS LOST FROM THE
+  DATABASE`, D-071). Undo the schema instead:
+  1. Step 0.
+  2. `docker compose stop api notification-worker`
+  3. **Before** checking out the old tag (it does not contain them), copy the newer releases'
+     down scripts out: `cp ../backend/migrations/017_*.down.sql /tmp/`. Read each one first:
+     if it drops records you must keep (not just structure), do not run it — fix forward
+     with a new release instead.
+  4. Run them as the owner role, newest first, and set the version to the last migration the
+     old release has (golang-migrate otherwise stops the old image with `no migration found
+     for version 17`). For 017, `<APP_DB_USER>` and `<POSTGRES_DB>` from `.env`:
+     ```bash
+     { cat /tmp/017_*.down.sql; echo 'UPDATE schema_migrations SET version = 16, dirty = false;'; } |
+       docker compose exec -T postgres psql -U <APP_DB_USER> -d <POSTGRES_DB> -v ON_ERROR_STOP=1 --single-transaction
+     ```
+     Only the grouping of sites under client companies is lost.
+  5. Deploy the old tag.
+
+  The dump restore (§5) stays what it is for: lost or damaged data, with the loss accepted.
+
+**Step 0 — who would see more on older code.** Older releases ignore `client_org`, and a
+user without a `sites` attribute sees the whole realm. Skip this only if `VENDOR_REALM` was
+never set and no user has a `client_org` attribute. Disable:
+
+* (a) `client-readonly` users of the vendor realm **without** `sites`;
+* (b) users with `client_org` whose `sites` is missing, or holds a site ID that is not that
+  client's (`by-client` is safe: old code reads it as "no site");
+* (c) if the target release predates the client-login release (design PR 5, which adds the
+  limits on what a client user sees): **every** user with `client_org`;
+* (d) accounts the client itself holds that are still enabled in the realm of an inactive
+  client.
+
+Disable them in the web *Users* page (it also logs them out and removes their push
+subscriptions). A vendor admin reaches only the vendor realm there; for a dedicated realm
+use that realm's admin or the Keycloak console. If you disable in the console, also remove
+their push snapshot, or pushes go on until it ages out (30 days):
+`DELETE FROM push_users WHERE keycloak_realm = '<realm>' AND username = '<user>';`
+
+The lists, from `infra/` (jq on the host; repeat with `R=<each realm>`):
+
+```bash
+R=<vendor realm>
+docker compose exec -T keycloak sh -c '/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kc.rb --server http://127.0.0.1:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"'
+# (with an automation client use --client/--secret instead, §2 "Master realm hardening")
+kcg() { docker compose exec -T keycloak /opt/keycloak/bin/kcadm.sh get "$@" -r "$R" --config /tmp/kc.rb </dev/null; }
+kcg users -q max=5000 > users.json
+kcg roles/client-readonly/users -q max=5000 | jq 'map(.id)' > readonly.json
+echo "(a)"; jq -r --slurpfile ro readonly.json '.[] | select(.enabled and ((.id) as $i | $ro[0] | index($i)) and ((.attributes.sites // []) == [])) | .username' users.json
+echo "(b)/(c)"; jq -r '.[] | select(.enabled and .attributes.client_org) | "\(.username) client_org=\(.attributes.client_org | join(",")) sites=\((.attributes.sites // []) | join(","))"' users.json
+echo "(d) every enabled account of an inactive client's realm"; jq -r '.[] | select(.enabled) | .username' users.json
+docker compose exec -T keycloak rm -f /tmp/kc.rb; rm users.json readonly.json
+```
+For (b), the client's site IDs: `SELECT id FROM sites WHERE client_org_id = '<client uuid>';`
+
 * Never run `docker image prune -a` on the server: it would delete the rollback images.
 
 ## 8. Monitoring (INF-M1/M2, BE-O1)
@@ -1021,7 +1094,8 @@ Alert rules: `infra/prometheus/alerts.yml`; e-mail via `ALERT_EMAIL_TO` + `ALERT
 Metric contract with the backend (alert rules and dashboards depend on it):
 
 - API: `sp_http_requests_total{method,route,status}`,
-  `sp_http_request_duration_seconds{method,route}` (route = route pattern).
+  `sp_http_request_duration_seconds{method,route}` (route = route pattern),
+  `sp_tenancy_errors` (client company data that does not fit the realm settings, §2).
 - Worker: `sp_notifications_total{channel,event,result=sent|retry|failed}`,
   `sp_notification_queue_depth{lane=sos|normal}`, `sp_notifications_failed_total{event}`,
   `sp_sos_unacknowledged`, `sp_worker_heartbeat_timestamp_seconds`,

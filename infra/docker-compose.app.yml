@@ -45,6 +45,7 @@ x-backend-env: &backend-env
   KEYCLOAK_WEB_CLIENT: securepatrol-web
   KEYCLOAK_TABLET_CLIENT: securepatrol-tablet
   PLATFORM_ADMIN_REALMS: ${PLATFORM_ADMIN_REALMS:-}
+  VENDOR_REALM: ${VENDOR_REALM:-}
   # User and tablet-account management via the Keycloak Admin REST API (F1):
   # client secrets per realm, written by `make keycloak-config` to
   # infra/secrets/keycloak-admin-clients and mounted as a secret (api only).
