@@ -79,18 +79,19 @@ func InsertScheduledFailureOnce(ctx context.Context, db DBTX, n ExportAuditNew) 
 // ExportAuditFilter narrows ListExportAudit. Scheduled (system) rows are left
 // out unless asked for with Kind "scheduled" or IncludeSystem.
 type ExportAuditFilter struct {
-	Realm, SiteID, Actor, Kind string
-	IncludeSystem              bool
-	Limit, Offset              int
+	SiteID, Actor, Kind string
+	IncludeSystem       bool
+	Limit, Offset       int
 }
 
-// ListExportAudit returns the exports of one site of a realm, newest first.
+// ListExportAudit returns the exports of one site, newest first. Actor matches
+// "realm/username" or the user name alone.
 func ListExportAudit(ctx context.Context, db DBTX, f ExportAuditFilter) ([]ExportAudit, error) {
 	rows, err := db.Query(ctx, `SELECT id, created_at, site_id::text, actor, kind, range_from, range_to, bytes, result, signing, detail
-		FROM export_audit WHERE realm = $1 AND site_id = $2::uuid
-		  AND ($3 = '' OR actor = $3) AND ($4 = '' OR kind = $4)
-		  AND ($5 OR $4 = 'scheduled' OR kind <> 'scheduled')
-		ORDER BY created_at DESC, id DESC LIMIT $6 OFFSET $7`, f.Realm, f.SiteID, f.Actor, f.Kind, f.IncludeSystem, f.Limit, f.Offset)
+		FROM export_audit WHERE site_id = $1::uuid
+		  AND ($2 = '' OR actor = $2 OR right(actor, length($2) + 1) = '/' || $2) AND ($3 = '' OR kind = $3)
+		  AND ($4 OR $3 = 'scheduled' OR kind <> 'scheduled')
+		ORDER BY created_at DESC, id DESC LIMIT $5 OFFSET $6`, f.SiteID, f.Actor, f.Kind, f.IncludeSystem, f.Limit, f.Offset)
 	if err != nil {
 		return nil, fmt.Errorf("ListExportAudit: %w", err)
 	}

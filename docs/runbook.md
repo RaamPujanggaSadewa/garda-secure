@@ -318,6 +318,16 @@ not start on either mistake.
 it is set. Users with site IDs keep exactly those. List them first (§7 step 0 has the
 `kcadm.sh` query) and check that no list spans two customers.
 
+**Vendor staff see every client** (D-104): `admin`, `supervisor` and `hr` of the vendor realm
+see the sites, guards, tablets, records, exports and (admins) the audit log of **every**
+realm, and get their pushes. This starts as soon as the release with D-104 runs with
+`VENDOR_REALM` set, so check who holds those roles there first. To narrow one person, set
+their `sites` attribute (*Users* in the web). A tablet is still only assigned to a site of
+its own realm, and users and tablet accounts are still managed inside each realm: keep a
+vendor `admin` account in every client's own realm (choice A).
+
+* **New clients live inside the vendor realm** (choice H): create them without `home_realm`.
+  Do not add a realm per new client; existing client realms stay as they are.
 * `GET /clients/preview?home_realm=<realm>` first, then `POST /clients`: a client with its
   own realm takes **all** of that realm's sites. Do not do this for a realm that holds two
   customers (the preview lists the distinct `client_id` texts).

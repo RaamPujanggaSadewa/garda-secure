@@ -62,7 +62,8 @@ func (h *Handler) reportScorecard(c *fiber.Ctx) error {
 	sites := []scorecardSite{}
 	for i := range visible {
 		s := &visible[i]
-		if !sameClient(s.ClientOrgID, site.ClientOrgID) {
+		// Sites without a client are added up per realm, as their targets are.
+		if !sameClient(s.ClientOrgID, site.ClientOrgID) || site.ClientOrgID == nil && realmOf(s) != realmOf(site) {
 			continue
 		}
 		cur, prev, err := collectBoth(ctx, h.DB, s, month, previous)

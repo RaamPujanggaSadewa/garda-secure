@@ -54,9 +54,9 @@ func ListGuards(ctx context.Context, db DBTX, scope model.Scope) ([]model.Guard,
 		SELECT `+guardSelect("g")+`
 		FROM guards g
 		WHERE EXISTS (SELECT 1 FROM sites s
-		  WHERE s.keycloak_realm = $1 AND (NOT $2 OR s.id = ANY($3::uuid[]))
+		  WHERE s.keycloak_realm IS NOT NULL AND ($4 OR s.keycloak_realm = $1) AND (NOT $2 OR s.id = ANY($3::uuid[]))
 		    AND (s.id = g.site_id OR EXISTS (SELECT 1 FROM guard_sites p WHERE p.guard_id = g.id AND p.site_id = s.id AND p.ended_at IS NULL)))
-		ORDER BY g.name`, scope.Realm, scope.Limited, scope.Sites)
+		ORDER BY g.name`, scope.Realm, scope.Limited, scope.Sites, scope.AllRealms)
 	if err != nil {
 		return nil, fmt.Errorf("ListGuards: %w", err)
 	}

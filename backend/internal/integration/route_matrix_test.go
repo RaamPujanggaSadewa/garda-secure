@@ -32,7 +32,7 @@ var unscopedRoutes = map[string][]string{
 	// The caller's own identity, tablet, browsers or Keycloak realm.
 	"own-data": {
 		"GET /api/v1/me",
-		"POST /api/v1/sites", // always created in the caller's realm
+		"POST /api/v1/sites", // the caller's realm; a vendor admin: the named client's (vendor_staff_test.go)
 		"POST /api/v1/device/register", "GET /api/v1/device/me", "GET /api/v1/device/roster",
 		"GET /api/v1/device/routes", "GET /api/v1/device/shifts", "GET /api/v1/device/status",
 		"GET /api/v1/device/sos", "POST /api/v1/device/telemetry",
