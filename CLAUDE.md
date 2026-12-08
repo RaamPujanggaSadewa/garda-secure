@@ -93,7 +93,8 @@ Infra (from `infra/`): `cp .env.example .env`, then
 
 ## Web conventions
 
-- **Read [web/DESIGN.md](web/DESIGN.md) before touching UI** (principles, UI kit, tokens).
+- **Read [web/DESIGN.md](web/DESIGN.md) before touching UI** (principles, UI kit, tokens);
+  for pages in the new Graphite brand also [web/GRAPHITE.md](web/GRAPHITE.md).
 - **Demo mode:** `npm run dev:demo` runs the app on sample data without backend or
   Keycloak (`src/demo/mockApi.ts`). Keep the mock in sync when you change the API.
 - API client base URL is `VITE_API_URL` and **already includes `/api/v1`**; call

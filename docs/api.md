@@ -485,7 +485,7 @@ Event types: `sos`, `sla_missed`, `absent`, `late_clock_in`, `incident_high`
 both fire for a high incident when both have rules), `defect_opened`, `monthly_recap` (sent from the 1st at 07:00 site time; if the
 worker was down it catches up until the 5th; e-mail gets an HTML table,
 WhatsApp a plain-text summary, both per guard-day as in `/reports/attendance/monthly`
-with a site total, in the site's language (`id`/`en`), without employee ID numbers (every site, D-108); both include the site's patrol schedule
+with a site total, in the site's language (`id`/`en`), without employee ID numbers (every site, D-109); both include the site's patrol schedule
 compliance when it has scheduled patrols; both start with that site's scorecard of the month against
 the month before and the client's targets, `/reports/scorecard`, when there is anything to show), `patrol_not_started` (a scheduled
 patrol was not started within its grace period — see *Patrol schedules*),

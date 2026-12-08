@@ -19,6 +19,7 @@ export function Avatar({
   return (
     <span
       aria-hidden="true"
+      data-avatar=""
       className={`inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold ring-1 ${
         className ?? avatarSizes[size]
       } ${muted ? 'bg-gray-100 text-gray-500 ring-gray-200' : avatarTone(name)}`}

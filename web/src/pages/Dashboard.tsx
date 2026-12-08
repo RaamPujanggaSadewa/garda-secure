@@ -1,12 +1,11 @@
 import { lazy, Suspense, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   ArrowRight,
   CalendarX2,
   CheckCircle2,
   ClipboardCheck,
-  Clock4,
   ListChecks,
   ShieldAlert,
   Tablet,
@@ -16,14 +15,17 @@ import {
 } from 'lucide-react'
 import { RequireSite } from '../components/RequireSite'
 import { PushNudge } from '../components/PushNudge'
+import { ActionStrip } from '../components/ui/ActionStrip'
 import { Card, ErrorState } from '../components/ui/States'
 import { Badge, Dot, SeverityBadge, StatusBadge } from '../components/ui/Badge'
 import { buttonClass, type Tone } from '../components/ui/styles'
+import { SegmentedBar } from './patrol/kit'
+import { isGraphiteRoute } from '../lib/graphite'
 import { apiGet } from '../api/client'
 import { useAuth } from '../hooks/useAuth'
 import { useSetupProgress } from '../hooks/useSetupProgress'
 import { incidentTypeLabel, useI18n, type Key } from '../i18n/context'
-import { addDays, formatDay, formatTime, localTimeOf, todayIn } from '../lib/time'
+import { addDays, formatDay, formatTime, todayIn } from '../lib/time'
 import type { ComplianceReport, DailyAttendance, DashboardSummary, Device, Incident, LivePatrol, Site } from '../types'
 
 // recharts is ~100 KB gzip: keep it out of the landing chunk (WEB-9).
@@ -31,37 +33,28 @@ const WeeklyChart = lazy(() => import('./dashboard/WeeklyChart'))
 
 // ── small building blocks ────────────────────────────────────────────────────
 
-function greetingKey(tz: string): Key {
-  const h = Number(localTimeOf(new Date(), tz).slice(0, 2))
-  if (h < 11) return 'today.morning'
-  if (h < 15) return 'today.afternoon'
-  if (h < 18) return 'today.evening'
-  return 'today.night'
-}
-
 interface KpiProps {
   label: string
   value: string | number
-  sub: string
   to?: string
   progress?: number
 }
 
 /** One total: label, big mono number, a hairline progress bar when it is a ratio. Cells share dividers. */
-function Kpi({ label, value, sub, to, progress }: KpiProps) {
+function Kpi({ label, value, to, progress }: KpiProps) {
+  const graphite = isGraphiteRoute(useLocation().pathname)
   const body = (
-    <div className="group flex h-full flex-col p-4 sm:p-5">
+    <div className="group flex h-full flex-col px-4 py-3.5 sm:px-5">
       <p className="flex items-center justify-between text-sm font-medium text-gray-600">
         {label}
         {to && <ArrowRight className="h-4 w-4 text-gray-400 transition-colors group-hover:text-gray-700" strokeWidth={1.5} aria-hidden="true" />}
       </p>
-      <p className="num mt-2 text-3xl font-medium text-gray-900">{value}</p>
+      <p className="num mt-1 text-3xl font-medium text-gray-900">{value}</p>
       {progress !== undefined && (
         <div className="mt-3 h-1 overflow-hidden rounded-sm bg-gray-200">
-          <div className="h-full bg-ok transition-[width] duration-700" style={{ width: `${Math.min(100, progress)}%` }} />
+          <div className={`h-full transition-[width] duration-700 ${graphite ? 'bg-gray-900' : 'bg-ok'}`} style={{ width: `${Math.min(100, progress)}%` }} />
         </div>
       )}
-      <p className="mt-2 hidden text-xs text-gray-500 sm:block">{sub}</p>
     </div>
   )
   return to ? (
@@ -99,35 +92,31 @@ function SetupCallout() {
   const s = useSetupProgress()
   if (!s.enabled || s.isLoading || s.complete || !s.next) return null
   const NextIcon = s.next.icon
+  // One compact line. The next step is the button itself; the full checklist
+  // stays in the sidebar card and /setup.
   return (
-    // Phones: icon + text on top, the two actions in their own row below
-    // (the text used to be squeezed into narrow columns next to the button).
-    <div
-      className="mb-6 flex flex-col gap-4 rounded-xl border border-gray-200 bg-surface p-4 sm:flex-row sm:items-center sm:pr-5"
-    >
-      <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
-        <ListChecks className="h-6 w-6 shrink-0 text-gray-900" strokeWidth={1.5} aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-semibold text-gray-900">{t('setup.cardTitle', { site: s.site?.name ?? '' })}</p>
-          <p className="mt-0.5 text-sm text-gray-600">
-            <NextIcon className="-mt-0.5 mr-1.5 inline-block h-4 w-4 align-middle text-primary-500" aria-hidden="true" />
-            {t('setup.cardBody', { step: t(s.next.title) })}{' '}
-            <span className="whitespace-nowrap text-gray-500">· {t('setup.progress', { done: s.done, total: s.total })}</span>
-          </p>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-        <Link to={s.next.to} className={buttonClass('primary', 'md', 'flex-1 sm:flex-none')}>
+    <ActionStrip
+      icon={ListChecks}
+      title={
+        <>
+          {t('setup.cardTitle', { site: s.site?.name ?? '' })}{' '}
+          <span className="num whitespace-nowrap font-normal text-gray-500">
+            {s.done}/{s.total}
+          </span>
+        </>
+      }
+      action={
+        <Link to={s.next.to} className={buttonClass('secondary', 'sm', 'self-start sm:self-auto')}>
+          <NextIcon className="h-3.5 w-3.5" aria-hidden="true" />
           {t(s.next.cta)}
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
-        <Link to="/setup" className={buttonClass('ghost', 'md')}>
-          {t('nav.setup')}
-        </Link>
-      </div>
-    </div>
+      }
+    />
   )
 }
+
+/** Buttons in one column of a list share one width, so they line up whatever the label. */
+const ROW_ACTION = 'w-24 shrink-0 justify-center'
 
 // ── the page ─────────────────────────────────────────────────────────────────
 
@@ -227,7 +216,6 @@ function Today({ site }: { site: Site }) {
     actions.push({ id: 'devices', tone: 'blue', icon: Tablet, title: t('today.act.device', { n: pendingDevices }), to: '/settings?tab=devices', cta: t('today.act.approve') })
   }
 
-  const highOpen = (s?.incidents_by_severity?.high ?? 0) + (s?.incidents_by_severity?.critical ?? 0)
   const weekly = (s?.weekly_attendance ?? []).map((d) => ({ ...d, label: formatDay(d.date, lang, false).replace(/ \d{4}$/, '') }))
   // Text alternative of the chart for screen readers.
   const weeklySummary = weekly.map((d) => `${d.label} ${d.present}/${d.late}/${d.absent}`).join(', ')
@@ -239,13 +227,12 @@ function Today({ site }: { site: Site }) {
 
   return (
     <>
-      {/* Header */}
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900 sm:text-[28px]">{t(greetingKey(tz))}</h1>
-          <p className="mt-1 text-sm text-gray-500">{t('today.subtitle', { site: site.name, date: formatDay(today, lang) })}</p>
-        </div>
-        <span className="inline-flex items-center gap-2 rounded-md bg-surface px-3 py-1.5 text-xs font-medium text-gray-600 ring-1 ring-gray-200">
+      {/* Header: one line. The site is in the picker above, so only the date. */}
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
+          {t('nav.today')} <span className="ml-1 text-sm font-normal tracking-normal text-gray-500">{formatDay(today, lang)}</span>
+        </h1>
+        <span className="inline-flex items-center gap-2 text-xs font-medium text-gray-600">
           <Dot tone="green" pulse />
           {t('today.live')}
         </span>
@@ -255,7 +242,7 @@ function Today({ site }: { site: Site }) {
       <PushNudge />
 
       {/* Needs attention: first, before any total */}
-      <Card className="mb-6" title={t(canAct ? 'today.needsAction' : 'today.highlights')} flush>
+      <Card className="mb-4 mt-4" title={t(canAct ? 'today.needsAction' : 'today.highlights')} flush>
         {actions.length === 0 ? (
           <div className="flex items-center gap-3 px-5 py-6 text-sm text-gray-600">
             <CheckCircle2 className="h-5 w-5 text-ok" strokeWidth={1.5} aria-hidden="true" />
@@ -264,13 +251,13 @@ function Today({ site }: { site: Site }) {
         ) : (
           <ul className="divide-y divide-gray-100">
             {actions.map((a) => (
-              <li key={a.id} className="flex items-center gap-4 px-5 py-3.5">
-                <a.icon className={`h-5 w-5 shrink-0 ${actionInk[a.tone]}`} strokeWidth={1.5} aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-gray-900">{a.title}</p>
-                  {a.hint && <p className="text-xs text-gray-500">{a.hint}</p>}
-                </div>
-                <Link to={a.to} className={buttonClass('secondary', 'sm')}>
+              <li key={a.id} className="flex items-center gap-3 px-5 py-2.5">
+                <a.icon className={`h-4 w-4 shrink-0 ${actionInk[a.tone]}`} strokeWidth={1.5} aria-hidden="true" />
+                <p className="min-w-0 flex-1 truncate text-sm text-gray-900">
+                  <span className="font-medium">{a.title}</span>
+                  {a.hint && <span className="text-gray-500"> · {a.hint}</span>}
+                </p>
+                <Link to={a.to} className={buttonClass('secondary', 'sm', ROW_ACTION)}>
                   {a.cta}
                 </Link>
               </li>
@@ -283,37 +270,35 @@ function Today({ site }: { site: Site }) {
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-surface" role="group" aria-label={t('today.totals')}>
         <div className={`-mb-px -mr-px grid grid-cols-2 [&>*]:border-b [&>*]:border-r [&>*]:border-gray-200 ${kpiCount >= 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
           {loadingTop ? (
-            Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-[116px] animate-pulse bg-gray-100/60" />)
+            Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-[92px] animate-pulse bg-gray-100/60" />)
           ) : (
             <>
               <Kpi
                 label={t('today.kpi.attendance')}
                 value={s.shifts_today ? `${s.attended_today}/${s.shifts_today}` : '—'}
-                sub={t('today.kpi.attendanceSub', { a: s.attended_today, n: s.shifts_today })}
                 to="/attendance"
                 progress={s.shifts_today ? (s.attended_today / s.shifts_today) * 100 : 0}
               />
               {can('viewPatrol') && (
-                <Kpi label={t('today.kpi.patrols')} value={s.active_patrols} sub={t('today.kpi.patrolsSub')} to="/patrol" />
+                <Kpi label={t('today.kpi.patrols')} value={s.active_patrols} to="/patrol" />
               )}
               {can('viewIncidents') && (
                 <Kpi
                   label={t('today.kpi.incidents')}
                   value={s.open_incidents}
-                  sub={t('today.kpi.incidentsSub', { n: highOpen })}
                   to="/incidents"
                 />
               )}
               {can('viewDefects') && (
-                <Kpi label={t('today.kpi.defects')} value={s.open_defects} sub={t('today.kpi.defectsSub')} to="/incidents?tab=defects" />
+                <Kpi label={t('today.kpi.defects')} value={s.open_defects} to="/incidents?tab=defects" />
               )}
             </>
           )}
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <div className="space-y-6 xl:col-span-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className="space-y-4 xl:col-span-2">
           {/* Live patrols */}
           {can('viewPatrol') && (
             <Card
@@ -332,31 +317,21 @@ function Today({ site }: { site: Site }) {
                     const next = p.progress.next_index !== undefined ? p.progress.checkpoints[p.progress.next_index] : undefined
                     const overdue = p.progress.checkpoints.some((c) => c.status === 'overdue')
                     return (
-                      <div key={p.progress.session.id} className="rounded-xl border border-gray-200/80 p-4">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-gray-900">{p.guard_name}</p>
-                            <p className="truncate text-xs text-gray-500">
-                              {p.progress.route_name} · {formatTime(p.progress.session.started_at, tz)}
-                            </p>
-                          </div>
-                          {overdue ? <StatusBadge status="overdue" /> : <Badge tone="blue" dot>{t('status.in_progress')}</Badge>}
+                      <div key={p.progress.session.id} className="rounded-xl border border-gray-200/80 px-4 py-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="min-w-0 truncate text-sm">
+                            <span className="font-medium text-gray-900">{p.guard_name}</span>
+                            <span className="text-gray-500"> · {p.progress.route_name}</span>
+                          </p>
+                          {overdue && <StatusBadge status="overdue" />}
                         </div>
-                        <div className="mt-3 flex items-center gap-1" aria-label={t('today.checkpoints', { a: p.progress.scanned, n: p.progress.total })}>
-                          {p.progress.checkpoints.map((c) => (
-                            <span
-                              key={c.id}
-                              title={c.name}
-                              className={`h-1.5 flex-1 rounded-full ${
-                                c.status === 'on_time' ? 'bg-ok' : c.status === 'late' ? 'bg-warn' : c.status === 'overdue' ? 'bg-overdue' : 'bg-gray-200'
-                              }`}
-                            />
-                          ))}
+                        <div className="mt-2.5">
+                          <SegmentedBar checkpoints={p.progress.checkpoints} label={t('today.checkpoints', { a: p.progress.scanned, n: p.progress.total })} />
                         </div>
-                        <div className="mt-2 flex items-center justify-between text-xs text-gray-500">
-                          <span>{t('today.checkpoints', { a: p.progress.scanned, n: p.progress.total })}</span>
-                          {next && <span className="truncate pl-2">{t('today.next', { cp: next.name })}</span>}
-                        </div>
+                        <p className="mt-2 truncate text-xs text-gray-500">
+                          <span className="num text-gray-700">{p.progress.scanned}/{p.progress.total}</span>
+                          {next && <> · {t('today.next', { cp: next.name })}</>}
+                        </p>
                       </div>
                     )
                   })}
@@ -384,25 +359,11 @@ function Today({ site }: { site: Site }) {
             ) : (
               <ul className="divide-y divide-gray-100">
                 {onDuty.map((r) => (
-                  <li key={r.shift_id} className="flex items-center gap-3 px-5 py-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-600">
-                      {r.guard_name
-                        .split(' ')
-                        .slice(0, 2)
-                        .map((x) => x[0])
-                        .join('')}
+                  <li key={r.shift_id} className="flex items-center gap-3 px-5 py-2.5">
+                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">{r.guard_name}</p>
+                    <span className="num shrink-0 text-xs text-gray-500" title={t('today.shift', { start: formatTime(r.shift_start, tz), end: formatTime(r.shift_end, tz) })}>
+                      {r.clock_in_at ? formatTime(r.clock_in_at, tz) : `${formatTime(r.shift_start, tz)}–${formatTime(r.shift_end, tz)}`}
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-gray-900">{r.guard_name}</p>
-                      {/* Each fact stays whole; at 360 px the clock-in time drops to its own line. */}
-                      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-500">
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                          <Clock4 className="h-3 w-3" aria-hidden="true" />
-                          {t('today.shift', { start: formatTime(r.shift_start, tz), end: formatTime(r.shift_end, tz) })}
-                        </span>
-                        {r.clock_in_at && <span className="whitespace-nowrap text-gray-600">{t('today.clockedInAt', { time: formatTime(r.clock_in_at, tz) }).replace(/^·\s*/, '')}</span>}
-                      </p>
-                    </div>
                     {r.status === 'pending' ? <Badge tone="gray" dot>{t('today.notIn')}</Badge> : <StatusBadge status={r.status} />}
                   </li>
                 ))}
@@ -411,7 +372,7 @@ function Today({ site }: { site: Site }) {
           </Card>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-4">
           {can('viewIncidents') && (
             <Card
               title={t('today.recentIncidents')}
@@ -427,14 +388,12 @@ function Today({ site }: { site: Site }) {
               ) : (
                 <ul className="divide-y divide-gray-100">
                   {(incidents.data ?? []).slice(0, 5).map((i) => (
-                    <li key={i.id} className="px-5 py-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-sm font-medium text-gray-900">{incidentTypeLabel(lang, i.type)}</p>
-                        <SeverityBadge severity={i.severity} />
-                      </div>
-                      <p className="mt-0.5 truncate text-xs text-gray-500">
-                        {[i.location, i.guard_name, formatDay(i.occurred_at.slice(0, 10), lang, false)].filter(Boolean).join(' · ')}
+                    <li key={i.id} className="flex items-center gap-2 px-5 py-2.5">
+                      <p className="min-w-0 flex-1 truncate text-sm">
+                        <span className="font-medium text-gray-900">{incidentTypeLabel(lang, i.type)}</span>
+                        {i.location && <span className="text-gray-500"> · {i.location}</span>}
                       </p>
+                      <SeverityBadge severity={i.severity} />
                     </li>
                   ))}
                 </ul>
@@ -443,7 +402,7 @@ function Today({ site }: { site: Site }) {
           )}
 
           <Card title={t('today.weekly')}>
-            <div className="h-56" role="img" aria-label={`${t('today.weekly')}: ${weeklySummary}`}>
+            <div className="h-44" role="img" aria-label={`${t('today.weekly')}: ${weeklySummary}`}>
               <Suspense fallback={<div className="h-full w-full animate-pulse rounded-xl bg-gray-100" />}>
                 <WeeklyChart data={weekly} />
               </Suspense>
