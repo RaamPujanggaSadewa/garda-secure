@@ -224,6 +224,51 @@ jobs:
           docker compose exec -T backup-offsite /usr/local/bin/entrypoint.sh snapshots
           docker compose exec -T backup-offsite cat /status/securepatrol_offsite.prom | grep -q 'sp_offsite_backup_last_result 1'
 
+      - name: System status inputs — the API can read the off-site result and knows its tag (TAQ-37)
+        run: |
+          docker compose exec -T api cat /status/offsite/securepatrol_offsite.prom | grep -qx 'sp_offsite_backup_last_result 1'
+          docker compose exec -T api printenv APP_VERSION | grep -qx dev
+
+      - name: Restore drill — worker dumps, off-site copy, restore into a throwaway PostgreSQL (TAQ-37)
+        run: |
+          envv() { grep "^$1=" .env | head -1 | cut -d= -f2-; }
+          q() { docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$(envv POSTGRES_USER)" -d "$(envv POSTGRES_DB)" -At -c "$1"; }
+          key="postgres/securepatrol-$(date -u +%Y%m%d-%H%M%S).dump"
+          q "insert into backups (object_key, trigger) values ('$key', 'manual')"
+          for _ in $(seq 1 36); do
+            status=$(q "select status from backups where object_key = '$key'")
+            [ "$status" = succeeded ] && break
+            [ "$status" != failed ] || { q "select error from backups where object_key = '$key'" >&2; exit 1; }
+            sleep 5
+          done
+          [ "$status" = succeeded ]
+          docker compose exec -T backup-offsite /usr/local/bin/entrypoint.sh run
+          make restore-drill | tee /tmp/drill.log
+          grep -q "restore drill passed" /tmp/drill.log
+          [ -z "$(docker ps -a -q --filter name=sp-restore-drill)" ]
+
+      - name: Full restore drill, step 3 — restic on a read-only repository (runbook §5)
+        run: |
+          export RESTIC_PASSWORD="$(grep '^OFFSITE_RESTIC_PASSWORD=' .env | cut -d= -f2-)"
+          echo "::add-mask::$RESTIC_PASSWORD"
+          # For the log: whether restic needs --no-lock on a read-only repository.
+          docker run --rm -e RESTIC_PASSWORD -v "$RUNNER_TEMP/offsite:/repo:ro" -v "$RUNNER_TEMP/dr0:/restore" \
+            restic/restic:0.19.1 -r /repo restore latest --target /restore || echo "without --no-lock: failed"
+          docker run --rm -e RESTIC_PASSWORD -v "$RUNNER_TEMP/offsite:/repo:ro" -v "$RUNNER_TEMP/dr:/restore" \
+            restic/restic:0.19.1 -r /repo --no-lock restore latest --target /restore
+          sudo test -f "$RUNNER_TEMP/dr/cache/staging/config/infra.env"
+
+      - name: Full restore drill, signer key — the offline copy restores the same fingerprint (runbook §5)
+        run: |
+          copy=$(mktemp)
+          docker compose run --rm --no-deps -T --entrypoint cat signer /keys/signer.key > "$copy"
+          fp=$(docker compose run --rm --no-deps -T signer pubkey)
+          docker compose run --rm --no-deps -T -v sp-ci-keys:/keys --entrypoint sh signer \
+            -c 'umask 277 && cat > /keys/signer.key' < "$copy"
+          [ "$(docker compose run --rm --no-deps -T -v sp-ci-keys:/keys signer pubkey)" = "$fp" ]
+          docker volume rm sp-ci-keys
+          rm -f "$copy"
+
       - name: Keycloak rollback path — restore its dump into an emptied schema (RESTORE_FRESH)
         run: |
           RESTORE_FRESH=1 RESTORE_CONFIRM=keycloak sh scripts/restore-db.sh keycloak backups/*-ci/keycloak.dump

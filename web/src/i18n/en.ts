@@ -3,6 +3,7 @@ import { peopleEn } from './people.en'
 import { opsEn } from './ops.en'
 import { adminEn } from './admin.en'
 import { platformEn } from './platform.en'
+import { systemEn } from './system.en'
 import { flagsEn } from './flags.en'
 import { proofpackEn } from './proofpack.en'
 import { exportsEn } from './exports.en'
@@ -443,6 +444,7 @@ export const en = {
   ...opsEn,
   ...adminEn,
   ...platformEn,
+  ...systemEn,
   ...flagsEn,
   ...proofpackEn,
   ...exportsEn,

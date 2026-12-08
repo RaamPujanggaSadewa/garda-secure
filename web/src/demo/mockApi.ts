@@ -872,6 +872,27 @@ on('POST', '/flags/review', ({ body }) => {
   return find()
 })
 
+on('GET', '/system/status', () => {
+  requirePlatform()
+  const done = [...w.backups].filter((b) => b.finished_at).sort((a, b) => b.finished_at!.localeCompare(a.finished_at!))
+  const ok = done.find((b) => b.status === 'succeeded')
+  const failed = done[0]?.status === 'failed'
+  const age = (ms: number) => iso(new Date(Date.now() - ms))
+  const hour = 3_600_000
+  return {
+    version: { running: 'v1.3.0' },
+    update: { state: 'available', latest: 'v1.4.0', checked_at: age(hour) },
+    backup: {
+      state: failed ? 'failed' : !ok ? 'none' : Date.now() - Date.parse(ok.finished_at!) > 26 * hour ? 'stale' : 'ok',
+      last_success_at: ok?.finished_at,
+      size_bytes: ok?.size_bytes,
+      includes_login_db: !!ok,
+      last_failure_at: failed ? done[0].finished_at : undefined,
+    },
+    offsite: { state: 'ok', last_success_at: age(9 * hour), check_state: 'unknown' },
+  }
+})
+
 on('GET', '/backups', () => (requirePlatform(), [...w.backups].sort((a, b) => b.created_at.localeCompare(a.created_at))))
 on('POST', '/backups', () => {
   requirePlatform()

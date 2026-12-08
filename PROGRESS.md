@@ -10,7 +10,6 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | Task | Agent | Since | Notes |
 |---|---|---|---|
 | TAQ-35: one-command installer (`install.sh`) and its CI proof | `mikbalt/taq-35-installer` | 2026-12-08 | PR #107 ready for review (D-096); owner choices (domain, licence, support scope, images) listed there; no migration |
-| TAQ-37 part 1: operator status view (version, update, backups, off-site), restore drill, design for web-triggered update/restore | `mokhataq/taq-37-ops-status` | 2026-12-08 | no migration |
 
 ## Migration numbers
 
@@ -93,6 +92,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| TAQ-37 part 1: operator status view (platform-admin), `make restore-drill`, full-drill fixes, design for web-triggered update/restore (owner choice open); no migration (D-097). Follow-ups: `offsite.sh` writes check result 0 before any check ran, so `OffsiteCheckFailed` can fire on a new install; public `/health` reports a fixed `1.0.0`; no release published yet | `mokhataq/taq-37-ops-status` | 2026-12-08 | this PR |
 | One access `Scope` for web callers (no behaviour change) and a route-matrix test; no migration (D-094, TAQ-25 design PR 1) | `mokhataq/taq-25-build` | 2026-12-08 | this PR |
 | Incident photos limited to the `incident` kind on write and read; `/audit` refused to site-limited users; no migration (D-092, TAQ-25 design PR 0) | `mokhataq/taq-25-build` | 2026-12-08 | this PR |
 | Web toolchain on Node 24 LTS: `ci-web.yml`, web builder image, `@types/node` (D-091, first upgrade of TAQ-40; React, Vite/Zod/Tailwind, Flutter, Redis, Grafana stay open) | `mikbalt/taq-40-node24` | 2026-12-08 | this PR |

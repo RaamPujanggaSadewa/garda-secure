@@ -11,6 +11,7 @@ import (
 	"github.com/securepatrol/backend/internal/fieldauth"
 	"github.com/securepatrol/backend/internal/livehub"
 	"github.com/securepatrol/backend/internal/middleware"
+	"github.com/securepatrol/backend/internal/sysstatus"
 )
 
 // MaxJSONBodyBytes caps every request body except photo uploads (BE-S5).
@@ -86,6 +87,7 @@ func ErrorHandler(log zerolog.Logger) fiber.ErrorHandler {
 func (h *Handler) Mount(app *fiber.App, v *middleware.Validator) {
 	h.limiter = middleware.NewLimiter(h.Redis, h.Log)
 	h.guardTokens, h.qr = FieldAuth(h.Cfg)
+	h.updates = &sysstatus.Checker{URL: h.Cfg.UpdateCheckURL}
 	if h.Live == nil {
 		h.Live = livehub.New()
 	}

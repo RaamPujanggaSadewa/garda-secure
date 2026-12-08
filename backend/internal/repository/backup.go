@@ -123,3 +123,32 @@ func GetBackupHealth(ctx context.Context, db DBTX) (BackupHealth, error) {
 	}
 	return h, nil
 }
+
+// BackupSummary is the dump part of GET /system/status.
+type BackupSummary struct {
+	State           string     `json:"state"` // set by the handler
+	LastSuccessAt   *time.Time `json:"last_success_at,omitempty"`
+	SizeBytes       *int64     `json:"size_bytes,omitempty"`
+	IncludesLoginDB bool       `json:"includes_login_db"`
+	LastFailureAt   *time.Time `json:"last_failure_at,omitempty"` // only while the newest finished run is a failure
+	LastRun         string     `json:"-"`                         // status of the newest finished run
+}
+
+// GetBackupSummary returns the newest successful dump and how the newest
+// finished run ended.
+func GetBackupSummary(ctx context.Context, db DBTX) (BackupSummary, error) {
+	var s BackupSummary
+	err := db.QueryRow(ctx, `
+		SELECT ok.finished_at, ok.size_bytes, ok.keycloak_object_key IS NOT NULL,
+		       CASE WHEN last.status = 'failed' THEN last.finished_at END, COALESCE(last.status, '')
+		FROM (SELECT 1) one
+		LEFT JOIN LATERAL (SELECT finished_at, size_bytes, keycloak_object_key FROM backups
+		                   WHERE status = 'succeeded' ORDER BY finished_at DESC LIMIT 1) ok ON true
+		LEFT JOIN LATERAL (SELECT status, finished_at FROM backups
+		                   WHERE status IN ('succeeded', 'failed') ORDER BY finished_at DESC LIMIT 1) last ON true`).
+		Scan(&s.LastSuccessAt, &s.SizeBytes, &s.IncludesLoginDB, &s.LastFailureAt, &s.LastRun)
+	if err != nil {
+		return s, fmt.Errorf("GetBackupSummary: %w", err)
+	}
+	return s, nil
+}

@@ -25,6 +25,7 @@ import (
 	"github.com/securepatrol/backend/internal/settings"
 	"github.com/securepatrol/backend/internal/signer"
 	"github.com/securepatrol/backend/internal/storage"
+	"github.com/securepatrol/backend/internal/sysstatus"
 )
 
 // Handler holds the dependencies shared by all endpoints.
@@ -46,6 +47,7 @@ type Handler struct {
 	limiter     *middleware.Limiter    // set by Mount
 	guardTokens *fieldauth.GuardTokens // set by Mount (D-035)
 	qr          *fieldauth.QRSigner    // set by Mount (D-035)
+	updates     *sysstatus.Checker     // set by Mount (TAQ-37)
 }
 
 // Role groups used in route registration.
@@ -230,6 +232,9 @@ func (h *Handler) Register(api fiber.Router) {
 	bk := api.Group("/backups", platform)
 	bk.Get("/", h.listBackups)
 	bk.Post("/", h.createBackup)
+
+	// Version and backup status of the whole install (TAQ-37).
+	api.Get("/system/status", platform, h.systemStatus)
 
 	api.Get("/audit", web(rolesAdmin...), h.listAudit)
 
