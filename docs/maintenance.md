@@ -52,7 +52,8 @@ selalu sebelum tanggal *end of life*-nya:
 | Node (build web) | 24 LTS | LTS berikutnya | Node 24 habis dukungan April 2028. Samakan `ci-web.yml`, `web/Dockerfile`, dan `@types/node` (D-091) |
 | React | 19 | major berikutnya | `overrides` di `web/package.json` menyamakan `react-is` milik recharts dengan React (D-093) |
 | Recharts (grafik beranda) | 2.15 | 3 | Seri 2.x tidak lagi dirawat; ada perubahan API |
-| Vite / Zod / Tailwind | 7 / 3 / 3 | 8 / 4 / 4 | Tailwind 4 juga menghapus temuan `npm audit` di tools build |
+| Vite | 8 | major berikutnya | CI memeriksa hasil build dengan `web/scripts/check-build.mjs`; browser minimum diatur di `build.target` (D-095) |
+| Zod / Tailwind | 3 / 3 | 4 / 4 | Tailwind 4 juga menghapus temuan `npm audit` di tools build |
 | Flutter (tablet) | 3.47 | rilis stabil berikutnya, ±2× setahun | Samakan `FLUTTER_VERSION` di `ci-mobile.yml` dengan versi di laptop developer (`flutter --version`) |
 | Push tablet (FCM) | registration token | Firebase Installation ID (`register()`) | API lama ditandai usang di firebase_messaging 17; ubah backend + aplikasi bersamaan (D-058) |
 | Redis | 7 | 8 | Uji worker notifikasi |
