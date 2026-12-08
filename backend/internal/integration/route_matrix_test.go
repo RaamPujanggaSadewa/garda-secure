@@ -54,6 +54,7 @@ var unscopedRoutes = map[string][]string{
 	"vendor": {
 		"GET /api/v1/clients", "GET /api/v1/clients/preview", "POST /api/v1/clients",
 		"PUT /api/v1/clients/:id", "PUT /api/v1/sites/:id/client",
+		"PATCH /api/v1/clients/:id/deactivate", "PATCH /api/v1/clients/:id/activate",
 	},
 	// Install-wide, platform-admin only.
 	"platform": {

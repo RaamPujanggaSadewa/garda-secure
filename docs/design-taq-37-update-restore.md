@@ -1,7 +1,7 @@
 # TAQ-37 design: starting an update or a restore from the web
 
 Status: **proposed**; nothing here is built. The choice is the owner's. Written against `init` at `a07317b`.
-Built already (D-098): the read-only *Settings → System status* page and the restore drills (runbook §5).
+Built already (D-099): the read-only *Settings → System status* page and the restore drills (runbook §5).
 
 ## 1. Today
 

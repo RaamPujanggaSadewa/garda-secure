@@ -42,12 +42,13 @@ func rolesArg(roles []string) []string {
 // UpsertPushUser creates or refreshes a user's audience snapshot.
 func UpsertPushUser(ctx context.Context, db DBTX, u model.PushUser) error {
 	_, err := db.Exec(ctx, `
-		INSERT INTO push_users (keycloak_realm, keycloak_user_id, username, roles, sites)
-		VALUES ($1, $2, $3, $4, $5::uuid[])
+		INSERT INTO push_users (keycloak_realm, keycloak_user_id, username, roles, sites, client_org_id, all_client_sites)
+		VALUES ($1, $2, $3, $4, $5::uuid[], $6, $7)
 		ON CONFLICT (keycloak_realm, keycloak_user_id) DO UPDATE
 		  SET username = EXCLUDED.username, roles = EXCLUDED.roles, sites = EXCLUDED.sites,
+		      client_org_id = EXCLUDED.client_org_id, all_client_sites = EXCLUDED.all_client_sites,
 		      seen_at = now(), updated_at = now()`,
-		u.Realm, u.UserID, u.Username, rolesArg(u.Roles), sitesArg(u.Sites))
+		u.Realm, u.UserID, u.Username, rolesArg(u.Roles), sitesArg(u.Sites), u.ClientOrgID, u.AllClientSites)
 	if err != nil {
 		return fmt.Errorf("UpsertPushUser: %w", err)
 	}
@@ -59,21 +60,23 @@ func UpsertPushUser(ctx context.Context, db DBTX, u model.PushUser) error {
 func RefreshPushUser(ctx context.Context, db DBTX, u model.PushUser) error {
 	_, err := db.Exec(ctx, `
 		UPDATE push_users
-		SET username = $3, roles = $4, sites = $5::uuid[], seen_at = now(), updated_at = now()
+		SET username = $3, roles = $4, sites = $5::uuid[], client_org_id = $6, all_client_sites = $7,
+		    seen_at = now(), updated_at = now()
 		WHERE keycloak_realm = $1 AND keycloak_user_id = $2`,
-		u.Realm, u.UserID, u.Username, rolesArg(u.Roles), sitesArg(u.Sites))
+		u.Realm, u.UserID, u.Username, rolesArg(u.Roles), sitesArg(u.Sites), u.ClientOrgID, u.AllClientSites)
 	if err != nil {
 		return fmt.Errorf("RefreshPushUser: %w", err)
 	}
 	return nil
 }
 
-// SetPushUserAudience replaces roles and sites of an existing snapshot after
-// an admin changed the user (without touching seen_at).
-func SetPushUserAudience(ctx context.Context, db DBTX, realm, userID string, roles, sites []string) error {
+// SetPushUserAudience replaces the audience of an existing snapshot after an
+// admin changed the user (without touching seen_at or the user name).
+func SetPushUserAudience(ctx context.Context, db DBTX, u model.PushUser) error {
 	_, err := db.Exec(ctx, `
-		UPDATE push_users SET roles = $3, sites = $4::uuid[], updated_at = now()
-		WHERE keycloak_realm = $1 AND keycloak_user_id = $2`, realm, userID, rolesArg(roles), sitesArg(sites))
+		UPDATE push_users SET roles = $3, sites = $4::uuid[], client_org_id = $5, all_client_sites = $6, updated_at = now()
+		WHERE keycloak_realm = $1 AND keycloak_user_id = $2`,
+		u.Realm, u.UserID, rolesArg(u.Roles), sitesArg(u.Sites), u.ClientOrgID, u.AllClientSites)
 	if err != nil {
 		return fmt.Errorf("SetPushUserAudience: %w", err)
 	}
@@ -274,20 +277,36 @@ type PushTarget struct {
 
 // ListPushTargets returns the subscriptions of a realm's users who hold one
 // of roles and were seen after seenAfter (fresh snapshots only).
-func ListPushTargets(ctx context.Context, db DBTX, realm string, roles []string, seenAfter time.Time) ([]PushTarget, error) {
+func ListPushTargets(ctx context.Context, db DBTX, realm, vendorRealm string, siteID *string, roles []string, seenAfter time.Time) ([]PushTarget, error) {
+	// The CASE is the access table of TAQ-25 for one site, applied when sending,
+	// so a snapshot older than a change of the client data cannot leak: client
+	// users, staff, readers of the vendor realm, readers of any other realm.
 	rows, err := db.Query(ctx, `
-		SELECT s.id, u.keycloak_user_id, u.roles, u.sites::text[], u.prefs
+		SELECT s.id, u.keycloak_user_id, u.roles, u.prefs
 		FROM push_subscriptions s
 		JOIN push_users u ON u.keycloak_realm = s.keycloak_realm AND u.keycloak_user_id = s.keycloak_user_id
+		LEFT JOIN sites st ON st.id = $4
 		WHERE s.keycloak_realm = $1 AND u.roles && $2::text[] AND u.seen_at > $3
-		ORDER BY s.created_at, s.id`, realm, rolesArg(roles), seenAfter)
+		  AND ($4::uuid IS NULL OR CASE
+		    WHEN u.client_org_id IS NOT NULL THEN
+		      st.client_org_id = u.client_org_id
+		      AND EXISTS (SELECT 1 FROM client_orgs c WHERE c.id = u.client_org_id AND c.active)
+		      AND (u.all_client_sites OR $4 = ANY(u.sites))
+		    WHEN u.roles && '{admin,supervisor,hr}'::text[] THEN u.sites IS NULL OR $4 = ANY(u.sites)
+		    WHEN $1 = $5 AND NOT EXISTS (SELECT 1 FROM client_orgs c WHERE c.home_realm = $5) THEN $4 = ANY(u.sites)
+		    ELSE (u.sites IS NULL OR $4 = ANY(u.sites))
+		      AND NOT EXISTS (SELECT 1 FROM client_orgs c WHERE c.home_realm = $1 AND NOT c.active)
+		      AND (st.client_org_id IS NULL
+		           OR st.client_org_id = (SELECT c.id FROM client_orgs c WHERE c.home_realm = $1))
+		  END)
+		ORDER BY s.created_at, s.id`, realm, rolesArg(roles), seenAfter, siteID, vendorRealm)
 	if err != nil {
 		return nil, fmt.Errorf("ListPushTargets: %w", err)
 	}
 	return collect(rows, func(r pgx.Rows) (PushTarget, error) {
 		var t PushTarget
 		var raw []byte
-		err := r.Scan(&t.SubscriptionID, &t.UserID, &t.Roles, &t.Sites, &raw)
+		err := r.Scan(&t.SubscriptionID, &t.UserID, &t.Roles, &raw)
 		t.Prefs = decodePrefs(raw)
 		return t, err
 	})

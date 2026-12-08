@@ -159,6 +159,7 @@ func main() {
 		logger.Error().Err(err).Msg("FCM disabled: FCM_CREDENTIALS_FILE is not a valid service-account key")
 	}
 	notifier.UsePush(pushSvc, cfg.Push.AudienceMaxAge)
+	notifier.UseVendorRealm(cfg.VendorRealm)
 	logger.Info().Bool("webpush", pushSvc.WebEnabled()).Bool("fcm", pushSvc.FCMEnabled()).Msg("push notifications")
 
 	go jobs.WatchTenancy(ctx, pool, cfg, logger)

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -36,6 +37,97 @@ func VendorRealm(ctx context.Context, db DBTX, configured string) (string, error
 		return "", nil
 	}
 	return configured, nil
+}
+
+// ClientSiteIDs are the sites of an active client in a realm. belongs says the
+// client is that realm's: it has a site there, the realm is its own, or it has
+// none and the realm is the vendor's. Both are empty for an unknown or inactive
+// client.
+func ClientSiteIDs(ctx context.Context, db DBTX, clientID, realm, vendorRealm string) (ids []string, belongs bool, err error) {
+	err = db.QueryRow(ctx, `
+		SELECT coalesce(array_agg(s.id::text) FILTER (WHERE s.id IS NOT NULL), '{}'),
+		       coalesce(bool_or(s.id IS NOT NULL OR c.home_realm = $2 OR (c.home_realm IS NULL AND $2 = $3
+		           AND NOT EXISTS (SELECT 1 FROM client_orgs h WHERE h.home_realm = $2))), false)
+		FROM client_orgs c LEFT JOIN sites s ON s.client_org_id = c.id AND s.keycloak_realm = $2
+		WHERE c.id = $1 AND c.active`, clientID, realm, vendorRealm).Scan(&ids, &belongs)
+	if err != nil {
+		return nil, false, fmt.Errorf("ClientSiteIDs: %w", err)
+	}
+	return ids, belongs, nil
+}
+
+// RealmReaderSites is what a client-readonly user of a realm other than the
+// vendor's may see: the sites without a client or of the realm's own client.
+// filtered is false when that is every site of the realm; closed when the
+// realm's own client is inactive.
+func RealmReaderSites(ctx context.Context, db DBTX, realm string) (ids []string, filtered, closed bool, err error) {
+	err = db.QueryRow(ctx, `
+		WITH home AS (SELECT id, active FROM client_orgs WHERE home_realm = $1)
+		SELECT coalesce(array_agg(s.id::text) FILTER (WHERE s.client_org_id IS NULL OR s.client_org_id = (SELECT id FROM home)), '{}'),
+		       count(*) FILTER (WHERE s.client_org_id IS DISTINCT FROM (SELECT id FROM home) AND s.client_org_id IS NOT NULL) > 0,
+		       EXISTS (SELECT 1 FROM home WHERE NOT active)
+		FROM sites s WHERE s.keycloak_realm = $1`, realm).Scan(&ids, &filtered, &closed)
+	if err != nil {
+		return nil, false, false, fmt.Errorf("RealmReaderSites: %w", err)
+	}
+	return ids, filtered, closed, nil
+}
+
+// LockClient reads a client FOR SHARE, or FOR UPDATE to change its state, so a
+// site cannot be opened while the client is being deactivated.
+func LockClient(ctx context.Context, tx pgx.Tx, id string, forUpdate bool) (active bool, err error) {
+	lock := " FOR SHARE"
+	if forUpdate {
+		lock = " FOR UPDATE"
+	}
+	err = tx.QueryRow(ctx, `SELECT active FROM client_orgs WHERE id = $1`+lock, id).Scan(&active)
+	return active, mapNoRows(err)
+}
+
+// SiteClientInactive reports whether the site belongs to an inactive client. It
+// holds the client row FOR SHARE, so the answer stays until the transaction ends.
+func SiteClientInactive(ctx context.Context, tx pgx.Tx, siteID string) (bool, error) {
+	var active bool
+	err := tx.QueryRow(ctx, `SELECT c.active FROM sites s JOIN client_orgs c ON c.id = s.client_org_id
+		WHERE s.id = $1 FOR SHARE OF c`, siteID).Scan(&active)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil // no client
+	}
+	if err != nil {
+		return false, fmt.Errorf("SiteClientInactive: %w", err)
+	}
+	return !active, nil
+}
+
+// CountActiveClientSites counts the sites of a client that are not deactivated.
+func CountActiveClientSites(ctx context.Context, db DBTX, clientID string) (int, error) {
+	var n int
+	err := db.QueryRow(ctx, `SELECT count(*) FROM sites WHERE client_org_id = $1 AND active`, clientID).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("CountActiveClientSites: %w", err)
+	}
+	return n, nil
+}
+
+// CountClientWork counts the active tablets and future shifts at any site of a
+// client. A deactivated site can still hold both.
+func CountClientWork(ctx context.Context, db DBTX, clientID string) (devices, shifts int, err error) {
+	err = db.QueryRow(ctx, `SELECT
+		(SELECT count(*) FROM devices d JOIN sites s ON s.id = d.site_id WHERE s.client_org_id = $1 AND d.status = 'active'),
+		(SELECT count(*) FROM shifts h JOIN sites s ON s.id = h.site_id WHERE s.client_org_id = $1 AND h.start_time > now())`,
+		clientID).Scan(&devices, &shifts)
+	if err != nil {
+		return 0, 0, fmt.Errorf("CountClientWork: %w", err)
+	}
+	return devices, shifts, nil
+}
+
+// SetClientActive activates or deactivates a client.
+func SetClientActive(ctx context.Context, db DBTX, id string, active bool) error {
+	if _, err := db.Exec(ctx, `UPDATE client_orgs SET active = $2 WHERE id = $1`, id, active); err != nil {
+		return fmt.Errorf("SetClientActive: %w", err)
+	}
+	return nil
 }
 
 // ListClients returns every client company by name.

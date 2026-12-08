@@ -129,6 +129,7 @@ type Notifier struct {
 
 	push           *push.Service // nil = no push (see UsePush)
 	audienceMaxAge time.Duration
+	vendorRealm    string
 }
 
 // NewNotifier creates a notifier.

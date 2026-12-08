@@ -22,12 +22,16 @@ import (
 
 func (h *Handler) me(c *fiber.Ctx) error {
 	p := middleware.GetPrincipal(c)
+	scope := scopeOf(c)
 	out := fiber.Map{
 		"subject": p.Subject, "username": p.Username, "realm": p.Realm,
-		"client_id": p.ClientID, "roles": p.Roles, "sites": p.Sites, "sites_restricted": p.SitesRestricted,
+		"client_id": p.ClientID, "roles": p.Roles, "sites": scope.Sites, "sites_restricted": scope.Limited,
 	}
-	if p.Sites == nil {
+	if scope.Sites == nil {
 		out["sites"] = []string{}
+	}
+	if p.ClientOrg != "" {
+		out["client_org"] = p.ClientOrg
 	}
 	if d := middleware.GetDevice(c); d != nil {
 		out["device"] = d
@@ -124,9 +128,13 @@ func (h *Handler) createSite(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
-	site, err := repository.CreateSite(c.Context(), h.DB, model.Site{
-		Name: b.Name, ClientID: b.ClientID, KeycloakRealm: &realm, Address: b.Address,
-		Timezone: b.Timezone, ConfigJSON: b.Config, ClientOrgID: client,
+	var site *model.Site
+	err = h.withOpenClient(c, client, func(tx pgx.Tx) error {
+		site, err = repository.CreateSite(c.Context(), tx, model.Site{
+			Name: b.Name, ClientID: b.ClientID, KeycloakRealm: &realm, Address: b.Address,
+			Timezone: b.Timezone, ConfigJSON: b.Config, ClientOrgID: client,
+		})
+		return err
 	})
 	if err != nil {
 		return h.fail(c, err)
@@ -197,7 +205,11 @@ func (h *Handler) activateSite(c *fiber.Ctx) error {
 		return h.fail(c, err)
 	}
 	middleware.SetAuditBefore(c, site)
-	out, err := repository.SetSiteActive(c.Context(), h.DB, site.ID, true)
+	var out *model.Site
+	err = h.withOpenClient(c, site.ClientOrgID, func(tx pgx.Tx) error {
+		out, err = repository.SetSiteActive(c.Context(), tx, site.ID, true)
+		return err
+	})
 	if err != nil {
 		return h.fail(c, err)
 	}
@@ -441,6 +453,11 @@ func (h *Handler) updateDevice(c *fiber.Ctx) error {
 	var staged notification.Staged
 	err = pgx.BeginFunc(ctx, h.DB, func(tx pgx.Tx) error {
 		var err error
+		if b.SiteID != nil && b.Status != "revoked" {
+			if err := siteClientOpen(ctx, tx, *b.SiteID); err != nil {
+				return err
+			}
+		}
 		if out, err = repository.UpdateDevice(ctx, tx, d.ID, b.Name, b.SiteID, b.Status, actor(c)); err != nil {
 			return err
 		}
