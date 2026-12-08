@@ -1513,7 +1513,7 @@ appending a false change: that appears as a new chain entry with its origin. The
 | `ops_backup_failed` / `ops_backup_stale` / `BackupStale` | `make logs` (worker) for the `pg_dump` error; MinIO disk space; `BACKUP_TIMEOUT` too short for the database size. |
 | Off-site backup alert | `docker compose logs backup-offsite`; is the disk mounted? `make offsite-backup`. |
 | Tablet "device_pending" | Approve it in *Settings → Devices*. |
-| Tablet "guard_not_allowed" | Guard inactive or assigned to another site. After a removal from the site, clock-ins, clock-outs and SOS still send; other queued records wait until the guard is placed there again (7 days at most). |
+| Tablet "guard_not_allowed" | Guard inactive or assigned to another site. A deactivated guard who is on a shift can still send SOS and clock-out; they stay on that tablet's lock screen without a PIN until the shift ends. After a removal from the site, clock-ins, clock-outs and SOS still send; other queued records wait until the guard is placed there again (7 days at most). |
 | Tablet "pin_locked" | Five wrong PINs: wait 15 min, or set a new PIN for the guard in *Guards*. |
 | Many `guard_unverified` records | Tablets unlock offline or the guard token is rejected: check the tablet's connectivity; after changing `GUARD_TOKEN_SECRET` guards must unlock online once. |
 | Scans flagged `qr_invalid` | Sticker printed before *Regenerate QR codes* (or a copied/forged code); reprint the route's QR sheet. `qr_unsigned` = route still uses old plain codes. `qr_stale` = sticker older than `QR_WINDOW` (or printed before time windows existed, or a photo of one): reprint. |

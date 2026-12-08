@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:securepatrol/features/auth/pin_screen.dart';
 import 'package:securepatrol/shared/models/models.dart';
+import 'package:securepatrol/shared/widgets/sos_button.dart';
 import 'package:securepatrol/theme/app_icons.dart';
 import 'package:securepatrol/theme/app_theme.dart';
 
@@ -46,6 +47,8 @@ void main() {
       expect(msg, findsWidgets);
       final noPin = find.byWidgetPredicate((w) => w is Text && (w.data ?? '').toLowerCase().contains('belum'));
       expect(contrast(colorOf(tester, noPin), c.paper), greaterThanOrEqualTo(4.5));
+      // TAQ-66: a deactivated guard on shift is listed without a PIN and still needs this.
+      expect(find.byType(SosButton), findsOneWidget);
     });
 
     testWidgets('stale roster and error messages are readable ($mode)', (tester) async {

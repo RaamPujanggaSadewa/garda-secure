@@ -1343,3 +1343,13 @@ G(1), answered by the owner on 2026-12-08.
   Recipients are plain addresses, so the server cannot tell a client from staff, and a client of an ungrouped site
   (for example `VENDOR_REALM` empty) would have received them.
 - Unchanged: staff see IDs in the web and in CSV / XLSX exports; client users do not.
+
+### D-110 - A deactivation never cuts off SOS or clock-out during a shift (TAQ-66)
+- **Date:** 2026-12-08 · **Status:** Accepted. No migration. Supersedes "deactivating refuses everything" of the TAQ-30 design.
+- A guard has one status for all sites, set by the home site's admin, who may not see a shift at another site or realm.
+- `POST /sos` and `/attendance/clock-out` accept a deactivated guard on a shift at the tablet's site, now or at the time
+  the request was queued. Sign-in, clock-in, selfie and every other record stay refused, as does everything off shift.
+- On a shift: inside a shift's clock window without an earlier clock-out, or clocked in within the last 24 hours.
+- The roster keeps such a guard without a PIN hash, so existing tablet apps show their SOS button on the lock screen.
+- Limit: an SOS uploaded more than 7 days late loses its time (client limit), is judged at the upload time and is then
+  refused unless a shift is running; the tablet keeps it queued.

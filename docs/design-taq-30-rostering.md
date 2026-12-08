@@ -58,7 +58,9 @@ instant the previous one ends. Travel time between sites is not modelled.
   and stay in the outbox until the guard is placed there again, and the server takes them only within
   7 days of their time (`timestamp_out_of_range` after that). A clock-in for a shift that had not
   started at the removal fails for good (`no_shift`): the shift was removed.
-- Deactivating a guard still refuses everything, as before.
+- Deactivating a guard refuses everything, **except** SOS and clock-out while they are on a shift
+  (TAQ-66, D-110): a home-site admin cannot see shifts elsewhere, so a deactivation must not cut off
+  an emergency.
 
 ## 4. Isolation: no client sees a guard's work elsewhere
 

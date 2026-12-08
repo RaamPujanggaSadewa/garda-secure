@@ -3,6 +3,12 @@
 What an operator or a user must know before a release is deployed. Newest first;
 the CD workflow does not read this file.
 
+## Next release: SOS during a shift survives a deactivation (TAQ-66)
+
+- Deactivating a guard who is on a shift no longer cuts off their SOS or clock-out. They stay on that
+  site's tablet lock screen, without a PIN, until the shift ends; sign-in and all other records are
+  refused as before. No tablet update is needed.
+
 ## Next release: client companies and client logins (TAQ-25)
 
 - **With `VENDOR_REALM` set, vendor staff see every client from the moment of the deploy.**
