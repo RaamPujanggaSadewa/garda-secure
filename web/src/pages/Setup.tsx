@@ -85,6 +85,11 @@ export default function Setup() {
     <div className="mx-auto max-w-4xl">
       <PageHeader icon={ListChecks} title={t('setup.title')} subtitle={t('setup.subtitle', { site: siteName })} />
 
+      <Link to="/setup/wizard" className={buttonClass('primary', 'md', 'mb-4')}>
+        {t('onb.start')}
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </Link>
+
       <div className="mb-6 flex items-center gap-5 rounded-2xl border border-gray-200/80 bg-surface p-5 shadow-card">
         <ProgressRing done={s.done} total={s.total} />
         <div className="min-w-0 flex-1">
