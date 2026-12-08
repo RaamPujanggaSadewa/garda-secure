@@ -60,7 +60,7 @@ export function Tabs<K extends string>({ tabs, active, onChange, label, idBase }
             onClick={() => onChange(tab.key)}
             onKeyDown={(e) => onKey(e, i)}
             className={`inline-flex items-center rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-              selected ? 'bg-surface text-gray-900' : 'text-gray-700 hover:bg-surface/60 hover:text-gray-900'
+              selected ? 'seg-on bg-surface text-gray-900' : 'text-gray-700 hover:bg-surface/60 hover:text-gray-900'
             }`}
           >
             {tab.label}

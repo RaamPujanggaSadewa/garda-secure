@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../i18n/I18nProvider'
 import type { SosAlert } from '../types'
@@ -27,14 +28,17 @@ const alert = (i: number): SosAlert => ({
 // Synced from an offline tablet: pressed before every other alert, received after them.
 const late = (i: number): SosAlert => ({ ...alert(i), fired_at: '2026-12-06T20:00:00Z', received_at: '2026-12-07T02:00:00Z' })
 
-function show(n: number) {
+// Pages outside the Graphite example (D-106) keep the Buku Jaga banner tested here.
+function show(n: number, path = '/incidents') {
   const client = new QueryClient()
   const ui = () => (
-    <QueryClientProvider client={client}>
-      <I18nProvider>
-        <SosBanner />
-      </I18nProvider>
-    </QueryClientProvider>
+    <MemoryRouter initialEntries={[path]}>
+      <QueryClientProvider client={client}>
+        <I18nProvider>
+          <SosBanner />
+        </I18nProvider>
+      </QueryClientProvider>
+    </MemoryRouter>
   )
   state.alerts = Array.from({ length: n }, (_, i) => alert(i + 1))
   const view = render(ui())
@@ -135,5 +139,28 @@ describe('SosBanner', () => {
     show(2)
     fireEvent.click(screen.getByRole('button', { name: 'Tanggapi — Satpam 2' }))
     await waitFor(() => expect(state.post).toHaveBeenCalledWith('/sos/a2/acknowledge'))
+  })
+
+  describe('Graphite pages (D-106)', () => {
+    it('shows every alert on Today, newest arrival first, and folds with one tap', () => {
+      const { poll } = show(2, '/')
+      poll(late(9))
+      const region = screen.getByRole('region', { name: /Peringatan SOS/ })
+      const rows = within(region).getAllByRole('listitem')
+      expect(rows).toHaveLength(3)
+      expect(rows[0]).toHaveTextContent('Satpam 9')
+      expect(within(region).getAllByRole('button', { name: /^Tanggapi/ })).toHaveLength(3)
+      fireEvent.click(within(region).getByRole('button', { name: 'Sembunyikan SOS' }))
+      expect(within(region).queryAllByRole('listitem')).toHaveLength(0)
+    })
+
+    it('starts folded on other Graphite pages and opens for a new arrival', () => {
+      const { poll } = show(1, '/patrol')
+      const region = screen.getByRole('region', { name: /Peringatan SOS/ })
+      expect(within(region).queryAllByRole('listitem')).toHaveLength(0)
+      expect(within(region).getByRole('button', { name: 'Tampilkan SOS' })).toHaveAttribute('aria-expanded', 'false')
+      poll(late(9))
+      expect(within(region).getAllByRole('listitem')).toHaveLength(2)
+    })
   })
 })
