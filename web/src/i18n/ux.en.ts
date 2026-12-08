@@ -62,7 +62,6 @@ export const uxEn = {
   // welcome (no locations yet)
   'welcome.title': 'Welcome to GARDA',
   'welcome.body': 'Your organisation has no locations yet. Start by creating the first one — the setup guide then walks you through until the first patrol runs.',
-  'welcome.cta': 'Create the first location',
   'welcome.stepsTitle': 'What you will set up',
   'welcome.minutes': 'About 15 minutes',
   'welcome.noAccess': 'Your administrator has not created any location yet. Please contact them.',

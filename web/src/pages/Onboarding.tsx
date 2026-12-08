@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, KeyRound, ListChecks, Plus, Printer } from 'lucide-react'
@@ -12,7 +12,7 @@ import { useSite } from '../context/site'
 import { useAuth } from '../hooks/useAuth'
 import { useI18n, type Key } from '../i18n/context'
 import { errorText } from '../i18n/errors'
-import { onboardingSteps, readSaved, usableRoutes, writeSaved, type SavedOnboarding, type StepKey } from '../lib/onboarding'
+import { newSiteState, onboardingSteps, readSaved, usableRoutes, writeSaved, type SavedOnboarding, type StepKey } from '../lib/onboarding'
 import { addDays, todayIn } from '../lib/time'
 import { GuardModal } from './guards/GuardModal'
 import { PinModal } from './guards/PinModal'
@@ -55,7 +55,7 @@ function Row({ children, action }: { children: ReactNode; action?: ReactNode }) 
   )
 }
 
-function ClientForm({ clients, onChoose }: { clients: Client[]; onChoose: (id: string | null) => void }) {
+function ClientForm({ clients, onChoose, onNone }: { clients: Client[]; onChoose: (id: string) => void; onNone?: () => void }) {
   const { t, lang } = useI18n()
   const qc = useQueryClient()
   const [picked, setPicked] = useState('')
@@ -103,18 +103,20 @@ function ClientForm({ clients, onChoose }: { clients: Client[]; onChoose: (id: s
           </Button>
         </div>
       </form>
-      <Button variant="ghost" onClick={() => onChoose(null)}>
-        {t('onb.client.none')}
-      </Button>
+      {onNone && (
+        <Button variant="ghost" onClick={onNone}>
+          {t('onb.client.none')}
+        </Button>
+      )}
     </div>
   )
 }
 
 export default function Onboarding() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { user } = useAuth()
   const qc = useQueryClient()
-  const { site: selected, isLoading: sitesLoading, error: sitesError, retry } = useSite()
+  const { sites, site: selected, setSiteId, isLoading: sitesLoading, error: sitesError, retry } = useSite()
   const [saved, setSaved] = useState<SavedOnboarding>(() => readSaved(user.realm))
   const save = (patch: Partial<SavedOnboarding>) =>
     setSaved((cur) => {
@@ -127,7 +129,33 @@ export default function Onboarding() {
   const [pinFor, setPinFor] = useState<{ guard: Guard; created: boolean } | null>(null)
   const [sheet, setSheet] = useState<PatrolRoute | null>(null)
 
-  const site = saved.newSite ? null : selected
+  const flag = saved.newSite && newSiteState(saved.newSite, selected?.id ?? '', sites.map((s) => s.id))
+  const stale = !sitesLoading && sites.length > 0 && !!flag && !flag.holds
+  const appeared = flag?.appeared
+  useEffect(() => {
+    if (!stale) return
+    if (appeared) setSiteId(appeared)
+    setSaved((cur) => {
+      const next = { ...cur, newSite: undefined, client: undefined }
+      writeSaved(user.realm, next)
+      return next
+    })
+  }, [stale, appeared, setSiteId, user.realm])
+  const site = flag?.holds ? null : selected
+
+  // The list may be old (another admin, a lost response): look before creating.
+  const createSite = async () => {
+    await qc.refetchQueries({ queryKey: ['sites'] })
+    const now = qc.getQueryData<Site[]>(['sites']) ?? []
+    if (now.every((s) => sites.some((x) => x.id === s.id))) setModal('site')
+  }
+  const assign = useMutation({
+    mutationFn: (clientId: string) => apiClient.put<Site>(`/sites/${selected!.id}/client`, { client_org_id: clientId }).then((r) => r.data),
+    onSuccess: (updated) => {
+      qc.setQueryData<Site[]>(['sites'], (list) => list?.map((s) => (s.id === updated.id ? updated : s)))
+      return qc.invalidateQueries({ queryKey: ['sites'] })
+    },
+  })
   const siteId = site?.id ?? ''
   const on = { enabled: !!site }
 
@@ -147,7 +175,7 @@ export default function Onboarding() {
   })
 
   const queries = [routesQ, guardsQ, devicesQ, sessionsQ]
-  if (sitesError) return <ErrorState error={sitesError} onRetry={retry} />
+  if (sitesError && !selected) return <ErrorState error={sitesError} onRetry={retry} />
   if (sitesLoading || clientsQ.isLoading || (site && queries.some((q) => q.isLoading))) return <TableSkeleton />
   // Only a first load that failed blocks the page: a failed poll keeps the data.
   const failed = site ? queries.find((q) => q.error && !q.data) : undefined
@@ -172,16 +200,26 @@ export default function Onboarding() {
   const done = steps.filter((s) => s.done).length
   const next = steps.find((s) => !s.done)
   const open = picked ?? next?.key ?? 'patrol'
+  // The one-time tablet password lives inside this step: do not move on by itself.
+  if (open === 'tablet' && picked !== 'tablet') setPicked('tablet')
   const clientName = (id?: string | null) => clients.find((c) => c.id === id)?.name ?? '—'
   const ready = usableRoutes(routes)
 
   const body: Record<StepKey, () => ReactNode> = {
     client: () => {
+      if (site?.client_org_id) return <p className="text-sm text-gray-900">{t('onb.client.of', { site: site.name, name: clientName(site.client_org_id) })}</p>
       if (site)
         return (
-          <p className="text-sm text-gray-900">
-            {site.client_org_id ? t('onb.client.of', { site: site.name, name: clientName(site.client_org_id) }) : t('onb.client.ofNone', { site: site.name })}
-          </p>
+          <div className="space-y-3">
+            <p className="text-sm text-gray-900">{t('onb.client.ofNone', { site: site.name })}</p>
+            {!clientsQ.error && (
+              <>
+                <Notice tone="warn">{t('onb.client.assignHint')}</Notice>
+                <FormError message={assign.error ? errorText(assign.error, lang) : null} />
+                <ClientForm clients={clients} onChoose={(id) => assign.mutate(id)} />
+              </>
+            )}
+          </div>
         )
       if (clientsQ.error)
         return (
@@ -208,6 +246,10 @@ export default function Onboarding() {
             save({ client })
             setPicked(null)
           }}
+          onNone={() => {
+            save({ client: null })
+            setPicked(null)
+          }}
         />
       )
     },
@@ -219,7 +261,7 @@ export default function Onboarding() {
             variant="secondary"
             size="sm"
             onClick={() => {
-              save({ newSite: true, client: undefined })
+              save({ newSite: { from: site.id, known: sites.map((s) => s.id) }, client: undefined })
               setPicked(null)
             }}
           >
@@ -228,12 +270,12 @@ export default function Onboarding() {
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setModal('site')}>
+          <Button onClick={() => void createSite()}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             {t('onb.site.create')}
           </Button>
-          {saved.newSite && selected && (
-            <Button variant="ghost" onClick={() => save({ newSite: false, client: undefined })}>
+          {flag?.holds && selected && (
+            <Button variant="ghost" onClick={() => save({ newSite: undefined, client: undefined })}>
               {t('onb.site.cancel', { site: selected.name })}
             </Button>
           )}
@@ -339,6 +381,9 @@ export default function Onboarding() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader icon={ListChecks} title={t('onb.title')} subtitle={t('onb.subtitle')} />
+      {!hasClientStep && (
+        <Notice>{t(apiErrorCode(clientsQ.error) === 'clients_disabled' ? 'onb.client.disabled' : 'onb.client.forbidden')}</Notice>
+      )}
       {!next ? (
         <Notice>
           <strong>{t('onb.complete')}</strong> {t('onb.completeHint')}
@@ -403,7 +448,7 @@ export default function Onboarding() {
           onSaved={(s) => {
             // Select the new location now: until the list reloads, the old one would show.
             qc.setQueryData<Site[]>(['sites'], (list = []) => (list.some((x) => x.id === s.id) ? list : [...list, s]))
-            save({ newSite: false, client: undefined })
+            save({ newSite: undefined, client: undefined })
             setPicked(null)
           }}
         />

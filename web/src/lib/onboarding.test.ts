@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { onboardingSteps, readSaved, writeSaved, type OnboardingInput } from './onboarding'
+import { newSiteState, onboardingSteps, readSaved, writeSaved, type OnboardingInput } from './onboarding'
 import type { Device, Guard, PatrolRoute, SessionSummary, Site } from '../types'
 
 const site = { id: 's1', name: 'Gudang' } as Site
@@ -45,14 +45,29 @@ describe('onboarding steps', () => {
   })
 })
 
+describe('the "set up a new location" flag', () => {
+  const flag = { from: 'a', known: ['a', 'b'] }
+  it('holds while the same location is selected and none appeared', () => {
+    expect(newSiteState(flag, 'a', ['a', 'b'])).toEqual({ holds: true })
+    expect(newSiteState(flag, 'a', ['a'])).toEqual({ holds: true })
+  })
+  it('is dropped when the selector changes, or a location appears (which is then the one)', () => {
+    expect(newSiteState(flag, 'b', ['a', 'b'])).toEqual({ holds: false })
+    expect(newSiteState(flag, 'a', ['a', 'b', 'c'])).toEqual({ holds: false, appeared: 'c' })
+  })
+})
+
 describe('saved onboarding progress', () => {
   it('is kept per organisation and survives garbage', () => {
-    writeSaved('a', { newSite: true, client: null, printed: ['r1'] })
-    expect(readSaved('a')).toEqual({ newSite: true, client: null, printed: ['r1'] })
+    const value = { newSite: { from: 's1', known: ['s1'] }, client: null, printed: ['r1'] }
+    writeSaved('a', value)
+    expect(readSaved('a')).toEqual(value)
     expect(readSaved('b')).toEqual({ printed: [] })
     window.localStorage.setItem('sp.onboarding.b', '{not json')
     expect(readSaved('b')).toEqual({ printed: [] })
     window.localStorage.setItem('sp.onboarding.b', '"text"')
+    expect(readSaved('b')).toEqual({ printed: [] })
+    window.localStorage.setItem('sp.onboarding.b', '{"newSite":true}')
     expect(readSaved('b')).toEqual({ printed: [] })
   })
 })

@@ -24,6 +24,9 @@ export const onboardId: Record<keyof typeof onboardEn, string> = {
   'onb.client.of': '{site} milik {name}.',
   'onb.client.ofNone': '{site} tidak memiliki perusahaan klien.',
   'onb.client.change': 'Ubah pilihan',
+  'onb.client.assignHint': 'Anda masih bisa memasukkannya ke perusahaan klien. Setelah lokasi memiliki catatan, pilihan ini tidak bisa diubah.',
+  'onb.client.disabled': 'Tidak ada langkah perusahaan klien: fitur perusahaan klien belum diaktifkan pada instalasi ini. Operator server mengaktifkannya lewat pengaturan VENDOR_REALM, dijelaskan di docs/runbook.md, bagian 2, "Client companies inside one vendor".',
+  'onb.client.forbidden': 'Tidak ada langkah perusahaan klien untuk akun Anda: hanya administrator perusahaan keamanan yang tidak dibatasi pada lokasi tertentu yang bisa memilih perusahaan klien. Lihat docs/runbook.md, bagian 2, "Client companies inside one vendor".',
 
   'onb.site.title': 'Lokasi',
   'onb.site.body': 'Tempat yang dijaga. Untuk mengerjakan lokasi lain yang sudah ada, pilih di pemilih lokasi di atas.',

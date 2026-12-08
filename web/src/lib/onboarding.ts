@@ -41,9 +41,25 @@ export function onboardingSteps(i: OnboardingInput): { key: StepKey; done: boole
   return i.clients ? steps : steps.slice(1)
 }
 
+/** "Set up a new location" was pressed: what was selected and what existed then. */
+export interface NewSiteFlag {
+  from: string
+  known: string[]
+}
+
+/**
+ * Whether the flag still applies. It does not once the user picks a location in
+ * the selector, or one `appeared` (created elsewhere, or the response was lost).
+ */
+export function newSiteState(flag: NewSiteFlag, selectedId: string, siteIds: string[]): { holds: boolean; appeared?: string } {
+  const appeared = siteIds.find((id) => !flag.known.includes(id))
+  if (appeared) return { holds: false, appeared }
+  return { holds: selectedId === flag.from }
+}
+
 export interface SavedOnboarding {
   /** Setting up another location: ignore the selected one until it exists. */
-  newSite?: boolean
+  newSite?: NewSiteFlag
   /** Client company for the new location; null = none, absent = not decided. */
   client?: string | null
   printed: string[]
@@ -54,7 +70,9 @@ const key = (realm: string) => `sp.onboarding.${realm}`
 export function readSaved(realm: string): SavedOnboarding {
   try {
     const v = JSON.parse(readStored(key(realm)) ?? '') as Partial<SavedOnboarding>
-    return { ...(typeof v === 'object' ? v : {}), printed: Array.isArray(v?.printed) ? v.printed : [] }
+    const out: SavedOnboarding = { ...(typeof v === 'object' ? v : {}), printed: Array.isArray(v?.printed) ? v.printed : [] }
+    if (!Array.isArray(out.newSite?.known)) delete out.newSite
+    return out
   } catch {
     return { printed: [] }
   }

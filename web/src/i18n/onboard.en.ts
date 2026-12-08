@@ -22,6 +22,9 @@ export const onboardEn = {
   'onb.client.of': '{site} belongs to {name}.',
   'onb.client.ofNone': '{site} has no client company.',
   'onb.client.change': 'Change choice',
+  'onb.client.assignHint': 'You can still put it under one. Once the location has records, this cannot be changed.',
+  'onb.client.disabled': 'There is no client company step: client companies are not enabled on this installation. The server operator enables them with the VENDOR_REALM setting, described in docs/runbook.md, section 2, "Client companies inside one vendor".',
+  'onb.client.forbidden': 'There is no client company step for your account: only an administrator of the security company who is not limited to some locations can choose client companies. See docs/runbook.md, section 2, "Client companies inside one vendor".',
 
   'onb.site.title': 'Location',
   'onb.site.body': 'The place being guarded. To work on another existing location, pick it in the selector at the top.',

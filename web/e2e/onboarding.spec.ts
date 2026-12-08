@@ -58,6 +58,8 @@ test.describe('guided setup (demo) @mobile', () => {
     await settle(page)
     await expect(page.getByRole('button', { name: /Tablet pos jaga/ })).toHaveAttribute('aria-expanded', 'true')
     await page.getByRole('button', { name: 'Setujui — Tablet Pos Belakang' }).click()
+    // The tablet step stays open (a password may be on screen); the user moves on.
+    await page.getByRole('button', { name: 'Lanjutkan' }).click()
 
     await page.getByRole('button', { name: 'Kode QR — Rute Uji' }).click()
     await fits(page)
@@ -65,6 +67,15 @@ test.describe('guided setup (demo) @mobile', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Tutup' }).first().click()
 
     await expect(page.getByText('Menunggu patroli dari tablet.')).toBeVisible()
+    await fits(page)
+    expect(problems).toEqual([])
+  })
+
+  test('an empty installation starts the wizard, at the client company', async ({ page, problems }) => {
+    await openAs(page, 'admin', '/')
+    await page.getByRole('button', { name: 'Mulai dari kosong' }).click()
+    await page.getByRole('button', { name: 'Mulai pengaturan terpandu' }).click()
+    await expect(page.getByRole('button', { name: /Perusahaan klien/ })).toHaveAttribute('aria-expanded', 'true')
     await fits(page)
     expect(problems).toEqual([])
   })

@@ -279,6 +279,8 @@ on('POST', '/clients', ({ body }) => {
   return c
 })
 
+on('PUT', '/sites/:id/client', ({ params, body }) => Object.assign(byId(w.sites, params.id), { client_org_id: body.client_org_id ?? undefined }))
+
 // Guards
 on('GET', '/guards', ({ query }) => w.guards.filter((g) => !query.site_id || g.site_id === query.site_id))
 on('GET', '/guards/:id', ({ params }) => byId(w.guards, params.id))
