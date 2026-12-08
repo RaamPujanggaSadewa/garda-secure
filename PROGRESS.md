@@ -9,6 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
+| TAQ-38: managed-hosting decision options (docs only) | `mikbalt/taq-38-hosting` | 2026-12-08 | PR for review: [design-taq-38-hosting.md](docs/design-taq-38-hosting.md); owner choices open, no DECISIONS entry; no migration |
 | TAQ-30: cross-site guard rostering (D-102, D-103; migrations 019, 020) | `mikbalt/taq-30-rostering` | 2026-12-08 | PRs #113, #115, #116 ready for review (review findings fixed; G(1) answered by the owner 2026-12-08). Open: employee IDs are unique only in the home site's realm, so a vendor's cross-realm placement can meet a duplicate; TAQ-33 must not pay two guard-days for two sites on one day; no travel-time gap between sites; offline records of a removed placement other than clock-in, clock-out and SOS stay parked on the tablet |
 | TAQ-25: design PR 4 (vendor staff across realms) and PR 5 (client logins) | `mikbalt/taq-25-logins` | 2026-12-08 | Owner choices answered 2026-12-08 (C2, B2, I2, H2, rest as recommended); PR 4 ready for review (D-104, no migration); PR 6 and 7 not started |
 | TAQ-36: guided onboarding wizard (web) | `mikbalt/taq-36-wizard` | 2026-12-08 | PR open for review (D-101); not yet run against a real stack or tablet; no migration |
