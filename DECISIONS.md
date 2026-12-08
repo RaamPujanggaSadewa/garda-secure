@@ -1165,7 +1165,9 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
   `offsite-status`, read-only in the API), so it needs no Prometheus. Anything that
   cannot be known is shown as unknown, never as fine.
 - `make restore-drill` restores the newest off-site dumps into a throwaway PostgreSQL;
-  CI runs it on the full stack. The full drill now restores the signer key before the
+  CI runs it on the full stack. It fails on a dump older than 36 h, a failed count, an
+  empty login database or too little free disk. The status page calls the monthly
+  integrity check overdue after 35 days. The full drill now restores the signer key before the
   signer starts and leaves the worker and the off-site job out of rehearsals.
 - Starting an update or restore from the web is **not** decided:
   [design-taq-37-update-restore.md](docs/design-taq-37-update-restore.md).

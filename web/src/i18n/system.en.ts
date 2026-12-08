@@ -29,6 +29,7 @@ export const systemEn = {
   'sys.offsiteUnknown': 'No off-site run has been recorded. Check that the off-site job runs on the server.',
   'sys.offsiteNote': 'Up to date means the copy was written to the configured path. Whether that path is a separate disk cannot be checked here.',
   'sys.check.ok': 'Monthly integrity check passed {when}.',
+  'sys.check.stale': 'The integrity check is overdue. Last passed {when}.',
   'sys.check.failed': 'The latest integrity check failed. Last passed {when}.',
   'sys.check.unknown': 'No integrity check has passed yet.',
   'sys.drill': 'A backup counts only once it has been restored. Run the monthly restore drill from the runbook.',

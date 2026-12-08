@@ -73,7 +73,7 @@ export function SystemStatusTab() {
           ) : (
             <>
               {offsite.last_success_at && <p>{formatDateTime(offsite.last_success_at, tz, lang)}</p>}
-              <p className={offsite.check_state === 'failed' ? 'text-danger' : undefined}>
+              <p className={offsite.check_state === 'failed' ? 'text-danger' : offsite.check_state === 'stale' ? 'text-overdue' : undefined}>
                 {t(`sys.check.${offsite.check_state}`, { when: offsite.check_last_success_at ? ago(offsite.check_last_success_at) : '' })}
               </p>
               <p>{t('sys.offsiteNote')}</p>

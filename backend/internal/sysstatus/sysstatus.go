@@ -41,6 +41,9 @@ const (
 // OffsiteBackupStale alerts use.
 const StaleAfter = 26 * time.Hour
 
+// CheckStaleAfter is the monthly restic check plus some slack.
+const CheckStaleAfter = 35 * 24 * time.Hour
+
 // releaseTag is the tag format deploy.sh accepts.
 var releaseTag = regexp.MustCompile(`^v(\d{1,9})\.(\d{1,9})\.(\d{1,9})(-[0-9A-Za-z.]+)?$`)
 
@@ -175,7 +178,7 @@ func (c *Checker) fetch(ctx context.Context) (string, error) {
 type Offsite struct {
 	State              string     `json:"state"`
 	LastSuccessAt      *time.Time `json:"last_success_at,omitempty"`
-	CheckState         string     `json:"check_state"` // monthly restic check: ok | failed | unknown
+	CheckState         string     `json:"check_state"` // monthly restic check: ok | stale | failed | unknown
 	CheckLastSuccessAt *time.Time `json:"check_last_success_at,omitempty"`
 }
 
@@ -223,10 +226,12 @@ func ReadOffsite(path string, now time.Time) Offsite {
 	out.CheckLastSuccessAt = at("sp_offsite_check_last_success_timestamp_seconds")
 	switch {
 	case out.CheckLastSuccessAt == nil:
-	case m["sp_offsite_check_last_result"] == 1:
-		out.CheckState = StateOK
-	default:
+	case m["sp_offsite_check_last_result"] != 1:
 		out.CheckState = StateFailed
+	case now.Sub(*out.CheckLastSuccessAt) > CheckStaleAfter:
+		out.CheckState = StateStale
+	default:
+		out.CheckState = StateOK
 	}
 	return out
 }

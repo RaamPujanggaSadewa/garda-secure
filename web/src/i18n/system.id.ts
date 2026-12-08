@@ -31,6 +31,7 @@ export const systemId: Record<keyof typeof systemEn, string> = {
   'sys.offsiteUnknown': 'Belum ada proses salinan yang tercatat. Periksa apakah tugas salinan berjalan di server.',
   'sys.offsiteNote': 'Terkini berarti salinan sudah ditulis ke lokasi yang diatur. Apakah lokasi itu disk terpisah tidak dapat diperiksa di sini.',
   'sys.check.ok': 'Pemeriksaan integritas bulanan lolos {when}.',
+  'sys.check.stale': 'Pemeriksaan integritas terlambat. Terakhir lolos {when}.',
   'sys.check.failed': 'Pemeriksaan integritas terakhir gagal. Terakhir lolos {when}.',
   'sys.check.unknown': 'Belum ada pemeriksaan integritas yang lolos.',
   'sys.drill': 'Cadangan baru terbukti setelah pernah dipulihkan. Jalankan latihan pemulihan bulanan dari runbook.',

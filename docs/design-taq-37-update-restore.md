@@ -9,8 +9,13 @@ Built already (D-098): the read-only *Settings → System status* page and the r
   (runbook §7). It dumps both databases, pulls the images and starts them. **Rollback is manual**: it prints the
   steps.
 - Restore: `infra/scripts/restore-db.sh`, by hand, with a typed confirmation.
-- No container of the web path (nginx, web, API, worker) can run anything on the host. A full takeover of the API
-  reaches the data, not the host, the `.env` file or the signer key. **Any trigger gives some of that up.**
+- No container of the web path (nginx, web, API, worker) can run anything on the host.
+- A full takeover of the API already reaches a lot: its environment holds `SETTINGS_ENCRYPTION_KEY`, the database
+  owner password, the MinIO and Redis credentials and the Web Push private key, and it has the Keycloak admin-client
+  secrets, so the application's data and the web users can be read and changed.
+  It does not reach the host, the `.env` file itself (and what only that holds, such as the off-site and database
+  superuser passwords) or the signer key, which is what shows that records were rewritten. **Any trigger gives some
+  of that up.**
 
 ## 2. What is missing before a button could work at all
 
@@ -35,7 +40,7 @@ Built already (D-098): the read-only *Settings → System status* page and the r
 
 ## 4. Threat model (what a trigger adds)
 
-Worth protecting: root on the host, `.env` (encryption key, every password), the signer key (the proof that records
+Worth protecting beyond what the API already holds: root on the host, `.env` (every password), the signer key (the proof that records
 were not rewritten), the data of every client company, and the service itself (SOS delivery).
 
 | Attacker | Against option 2 | Against a web **restore** |

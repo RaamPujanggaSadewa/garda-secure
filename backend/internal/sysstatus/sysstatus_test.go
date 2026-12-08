@@ -120,6 +120,8 @@ func TestOffsite(t *testing.T) {
 		{"ok", prom(t, recent, 1, recent, 1), "ok", "ok", recent},
 		{"stale", prom(t, old, 1, old, 0), "stale", "failed", old},
 		{"last run failed", prom(t, recent, 0, 0, 0), "failed", "unknown", recent},
+		{"check job stopped", prom(t, recent, 1, now.Add(-36*24*time.Hour).Unix(), 1), "ok", "stale", recent},
+		{"last month's check", prom(t, recent, 1, now.Add(-34*24*time.Hour).Unix(), 1), "ok", "ok", recent},
 		{"never succeeded", prom(t, 0, 0, 0, 0), "none", "unknown", 0},
 	}
 	for _, c := range cases {

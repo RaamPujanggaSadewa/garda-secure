@@ -616,7 +616,7 @@ export interface SystemStatus {
     checked_at?: string
   }
   backup: { state: BackupHealth; last_success_at?: string; size_bytes?: number; includes_login_db: boolean; last_failure_at?: string }
-  offsite: { state: BackupHealth | 'unknown'; last_success_at?: string; check_state: 'ok' | 'failed' | 'unknown'; check_last_success_at?: string }
+  offsite: { state: BackupHealth | 'unknown'; last_success_at?: string; check_state: 'ok' | 'stale' | 'failed' | 'unknown'; check_last_success_at?: string }
 }
 
 /** Install-wide operations alert recipient (platform-admin, D-027). */

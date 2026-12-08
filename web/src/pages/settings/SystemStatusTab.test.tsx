@@ -67,6 +67,12 @@ describe('System status', () => {
     expect(screen.queryByText('Up to date')).not.toBeInTheDocument()
   })
 
+  it('does not call an old integrity check a pass', async () => {
+    await show({ ...ok, offsite: { ...ok.offsite, check_state: 'stale' } })
+    expect(card('Off-site copy').getByText(/integrity check is overdue/i)).toBeInTheDocument()
+    expect(card('Off-site copy').queryByText(/check passed/i)).not.toBeInTheDocument()
+  })
+
   it('shows a failed run next to the older success', async () => {
     await show({ ...ok, backup: { ...ok.backup, state: 'failed', last_failure_at: '2026-12-08T01:00:00Z' }, offsite: { ...ok.offsite, state: 'stale', check_state: 'failed' } })
     expect(card('Database backup').getByText('Last run failed')).toBeInTheDocument()

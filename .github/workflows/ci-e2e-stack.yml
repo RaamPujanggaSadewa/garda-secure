@@ -278,6 +278,20 @@ jobs:
             --data-urlencode "password=$DEVICE_PW" -d scope=openid \
             "$BASE/auth/realms/$REALM/protocol/openid-connect/token" | jq -e '.access_token | length > 0' >/dev/null
 
+      - name: Full restore drill, rehearsal start — no infra/secrets, no worker, no off-site job (runbook §5)
+        run: |
+          docker compose down
+          rm -rf secrets
+          make preflight
+          docker compose up -d --wait --wait-timeout 600 postgres redis minio keycloak api web nginx signer
+          sh scripts/keycloak-config.sh
+          running=$(docker compose ps --status running --services)
+          echo "$running"
+          if echo "$running" | grep -qxE 'notification-worker|backup-offsite'; then
+            echo "the rehearsal started a service that sends or writes outside" >&2; exit 1
+          fi
+          curl -fsS --cacert "$CACERT" "$BASE/ready"
+
       - name: Diagnostics
         if: failure()
         run: |
