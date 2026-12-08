@@ -56,6 +56,34 @@ jobs:
       - name: Build images (api/worker, web, backup-offsite)
         run: docker compose build api web backup-offsite
 
+      - name: backup-offsite image ships licences and the source notice, and no mc (D-107)
+        run: |
+          image=$(docker compose config --images | grep '/backup-offsite:')
+          docker run --rm -v "$PWD/backup-offsite/licenses:/want:ro" --entrypoint sh "$image" -euc '
+            cd /usr/share/licenses
+            cmp NOTICE /want/NOTICE
+            cmp restic/LICENSE /want/restic/LICENSE
+            grep -q "Nick Craig-Wood" rclone/github.com/rclone/rclone/COPYING
+            test -s go/LICENSE
+            grep -q "^restic " versions.txt
+            grep -q "^rclone v" versions.txt
+            grep -q "^busybox .*GPL" alpine-packages.txt
+            while read -r module version; do
+              test -n "$(find "rclone/$module" -type f | head -n 1)" || { echo "no licence for $module $version" >&2; exit 1; }
+            done < rclone/modules.txt
+            cat versions.txt
+            echo "linked modules: $(wc -l < rclone/modules.txt)"
+            left=$(find / -xdev \( -name mc -o -name mcli \) -type f -o -xdev \( -name mc -o -name mcli \) -type l)
+            test -z "$left" || { echo "mc is still in the image: $left" >&2; exit 1; }'
+
+      - name: Report the GPL-family Alpine packages in each image we push (D-107, information only)
+        run: |
+          for image in $(docker compose config --images | grep -E '/(api|web|backup-offsite):' | sort -u); do
+            echo "== $image"
+            docker run --rm --entrypoint cat "$image" /lib/apk/db/installed \
+              | awk -F: '$1=="P"{p=$2} $1=="L" && /GPL/{print p": "substr($0,3)}'
+          done
+
       - name: Create the signer key (install-time step, D-071)
         run: sh scripts/signer-key.sh
 
@@ -223,6 +251,24 @@ jobs:
           docker compose exec -T backup-offsite /usr/local/bin/entrypoint.sh run
           docker compose exec -T backup-offsite /usr/local/bin/entrypoint.sh snapshots
           docker compose exec -T backup-offsite cat /status/securepatrol_offsite.prom | grep -q 'sp_offsite_backup_last_result 1'
+
+      - name: Bucket mirror — copies, removes, and a failed mirror fails the run (D-107)
+        run: |
+          s3() { docker compose run --rm --no-deps -T --entrypoint sh minio-init -euc "$1"; }
+          backup() { docker compose exec -T backup-offsite /usr/local/bin/entrypoint.sh run; }
+          staged="/cache/staging/$(grep '^MINIO_BUCKET_PHOTOS=' .env | cut -d= -f2-)/ci/sub dir/probe.jpg"
+          s3 'printf ci-photo | mc pipe "sp/$MINIO_BUCKET_PHOTOS/ci/sub dir/probe.jpg"'
+          backup
+          [ "$(docker compose exec -T backup-offsite restic dump latest "$staged")" = ci-photo ]
+          s3 'mc rm "sp/$MINIO_BUCKET_PHOTOS/ci/sub dir/probe.jpg"'
+          backup
+          docker compose exec -T backup-offsite test ! -e "$staged"
+          if docker compose run --rm --no-deps -T -e MINIO_BUCKET_PHOTOS=ci-no-such-bucket backup-offsite run; then
+            echo "a failed mirror was reported as a successful backup" >&2; exit 1
+          fi
+          docker compose exec -T backup-offsite grep -qx 'sp_offsite_backup_last_result 0' /status/securepatrol_offsite.prom
+          docker compose exec -T backup-offsite rmdir /cache/staging/ci-no-such-bucket
+          backup
 
       - name: System status inputs — the API can read the off-site result and knows its tag (TAQ-37)
         run: |

@@ -67,24 +67,26 @@ ensure_repo() {
 }
 
 do_backup() {
-  ensure_repo
-  mkdir -p "$STAGING/config"
-  # 1. Buckets -> staging (incremental; --remove keeps the mirror exact).
+  # `|| return 1`: set -e is off inside a function called from `if`.
+  ensure_repo || return 1
+  # 1. Buckets -> staging (incremental; sync keeps the mirror exact).
   for b in "$MINIO_BUCKET_BACKUPS" "$MINIO_BUCKET_PHOTOS"; do
     log "mirroring bucket $b"
-    mc mirror --quiet --overwrite --remove "sp/$b" "$STAGING/$b"
+    mkdir -p "$STAGING/$b" || return 1   # an empty bucket still gets its directory
+    # --use-server-modtime: no extra request per object to compare times.
+    rclone sync --use-server-modtime "sp:$b" "$STAGING/$b" || return 1
   done
   # 2. Config bundle: .env (contains SETTINGS_ENCRYPTION_KEY), certs + CA key,
   #    Keycloak realm files.
   rm -rf "$STAGING/config"
-  mkdir -p "$STAGING/config"
-  cp /config/infra.env "$STAGING/config/infra.env"
-  cp -R /config/certs "$STAGING/config/certs"
-  cp -R /config/realms "$STAGING/config/realms"
+  mkdir -p "$STAGING/config" || return 1
+  cp /config/infra.env "$STAGING/config/infra.env" || return 1
+  cp -R /config/certs "$STAGING/config/certs" || return 1
+  cp -R /config/realms "$STAGING/config/realms" || return 1
   chmod -R go-rwx "$STAGING/config"
   # 3. Snapshot + retention.
   log "restic backup"
-  restic backup --host "${SERVER_HOST:-securepatrol}" --tag securepatrol "$STAGING"
+  restic backup --host "${SERVER_HOST:-securepatrol}" --tag securepatrol "$STAGING" || return 1
   log "restic forget/prune (30 daily, 12 monthly)"
   restic forget --host "${SERVER_HOST:-securepatrol}" --tag securepatrol \
     --keep-daily 30 --keep-monthly 12 --prune

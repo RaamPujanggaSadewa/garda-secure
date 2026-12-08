@@ -45,6 +45,7 @@ jobs:
           shellcheck --version
           shellcheck --shell=sh --severity=warning scripts/*.sh keycloak/new-realm.sh postgres/init/*.sh minio/*.sh \
             nginx/docker-entrypoint.d/*.sh backup-offsite/*.sh backup-offsite/offsite-health \
+            backup-offsite/rclone/*.sh \
             alertmanager/entrypoint.sh ../web/docker-entrypoint.d/*.sh ../install.sh
       - name: install.sh tests (stubbed host; the real run is ci-installer.yml)
         run: sh scripts/test-install.sh

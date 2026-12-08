@@ -96,6 +96,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| Off-site backup image: AGPL `mc` replaced by a two-backend rclone build, licences and source notice in the image, failed mirror no longer reported OK; no migration (D-107). Follow-ups: lawyer review (GPL packages of the Alpine base in all images; offline image bundles); licence texts for restic's, the API's and the web bundle's libraries | `mikbalt/mc-licence` | 2026-12-08 | this PR |
 | Proprietary licence (`LICENSE`, README, `UNLICENSED` manifest); no migration (D-105). Follow-ups: lawyer review; third-party notices in shipped artefacts; decide whether auditors may run `garda-verify`; remove the committed `backend/garda-verify` binary | `mikbalt/licence` | 2026-12-08 | this PR |
 | TAQ-37 part 1: operator status view (platform-admin), `make restore-drill`, full-drill fixes, design for web-triggered update/restore (owner choice open); no migration (D-099). Follow-ups: `offsite.sh` writes check result 0 before any check ran, so `OffsiteCheckFailed` can fire on a new install; public `/health` reports a fixed `1.0.0`; no release published yet | `mokhataq/taq-37-ops-status` | 2026-12-08 | this PR |
 | Client companies: access enforcement, client deactivation; no migration (D-098, TAQ-25 design PR 3, stacked on PR 2). Follow-ups: design PR 4 and later wait for owner choices B, C, G, H, I; do not set `VENDOR_REALM` on a realm with client users before PR 5 | `mokhataq/taq-25-clients` | 2026-12-08 | this PR (in review) |
