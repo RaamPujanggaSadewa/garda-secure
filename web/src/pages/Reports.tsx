@@ -13,6 +13,7 @@ import { KpiReport } from './reports/KpiReport'
 import { ComplianceReport } from './reports/ComplianceReport'
 import { ProofPackReport } from './reports/ProofPackReport'
 import { ExportAuditReport } from './reports/ExportAuditReport'
+import { ScorecardReport } from './reports/ScorecardReport'
 import type { Site } from '../types'
 
 const FORMAT_NAME = { xlsx: 'Excel', csv: 'CSV', pdf: 'PDF' } as const
@@ -92,6 +93,7 @@ function ReportView({ def, site }: { def: ReportDef; site: Site }) {
         </Link>
         <PageHeader icon={def.icon} title={title} subtitle={t(def.question)} />
       </div>
+      {def.key === 'scorecard' && <ScorecardReport site={site} />}
       {def.key === 'daily' && <DailyReport site={site} title={title} />}
       {def.key === 'monthly' && <MonthlyReport site={site} title={title} />}
       {def.key === 'patrol' && <PatrolReport site={site} title={title} />}

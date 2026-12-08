@@ -43,6 +43,6 @@ Keep implementation details out of the map.
 | SOS alerts | [sos-alerts.md](sos-alerts.md) | `sos-acknowledge.mjs` | admin, supervisor |
 | Patrol routes & schedules | [patrol-routes.md](patrol-routes.md) | `patrol-route-schedule.mjs` | admin |
 | Attendance & corrections | [attendance.md](attendance.md) | `attendance-history.mjs` | admin, supervisor, hr, client-readonly |
-| Reports & exports | [reports.md](reports.md) | `reports-compliance-export.mjs` | admin, supervisor, hr, client-readonly |
+| Reports & exports | [reports.md](reports.md) | `reports-compliance-export.mjs`, `reports-scorecard.mjs` | admin, supervisor, hr, client-readonly |
 
 Not mapped yet: dashboard and setup guide, guards and PINs, shift schedules, incidents and visitors, settings (rules, devices, channels, backups), audit log, push notifications, the Flutter tablet app. `web/e2e/*.spec.ts` covers most of them and is the place to copy selectors from.

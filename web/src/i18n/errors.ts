@@ -231,6 +231,14 @@ export const ERROR_CODES: Record<string, Pair> = {
     en: 'Only a vendor administrator with access to every location can do this.',
     id: 'Hanya administrator vendor dengan akses ke semua lokasi yang dapat melakukan ini.',
   },
+  targets_need_all_sites: {
+    en: 'Only an administrator with access to every location can set targets.',
+    id: 'Hanya administrator dengan akses ke semua lokasi yang dapat mengatur target.',
+  },
+  target_out_of_range: {
+    en: 'A target is out of range: percentages 0 to 100, response time up to 1440 minutes.',
+    id: 'Target di luar batas: persentase 0 sampai 100, waktu respons paling lama 1440 menit.',
+  },
   client_org_id_required: { en: 'Choose the client company, or none.', id: 'Pilih perusahaan klien, atau tanpa klien.' },
   unknown_client: { en: 'This client company does not exist.', id: 'Perusahaan klien ini tidak ada.' },
   client_name_taken: { en: 'A client company with this name already exists.', id: 'Perusahaan klien dengan nama ini sudah ada.' },

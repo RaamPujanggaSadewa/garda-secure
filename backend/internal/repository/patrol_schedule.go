@@ -302,6 +302,17 @@ func (c *ComplianceCounts) finish() {
 	}
 }
 
+// Add sums the outcomes of another period or site.
+func (c *ComplianceCounts) Add(o ComplianceCounts) {
+	c.Expected += o.Expected
+	c.StartedOnTime += o.StartedOnTime
+	c.Late += o.Late
+	c.Missed += o.Missed
+	c.Pending += o.Pending
+	c.CompliancePct = nil
+	c.finish()
+}
+
 // ComplianceRow is the schedule compliance of one route on one site-local day.
 type ComplianceRow struct {
 	Date      string `json:"date"` // YYYY-MM-DD in the site's time zone (by due time)
