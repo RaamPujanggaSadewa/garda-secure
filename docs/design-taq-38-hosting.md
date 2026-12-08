@@ -4,16 +4,17 @@ Status: **proposed**. Nothing here is decided or built; the choice is the owner'
 
 Words: **operator** = the project operator who would run GARDA for others. **Vendor** = the security company that buys
 it (one install). **Client** = the vendor's customer.
+The [runbook](runbook.md) says "operator" for whoever runs the server, today the vendor's own staff.
 
 ## 1. Today
 
 GARDA is sold and built as self-hosted: one Docker Compose server, data on the vendor's premises (PRD NFR-01, NFR-02;
-[README](../README.md); [sales guide](sales-guide/), which says "not on a third-party cloud"). Facts that shape every
-option:
+[README](../README.md); [sales guide](sales-guide/), which says the company's on-premise server "or a designated server",
+not a third-party cloud). Facts that shape every option:
 
 - [`install.sh`](../install.sh) sets up one stack per server (fixed ports 80, 443, 9443) and builds the images there.
-  It does not upgrade or change the firewall. There is no release tag yet, so `deploy.sh` and the CD path
-  ([runbook](runbook.md) §7) are not usable on an installed server.
+  It does not upgrade or change the firewall. There is no release tag yet, so `deploy.sh` and the CD path are not
+  usable; an installed server is updated by hand, rebuilding from source (runbook §7, `VERSION=dev`).
 - The CD workflow deploys to **one** server (one `production` environment). Nothing manages several.
 - `platform-admin` and `.env` are install-wide: channels, backups and ops alerts (runbook §2).
 - Monitoring is per server, bound to localhost (runbook §8). There is no fleet view.
@@ -25,12 +26,14 @@ option:
 
 ## 2. Options
 
-| | Model | Server and account | Operator can see data |
-|---|---|---|---|
-| **A** | Not offered. Self-hosted only; installation help at most | vendor's | only if the vendor shows it |
-| **B** | Managed on the vendor's server: operator installs, updates, watches, restores | vendor's (premises or its own cloud account) | yes, while it has access |
-| **C** | Hosted, one dedicated server per vendor | operator's | yes, always |
-| D | Hosted, one install shared by several vendors | operator's | yes, all vendors |
+| | Model | Server and account | Operator can see data | For | Against | Effort to start |
+|---|---|---|---|---|---|---|
+| **A** | Not offered. Self-hosted only; installation help at most | vendor's | only if the vendor shows it | no duty of running others' data | vendors without IT staff may not buy | none |
+| **B** | Managed on the vendor's server: operator installs, updates, watches, restores | vendor's (premises or its own cloud account) | yes, while it has access | service income without hosting | each server differs; remote access to arrange | small |
+| **C** | Hosted, one dedicated server per vendor | operator's | yes, always | vendor needs no server or IT staff; operator controls one kind of environment | operator carries uptime, security and cost | large |
+| D | Hosted, one install shared by several vendors | operator's | yes, all vendors | fewest servers | no isolation between vendors | very large |
+
+Effort is a rough ranking, not an estimate.
 
 ### What each needs
 
@@ -44,7 +47,14 @@ question still applies.
 - Per-vendor deploy target: today's CD takes one, so deploy by hand with `infra/scripts/deploy.sh`.
 - `ALERT_*` and ops-alert recipients pointing at the operator (runbook §4, §8). A server that is off sends nothing, so
   an outside uptime check on `/ready` is also needed; the product has none.
-- PRD NFR-01 and NFR-02 stay true.
+- **On the vendor's premises,** PRD NFR-01 and NFR-02 stay true. **In the vendor's cloud account** they do not: that
+  variant needs the same PRD and sales wording change as C.
+- **Tamper evidence gets weaker** (also in C). The signer key is kept out of backups so that whoever holds the database
+  backups does not also hold the key (runbook §10). An operator with root reaches both. Independence then rests on
+  clients pinning the key fingerprint and on signed heads copied to storage the operator cannot change
+  (`signer export`; automatic delivery, TAQ-22, is not built).
+- With client companies on, `PLATFORM_ADMIN_REALMS` must be exactly `VENDOR_REALM` or the API does not start (runbook
+  §2). The operator's `platform-admin` account then lives in the vendor's own realm and must be removed at the end.
 
 **C.** Everything in B, plus:
 - A PRD change (NFR-01, NFR-02) and new sales wording.
@@ -52,12 +62,9 @@ question still applies.
   run against Let's Encrypt itself (§6).
 - A cloud firewall (Docker bypasses `ufw`, runbook §1) and disk encryption set up by hand (runbook §5).
 - Off-site storage in a second location for every server.
-- **Sites depend on their internet link.** Tablets queue records offline, but an SOS reaches the server and its
-  recipients only once the tablet has a connection. A LAN server does not have that dependency.
-- **Tamper evidence gets weaker.** The signer key is kept out of backups so that whoever holds the database does not
-  also hold the key (runbook §10). A hosting operator holds both. The vendor and its clients would need the key
-  fingerprint out of band and signed heads copied to storage the operator cannot change (`signer export`; automatic
-  delivery, TAQ-22, is not built).
+- **Every site depends on its internet link.** Tablets queue records offline, but an SOS reaches the server only once
+  the tablet has a connection. A premises server avoids this only for sites on its own network; remote sites need
+  internet either way, and e-mail and WhatsApp alerts need the server's internet.
 - An exit path: hand the vendor its dumps, photos, `.env` and signer key. The runbook covers disaster restore, not
   handover.
 
@@ -101,10 +108,11 @@ visitor ID numbers and photos, and incident photos.
 
 - Roles: is the vendor the controller and the operator a processor? Where does the client stand? Does B change the
   answer compared with C?
-- Written processing agreement: instructions, sub-processors (hosting, mail, Meta, Google for tablet push, which
-  carries guard and site names in readable form, runbook §4), audit, return and deletion at the end.
-- Breach notice: the law sets 3 x 24 hours. Who detects, who notifies, and how fast must the processor tell the
-  controller?
+- Written processing agreement: instructions, sub-processors (hosting, mail, Meta; Google for tablet push, which
+  carries guard and site names in readable form; Google, Mozilla, Apple and Microsoft for browser push, which see
+  metadata only, runbook §4), audit, return and deletion at the end.
+- Breach notice: we understand the law sets 3 x 24 hours, to the data subject and the authority (to be confirmed).
+  When does the clock start, who notifies, and how fast must the processor tell the controller?
 - Are selfies or any other field "specific" (sensitive) data? Is an impact assessment or a data protection officer
   required?
 - Where may data be stored? Rules for servers outside Indonesia, and any client or sector demand for local storage.
@@ -118,24 +126,31 @@ visitor ID numbers and photos, and incident photos.
 
 Before:
 - [ ] Contract, processing agreement and support scope signed
+- [ ] Incident and breach procedure with contacts on both sides, fitted to the notice period (§5)
 - [ ] Server sized (runbook §1), disk encrypted, firewall: 80, 443, 9443 only; admin access by VPN or SSH
 - [ ] DNS name; install a pinned release; certificate and its renewal job
-- [ ] `.env`, signer key and fingerprint stored per vendor, apart from the server; fingerprint given to the vendor
-- [ ] Operator realm and `PLATFORM_ADMIN_REALMS` set; personal admin with OTP; named accounts, no shared ones
+- [ ] `.env` and signer key copy stored per vendor, apart from the server, holder as agreed (choice 5)
+- [ ] Key fingerprint given to the vendor and its clients on paper or in person; `CHAIN_KEY_PINS` set (runbook §10)
+- [ ] `PLATFORM_ADMIN_REALMS` set (= `VENDOR_REALM` if used); named accounts with OTP, no shared ones
+- [ ] Master realm hardened: bootstrap admin removed, break-glass admin, automation client; `ADMIN_ALLOW_CIDRS`
+  limited (runbook §2)
+- [ ] Retention periods (`RETENTION_*`) agreed with the vendor and set (runbook §10)
 - [ ] SMTP and WhatsApp (whose accounts?), notification rules, live delivery test (runbook §4)
 - [ ] Off-site backup in another location; full restore drill passed (runbook §5)
 - [ ] Alerts and outside uptime check reach the operator; a test alert received
 - [ ] Tablet APK for this server, signing key safe, MDM (runbook §3)
 
 Monthly: restore drill, alerts and disk, updates (runbook §7), staff access review. Quarterly: full restore drill.
+Daily until TAQ-22 exists, on a schedule you set up: `signer export` copied off the server (runbook §10).
 
 End of contract: hand over data and proof packs, remove operator access, delete data and backups as agreed, record it.
 
 ## 7. Recommendation
 
-1. **Now: A as the product, with B as an optional paid service** for a vendor that asks. It keeps data where the PRD
-   and the sales material say it is, needs no hosting platform, and shows what operating a customer costs. The operator
-   still has data access, so the agreement in §5 is needed.
+1. **Now: A as the product, with B on the vendor's premises as an optional paid service** for a vendor that asks. It
+   keeps data where the PRD and the sales material say it is, needs no hosting platform, and shows what operating a
+   customer costs. The operator still has data access, so the agreement in §5 is needed. B in a cloud account only
+   after the PRD and sales wording change.
 2. **Before taking money for B:** choose a licence, publish a first release, run one vendor for a few months and record
    the hours.
 3. **Consider C later**, one server per vendor, only if several vendors cannot or will not run a server, and after the
@@ -149,8 +164,9 @@ None of these is decided here.
 
 | | Question | Recommendation |
 |---|---|---|
-| 1 | Which model: A, B, C? | A, with B on request |
+| 1 | Which model: A, B, C? | A, with B on premises on request |
 | 2 | Licence of the public repository, and what a paying vendor gets | decide first |
 | 3 | Pricing structure (§3) | setup fee plus flat monthly per install |
 | 4 | Support level (§4) | business hours |
-| 5 | Who holds the signer key and WhatsApp account in a managed install | the vendor |
+| 5 | Who holds the offline signer key copy in a managed install? Runbook §10 keeps it from whoever holds the database backups, which in B is the vendor and the operator | a third party named in the contract; clients keep the fingerprint and exports |
+| 6 | Whose WhatsApp Business account? | the vendor's: its number and its recipients |
