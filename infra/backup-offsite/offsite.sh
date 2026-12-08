@@ -66,27 +66,36 @@ ensure_repo() {
   fi
 }
 
+# A part that cannot be copied fails the run but does not stop it: whatever
+# could be copied still goes off-site. set -e is off inside a function called
+# from `if`, so every failure is handled here.
 do_backup() {
-  # `|| return 1`: set -e is off inside a function called from `if`.
   ensure_repo || return 1
-  # 1. Buckets -> staging (incremental; sync keeps the mirror exact).
+  failed=0
+  # 1. Buckets -> staging (incremental; sync keeps the mirror exact and deletes
+  #    nothing when it meets an error).
   for b in "$MINIO_BUCKET_BACKUPS" "$MINIO_BUCKET_PHOTOS"; do
     log "mirroring bucket $b"
-    mkdir -p "$STAGING/$b" || return 1   # an empty bucket still gets its directory
+    mkdir -p "$STAGING/$b" || failed=1   # an empty bucket still gets its directory
     # --use-server-modtime: no extra request per object to compare times.
-    rclone sync --use-server-modtime "sp:$b" "$STAGING/$b" || return 1
+    rclone sync --use-server-modtime "sp:$b" "$STAGING/$b" || { failed=1; log "mirroring bucket $b FAILED"; }
   done
   # 2. Config bundle: .env (contains SETTINGS_ENCRYPTION_KEY), certs + CA key,
   #    Keycloak realm files.
   rm -rf "$STAGING/config"
-  mkdir -p "$STAGING/config" || return 1
-  cp /config/infra.env "$STAGING/config/infra.env" || return 1
-  cp -R /config/certs "$STAGING/config/certs" || return 1
-  cp -R /config/realms "$STAGING/config/realms" || return 1
-  chmod -R go-rwx "$STAGING/config"
+  mkdir -p "$STAGING/config" || failed=1
+  cp /config/infra.env "$STAGING/config/infra.env" || failed=1
+  cp -R /config/certs "$STAGING/config/certs" || failed=1
+  cp -R /config/realms "$STAGING/config/realms" || failed=1
+  chmod -R go-rwx "$STAGING/config" || failed=1
   # 3. Snapshot + retention.
   log "restic backup"
   restic backup --host "${SERVER_HOST:-securepatrol}" --tag securepatrol "$STAGING" || return 1
+  # An incomplete run must not push complete snapshots out of retention.
+  if [ "$failed" != 0 ]; then
+    log "snapshot taken but incomplete; skipping forget/prune"
+    return 1
+  fi
   log "restic forget/prune (30 daily, 12 monthly)"
   restic forget --host "${SERVER_HOST:-securepatrol}" --tag securepatrol \
     --keep-daily 30 --keep-monthly 12 --prune

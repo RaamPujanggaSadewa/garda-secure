@@ -68,11 +68,18 @@ jobs:
             grep -q "^restic " versions.txt
             grep -qE "^rclone v[0-9]+\.[0-9]+\.[0-9]+$" versions.txt   # an upstream tag
             grep -q "^busybox .*GPL" alpine-packages.txt
-            while read -r module version; do
-              test -n "$(find "rclone/$module" -type f | head -n 1)" || { echo "no licence for $module $version" >&2; exit 1; }
-            done < rclone/modules.txt
+            for tool in restic rclone; do
+              while read -r module version; do
+                test -n "$(find "$tool/$module" -type f | head -n 1)" || { echo "no licence for $module $version ($tool)" >&2; exit 1; }
+              done < "$tool/modules.txt"
+              echo "$tool: $(wc -l < "$tool/modules.txt") linked modules"
+            done
+            # NOTICE names the MPL modules: it must name every one that ships.
+            for f in $(grep -rl "^Mozilla Public License" restic rclone); do
+              module=${f#*/}; module=${module%/*}
+              grep -qF "$module" NOTICE || { echo "MPL module not in NOTICE: $module" >&2; exit 1; }
+            done
             cat versions.txt
-            echo "linked modules: $(wc -l < rclone/modules.txt)"
             left=$(find / -xdev \( -name mc -o -name mcli \) -type f -o -xdev \( -name mc -o -name mcli \) -type l)
             test -z "$left" || { echo "mc is still in the image: $left" >&2; exit 1; }'
 
@@ -252,23 +259,50 @@ jobs:
           docker compose exec -T backup-offsite /usr/local/bin/entrypoint.sh snapshots
           docker compose exec -T backup-offsite cat /status/securepatrol_offsite.prom | grep -q 'sp_offsite_backup_last_result 1'
 
-      - name: Bucket mirror — copies, removes, and a failed mirror fails the run (D-107)
+      - name: Bucket mirror — copies and removes; a failed mirror fails the run but still snapshots (D-107)
         run: |
+          envv() { grep "^$1=" .env | head -1 | cut -d= -f2-; }
           s3() { docker compose run --rm --no-deps -T --entrypoint sh minio-init -euc "$1"; }
           backup() { docker compose exec -T backup-offsite /usr/local/bin/entrypoint.sh run; }
-          staged="/cache/staging/$(grep '^MINIO_BUCKET_PHOTOS=' .env | cut -d= -f2-)/ci/sub dir/probe.jpg"
+          # A fresh container has no /tmp/offsite.env, so -e overrides reach the script.
+          broken() { docker compose run --rm --no-deps -T -e "$1" backup-offsite run; }
+          snapshot() { docker compose exec -T backup-offsite restic snapshots latest --json | jq -er '.[-1].id'; }
+          in_latest() { docker compose exec -T backup-offsite restic dump latest "$1"; }
+          result() { docker compose exec -T backup-offsite grep -qx "sp_offsite_backup_last_result $1" /status/securepatrol_offsite.prom; }
+          photo="/cache/staging/$(envv MINIO_BUCKET_PHOTOS)/ci/sub dir/probe.jpg"
+          dump="/cache/staging/$(envv MINIO_BUCKET_BACKUPS)/ci/probe.txt"
+
           s3 'printf ci-photo | mc pipe "sp/$MINIO_BUCKET_PHOTOS/ci/sub dir/probe.jpg"'
           backup
-          [ "$(docker compose exec -T backup-offsite restic dump latest "$staged")" = ci-photo ]
+          [ "$(in_latest "$photo")" = ci-photo ]
+
+          # Every mirror fails: the copy already staged is kept, and it is still snapshotted.
           s3 'mc rm "sp/$MINIO_BUCKET_PHOTOS/ci/sub dir/probe.jpg"'
-          backup
-          docker compose exec -T backup-offsite test ! -e "$staged"
-          if docker compose run --rm --no-deps -T -e MINIO_BUCKET_PHOTOS=ci-no-such-bucket backup-offsite run; then
+          before=$(snapshot)
+          if broken RCLONE_CONFIG_SP_SECRET_ACCESS_KEY=ci-wrong-secret; then
             echo "a failed mirror was reported as a successful backup" >&2; exit 1
           fi
-          docker compose exec -T backup-offsite grep -qx 'sp_offsite_backup_last_result 0' /status/securepatrol_offsite.prom
+          result 0
+          [ "$(snapshot)" != "$before" ]
+          [ "$(in_latest "$photo")" = ci-photo ]
+
+          # One bucket fails: the other one still reaches the new snapshot.
+          s3 'printf ci-dump | mc pipe "sp/$MINIO_BUCKET_BACKUPS/ci/probe.txt"'
+          before=$(snapshot)
+          if broken MINIO_BUCKET_PHOTOS=ci-no-such-bucket; then
+            echo "a failed mirror was reported as a successful backup" >&2; exit 1
+          fi
+          result 0
+          [ "$(snapshot)" != "$before" ]
+          [ "$(in_latest "$dump")" = ci-dump ]
+
+          # The next good run is exact again.
+          s3 'mc rm "sp/$MINIO_BUCKET_BACKUPS/ci/probe.txt"'
           docker compose exec -T backup-offsite rmdir /cache/staging/ci-no-such-bucket
           backup
+          result 1
+          docker compose exec -T backup-offsite test ! -e "$photo"
+          docker compose exec -T backup-offsite test ! -e "$dump"
 
       - name: System status inputs — the API can read the off-site result and knows its tag (TAQ-37)
         run: |

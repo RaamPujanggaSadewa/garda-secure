@@ -1305,10 +1305,13 @@ G(1), answered by the owner on 2026-12-08.
   official rclone 1.76.0 binary also links `github.com/cloudsoda/sddl` under LGPL-3.0 (SMB support). The build fails if a linked
   module has no licence file or a GPL-family one. Two are MPL-2.0 (`hashicorp/go-cleanhttp`, `hashicorp/go-retryablehttp`),
   unmodified; the notice says where their source is.
-- `/usr/share/licenses/` in the image holds `NOTICE`, the restic, rclone, Go and module licence texts, the built versions and the
-  list of Alpine packages with their licences. CI checks this in the built image (CI - E2E stack).
+- `/usr/share/licenses/` in the image holds `NOTICE`, the restic, rclone, Go and module licence texts (the modules of both
+  binaries, read from the binaries at build time; restic has one MPL-2.0 module, `hashicorp/golang-lru`), the built versions and
+  the list of Alpine packages with their licences. CI checks this in the built image (CI - E2E stack).
 - `minio-init` and the restore commands in the runbook still run the `pgsty/mc` image as published; we do not copy or push it. An
   offline bundle or registry mirror of the stack's images would be distribution, of `mc` and of Silo (AGPL-3.0).
-- Not covered: every image we push also holds Alpine's GPL packages (busybox, apk-tools and others) from the base image, and
-  restic's own Go libraries ship without their licence texts, as do those of our Go binaries and the web bundle (D-105 follow-up).
-- Also fixed: a failed bucket mirror was reported as a successful backup (`set -e` is off inside a function called from `if`).
+- Not covered: every image we push also holds Alpine's GPL packages (busybox, apk-tools and others) from the base image, without
+  the GPL texts or source; the libraries of our Go binaries and the web bundle ship without licence texts (D-105 follow-up).
+- Also fixed: a failed bucket mirror was reported as a successful backup. A run in which a bucket or the config bundle cannot be
+  copied still snapshots everything else, is reported as failed, and skips `forget --prune`, so incomplete snapshots do not push
+  complete ones out of retention (the repository grows until the cause is fixed).

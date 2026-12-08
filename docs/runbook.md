@@ -802,7 +802,9 @@ Off-site and secrets:
   `SETTINGS_ENCRYPTION_KEY` saved SMTP/WhatsApp secrets are — keep `.env` in the
   password manager.
 * Manual runs: `make offsite-backup`, `make offsite-check`, `make offsite-snapshots`.
-* The job copies the buckets with `rclone sync` (D-107). Licences and the source notice of what the
+* The job copies the buckets with `rclone sync` (D-107). If a bucket or the config bundle cannot be
+  copied, the run still snapshots the rest, reports failure and prunes nothing; for a failed bucket,
+  staging keeps what it had. Read `docker compose logs backup-offsite` and fix the cause. Licences and the source notice of what the
   image contains: `docker compose exec backup-offsite cat /usr/share/licenses/NOTICE`.
 * A disk or share mounted on that path while the stack runs (or late at boot) is
   seen by the job without a restart. It then starts a new repository there; copies

@@ -11,10 +11,15 @@ rclone - MIT, text in rclone/github.com/rclone/rclone/COPYING
   Built from unmodified upstream source with only the local and S3 backends.
   Source: https://github.com/rclone/rclone (the tag for the version in versions.txt)
 
-Go libraries compiled into rclone - rclone/modules.txt lists each one with its
-  version, and their licence files are under rclone/<module path>/. The Go
-  standard library licence is in go/LICENSE.
-  Source of any of them, including those under the Mozilla Public License 2.0:
+Go libraries compiled into restic and rclone - restic/modules.txt and
+  rclone/modules.txt list each one with its version, as recorded in the binary;
+  their licence and notice files are under restic/<module path>/ and
+  rclone/<module path>/. The Go standard library licence is in go/LICENSE.
+  Some are under the Mozilla Public License 2.0, unmodified:
+    github.com/hashicorp/golang-lru/v2 (restic)
+    github.com/hashicorp/go-cleanhttp (rclone)
+    github.com/hashicorp/go-retryablehttp (rclone)
+  Source of any listed module, including those:
   https://proxy.golang.org/<module>/@v/<version>.zip
   (write each capital letter in <module> as "!" followed by the small letter).
 
