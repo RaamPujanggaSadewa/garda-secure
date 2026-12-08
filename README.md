@@ -32,7 +32,15 @@ garda-secure/
 
 ## Quick Start
 
-### Full stack (Docker, production-like)
+### New Ubuntu server (one command)
+```bash
+curl -fsSL https://raw.githubusercontent.com/mikbalt/garda-secure/init/install.sh \
+  | sudo sh -s -- --host patrol.example.co.id
+```
+Checks the server, installs Docker if needed and starts the stack; safe to run again.
+Options and limits: [runbook §1](docs/runbook.md#1-first-install).
+
+### Full stack by hand (Docker, production-like)
 ```bash
 cd infra
 make env SERVER_HOST=patrol.example.co.id   # .env with random secrets (DNS name or LAN IP)

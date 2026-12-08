@@ -13,6 +13,47 @@ refer to [docs/audit-2026-10.md](audit-2026-10.md).
 
 ## 1. First install
 
+### One command (Ubuntu server)
+
+On a new Ubuntu 24.04 server (x86_64, 4 GB memory minimum and 8 GB recommended,
+10 GB free disk minimum and 40 GB recommended), with the DNS record for the server
+already pointing at it (or use its IP address):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mikbalt/garda-secure/init/install.sh \
+  | sudo sh -s -- --host patrol.example.co.id --offsite /mnt/securepatrol-offsite
+```
+
+[`install.sh`](../install.sh) checks the server and lists every problem before it
+changes anything, installs what is missing (git, make, openssl, jq, Docker from
+Docker's apt repository), clones the repository to `/opt/securepatrol`, then runs
+`make env`, `make certs`, `make preflight` and `make up`, and waits until the app,
+the API and Keycloak answer. The images are built on the server, so it needs
+internet access (GitHub, Docker Hub, quay.io, gcr.io, the Go and npm registries).
+When it finishes it prints what is left to do by hand: save `.env`, trust the CA on
+devices, create users, mount the backup disk.
+
+* **Check only:** add `--check`. Nothing is changed.
+* **Run again** after a failure or at any time: `sudo sh /opt/securepatrol/install.sh`.
+  It keeps `infra/.env`, the certificate, the signer key and all data volumes, and
+  dumps the databases to `infra/backups/` first if they are running.
+* **It does not upgrade:** the source tree is never updated (§7).
+* **It refuses** to continue if data volumes exist without their `.env` (restore the
+  file, §5), if a stack already runs from another directory, if `--host` differs
+  from the installed address, or if a needed port is taken. It does not replace an
+  existing Docker and does not touch the firewall.
+* **Firewall:** open TCP 80, 443 and 9443 to the devices. Ports published by Docker
+  bypass `ufw`, so restrict them at the network or cloud firewall.
+* **Files belong to root.** Run `make` commands with `sudo` from
+  `/opt/securepatrol/infra`.
+* CI runs this on `ubuntu-24.04` (`ci-installer.yml`). It does not prove real DNS,
+  Let's Encrypt (§6), a firewall or NAT, a second disk, arm64, or a small server.
+
+### By hand
+
+The same steps one by one, for other Linux distributions or when you want to review
+`.env` before the first start.
+
 Requirements: Linux server, Docker 24+ with Compose **v2.24+** (the app overlay uses
 `!override`), `make`, `openssl`, `jq`, `git`. A **second disk or NAS share** for the
 off-site backup (§5).
@@ -1192,6 +1233,8 @@ appending a false change: that appears as a new chain entry with its origin. The
 
 | Symptom | Check |
 |---|---|
+| `install.sh` stops with `FAIL` lines | Nothing was changed yet: fix each line, run again (§1). |
+| `install.sh` stops with `FAILED at step` | The output above the line says why (often network access while pulling or building images). Run it again. |
 | `make up` stops in preflight | Fix the FAIL lines; `make preflight` re-checks. |
 | Browser that used the app before can't reach the start page (endless loading, error after login, wrong organisation) | Open `https://SERVER_HOST/?reset`: clears this browser's sign-in state and the Keycloak session, then sign in again. `/?org` only re-opens the organisation picker. After 20 s of loading the app offers *Reset sign-in* itself. |
 | Web login loops / "invalid token" | `KEYCLOAK_PUBLIC_URL` = `https://SERVER_HOST/auth` (the URL in the browser + `/auth`) and the realm in `KEYCLOAK_REALMS`; `make keycloak-config`. |
