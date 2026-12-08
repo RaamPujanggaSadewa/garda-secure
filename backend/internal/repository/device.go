@@ -67,7 +67,21 @@ func GetDevice(ctx context.Context, db DBTX, id string) (*model.Device, error) {
 	return &d, nil
 }
 
-// ListDevicesByRealm returns every device registered in a realm.
+// ListDevices returns the tablets a web caller may manage: its sites' tablets
+// and the realm's unassigned ones.
+func ListDevices(ctx context.Context, db DBTX, scope model.Scope) ([]model.Device, error) {
+	rows, err := db.Query(ctx,
+		`SELECT `+deviceColumns+` FROM devices
+		 WHERE keycloak_realm = $1 AND (NOT $2 OR site_id IS NULL OR site_id = ANY($3::uuid[]))
+		 ORDER BY status, name`, scope.Realm, scope.Limited, scope.Sites)
+	if err != nil {
+		return nil, fmt.Errorf("ListDevices: %w", err)
+	}
+	return collect(rows, scanDeviceRows)
+}
+
+// ListDevicesByRealm returns every device registered in a realm, to match the
+// realm's tablet accounts. It applies no site scope: use ListDevices for lists.
 func ListDevicesByRealm(ctx context.Context, db DBTX, realm string) ([]model.Device, error) {
 	rows, err := db.Query(ctx,
 		`SELECT `+deviceColumns+` FROM devices WHERE keycloak_realm = $1 ORDER BY status, name`, realm)

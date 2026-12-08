@@ -6,7 +6,6 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/securepatrol/backend/internal/middleware"
 	"github.com/securepatrol/backend/internal/repository"
 	"github.com/securepatrol/backend/internal/service"
 )
@@ -16,12 +15,12 @@ import (
 // RFC 3339 timestamps or UTC dates (YYYY-MM-DD, to inclusive). Rows have no
 // site, so users limited to some sites get none of the log.
 func (h *Handler) listAudit(c *fiber.Ctx) error {
-	p := middleware.GetPrincipal(c)
-	if p.SitesRestricted {
+	scope := scopeOf(c)
+	if scope.Limited {
 		return h.fail(c, service.Forbidden("audit_site_limited", "the audit log needs access to every site of the organisation"))
 	}
 	f := repository.AuditFilter{
-		Realm: p.Realm, Actor: c.Query("actor"),
+		Realm: scope.Realm, Actor: c.Query("actor"),
 		ResourceType: c.Query("resource_type"), ResourceID: c.Query("resource_id"),
 	}
 	var err error

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -282,12 +281,9 @@ func (h *Handler) listGuards(c *fiber.Ctx) error {
 		}
 		return c.JSON(guards)
 	}
-	guards, err := repository.ListGuardsByRealm(c.Context(), h.DB, middleware.GetPrincipal(c).Realm)
+	guards, err := repository.ListGuards(c.Context(), h.DB, scopeOf(c))
 	if err != nil {
 		return h.fail(c, err)
-	}
-	if p := middleware.GetPrincipal(c); p.SitesRestricted {
-		guards = slices.DeleteFunc(guards, func(g model.Guard) bool { return g.SiteID == nil || !p.CanSeeSite(*g.SiteID) })
 	}
 	return c.JSON(guards)
 }
@@ -383,14 +379,9 @@ func (h *Handler) setGuardPin(c *fiber.Ctx) error {
 // ── Devices (admin) ──────────────────────────────────────────────────────────
 
 func (h *Handler) listDevices(c *fiber.Ctx) error {
-	devices, err := repository.ListDevicesByRealm(c.Context(), h.DB, middleware.GetPrincipal(c).Realm)
+	devices, err := repository.ListDevices(c.Context(), h.DB, scopeOf(c))
 	if err != nil {
 		return h.fail(c, err)
-	}
-	// Site-scoped admins see the tablets of their sites and unassigned ones
-	// (to approve them).
-	if p := middleware.GetPrincipal(c); p.SitesRestricted {
-		devices = slices.DeleteFunc(devices, func(d model.Device) bool { return d.SiteID != nil && !p.CanSeeSite(*d.SiteID) })
 	}
 	if err := h.withHealth(c, devices); err != nil {
 		return h.fail(c, err)
@@ -403,7 +394,7 @@ func (h *Handler) updateDevice(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
-	if p := middleware.GetPrincipal(c); d.KeycloakRealm != p.Realm || (d.SiteID != nil && !p.CanSeeSite(*d.SiteID)) {
+	if !scopeOf(c).AllowsDevice(d) {
 		return h.fail(c, repository.ErrNotFound)
 	}
 	middleware.SetAuditBefore(c, d)
@@ -470,7 +461,7 @@ func (h *Handler) resetDevice(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
-	if p := middleware.GetPrincipal(c); d.KeycloakRealm != p.Realm || (d.SiteID != nil && !p.CanSeeSite(*d.SiteID)) {
+	if !scopeOf(c).AllowsDevice(d) {
 		return h.fail(c, repository.ErrNotFound)
 	}
 	middleware.SetAuditBefore(c, d)

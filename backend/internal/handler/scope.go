@@ -1,8 +1,6 @@
 package handler
 
 import (
-	"slices"
-
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/securepatrol/backend/internal/middleware"
@@ -10,18 +8,17 @@ import (
 	"github.com/securepatrol/backend/internal/repository"
 )
 
-// visibleSites returns the sites of the caller's realm, limited to the
-// caller's allowed sites when the token restricts them (F4, D-035).
+// scopeOf is what the web caller may see; without a principal, nothing.
+func scopeOf(c *fiber.Ctx) model.Scope {
+	if p := middleware.GetPrincipal(c); p != nil {
+		return p.Scope()
+	}
+	return model.Scope{Limited: true}
+}
+
+// visibleSites returns the sites in the caller's scope (F4, D-035).
 func (h *Handler) visibleSites(c *fiber.Ctx, includeInactive bool) ([]model.Site, error) {
-	p := middleware.GetPrincipal(c)
-	sites, err := repository.ListSitesByRealm(c.Context(), h.DB, p.Realm, includeInactive)
-	if err != nil {
-		return nil, err
-	}
-	if p.SitesRestricted {
-		sites = slices.DeleteFunc(sites, func(s model.Site) bool { return !p.CanSeeSite(s.ID) })
-	}
-	return sites, nil
+	return repository.ListSites(c.Context(), h.DB, scopeOf(c), includeInactive)
 }
 
 // visibleSiteIDs is visibleSites as IDs.

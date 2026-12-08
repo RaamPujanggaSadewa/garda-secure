@@ -26,10 +26,10 @@ func TestExtractSites(t *testing.T) {
 		}
 	}
 	p := &Principal{Sites: []string{a}, SitesRestricted: true}
-	if !p.CanSeeSite("11111111-1111-1111-1111-111111111111") || p.CanSeeSite(b) {
-		t.Fatal("CanSeeSite")
+	if !p.Scope().AllowsSiteID("11111111-1111-1111-1111-111111111111") || p.Scope().AllowsSiteID(b) {
+		t.Fatal("AllowsSiteID")
 	}
-	if !(&Principal{}).CanSeeSite(b) {
+	if !(&Principal{}).Scope().AllowsSiteID(b) {
 		t.Fatal("unrestricted principal sees every site")
 	}
 }

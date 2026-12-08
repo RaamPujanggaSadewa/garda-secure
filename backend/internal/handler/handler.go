@@ -336,8 +336,7 @@ func created(c *fiber.Ctx, isNew bool, v any) error {
 // ── Access control helpers ───────────────────────────────────────────────────
 
 // siteFor loads a site and checks the caller may access it: tablets only their
-// own site, web users only sites of their realm and, when their token lists
-// allowed sites (F4), only those (others look like 404).
+// own site, web users only sites in their scope (others look like 404).
 func (h *Handler) siteFor(c *fiber.Ctx, siteID string) (*model.Site, error) {
 	if siteID == "" {
 		return nil, service.BadRequest("site_id_required", "site_id is required")
@@ -352,8 +351,7 @@ func (h *Handler) siteFor(c *fiber.Ctx, siteID string) (*model.Site, error) {
 		}
 		return site, nil
 	}
-	p := middleware.GetPrincipal(c)
-	if p == nil || site.KeycloakRealm == nil || *site.KeycloakRealm != p.Realm || !p.CanSeeSite(site.ID) {
+	if !scopeOf(c).AllowsSite(site) {
 		return nil, repository.ErrNotFound
 	}
 	return site, nil
