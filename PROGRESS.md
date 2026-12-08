@@ -9,7 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| TAQ-25 build PR 2 and PR 3 (design `docs/design-taq-25-multi-client.md`) | `mokhataq/taq-25-clients` | 2026-12-08 | PR 2: migration 017, `VENDOR_REALM`, `/clients`; PR 3: enforcement, stacked on PR 2 |
+| TAQ-25 build PR 2 and PR 3 (design `docs/design-taq-25-multi-client.md`) | `mokhataq/taq-25-clients` | 2026-12-08 | PR 2 in review; PR 3: enforcement, stacked on PR 2 |
 
 ## Migration numbers
 
@@ -31,7 +31,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | 014 | chain_export (`chain_record_canonical`, chain time index; TAQ-18) | `mikbalt/taq-18-verify` | pushed |
 | 015 | export_audit (TAQ-58) | `mokhataq/taq-58` | pushed |
 | 016 | role_append_only (TAQ-57) | `mokhataq/taq-57` | pushed |
-| 017 | client_orgs (TAQ-25 design PR 2) | `mokhataq/taq-25-clients` | reserved |
+| 017 | client_orgs (TAQ-25 design PR 2) | `mokhataq/taq-25-clients` | pushed |
 | 018 | *(next free)* | | |
 
 ## Milestones (PRD §11)
@@ -93,6 +93,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| Client companies: migration 017, `VENDOR_REALM`, `/clients`, grouping of sites, rollback runbook; no access change (D-096, TAQ-25 design PR 2) | `mokhataq/taq-25-clients` | 2026-12-08 | this PR |
 | One access `Scope` for web callers (no behaviour change) and a route-matrix test; no migration (D-094, TAQ-25 design PR 1) | `mokhataq/taq-25-build` | 2026-12-08 | this PR |
 | Incident photos limited to the `incident` kind on write and read; `/audit` refused to site-limited users; no migration (D-092, TAQ-25 design PR 0) | `mokhataq/taq-25-build` | 2026-12-08 | this PR |
 | Web toolchain on Node 24 LTS: `ci-web.yml`, web builder image, `@types/node` (D-091, first upgrade of TAQ-40; React, Vite/Zod/Tailwind, Flutter, Redis, Grafana stay open) | `mikbalt/taq-40-node24` | 2026-12-08 | this PR |

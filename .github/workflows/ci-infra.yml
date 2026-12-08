@@ -51,6 +51,17 @@ jobs:
           openssl x509 -in nginx/certs/cert.pem -noout -checkhost "$CI_HOST" | grep -q 'does match'
           openssl verify -CAfile nginx/certs/ca.pem nginx/certs/cert.pem
           make preflight
+      - name: preflight checks VENDOR_REALM like the API does
+        run: |
+          expect_fail() {
+            if env "$@" sh scripts/preflight.sh > preflight.out 2>&1; then echo "preflight accepted: $*" >&2; exit 1; fi
+            grep -q 'FAIL:.*VENDOR_REALM' preflight.out || { cat preflight.out; exit 1; }
+          }
+          expect_fail VENDOR_REALM=securepatrol-typo PLATFORM_ADMIN_REALMS=securepatrol-typo
+          expect_fail VENDOR_REALM=securepatrol-client1
+          expect_fail VENDOR_REALM=securepatrol-client1 PLATFORM_ADMIN_REALMS=securepatrol-client1,securepatrol-client2
+          VENDOR_REALM=securepatrol-client1 PLATFORM_ADMIN_REALMS=securepatrol-client1 sh scripts/preflight.sh
+          rm preflight.out
       - name: preflight rejects the defaults
         run: |
           if sh scripts/preflight.sh .env.example; then

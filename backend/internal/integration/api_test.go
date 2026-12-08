@@ -136,6 +136,9 @@ const (
 	realm2 = "securepatrol-client2"
 	realm3 = "securepatrol-client3" // used by the security tests only
 	realm4 = "securepatrol-client4"
+	// The vendor and the dedicated client realm of the client-company tests.
+	realmV = "securepatrol-vendor"
+	realmD = "securepatrol-dedicated"
 	issuer = "https://sp.test/auth/realms/"
 )
 
@@ -167,7 +170,7 @@ func newEnv(t *testing.T, opts ...func(*config.Config)) *env {
 	cfg := &config.Config{
 		DatabaseURL: dsn, MinioBucketPhotos: "photos", MinioBucketBackups: "backups",
 		SettingsEncryptionKey: "test-key", SMTPPort: "587", WhatsAppAPIURL: "https://graph.example",
-		KeycloakRealms: []string{realm1, realm2, realm3, realm4}, PlatformAdminRealms: []string{realm1},
+		KeycloakRealms: []string{realm1, realm2, realm3, realm4, realmV, realmD}, PlatformAdminRealms: []string{realm1},
 	}
 	for _, o := range opts {
 		o(cfg)
@@ -195,6 +198,8 @@ func newEnv(t *testing.T, opts ...func(*config.Config)) *env {
 		{Realm: realm2, Issuer: issuer + realm2, JWKSURL: jwks.URL},
 		{Realm: realm3, Issuer: issuer + realm3, JWKSURL: jwks.URL},
 		{Realm: realm4, Issuer: issuer + realm4, JWKSURL: jwks.URL},
+		{Realm: realmV, Issuer: issuer + realmV, JWKSURL: jwks.URL},
+		{Realm: realmD, Issuer: issuer + realmD, JWKSURL: jwks.URL},
 	}, []string{"securepatrol-web", "securepatrol-tablet"}, log)
 
 	h := &handler.Handler{DB: pool, Redis: rdb, Storage: stg, Notifier: notifier, Settings: st, Cfg: cfg, Log: log}
