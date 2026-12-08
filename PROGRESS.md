@@ -10,6 +10,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | Task | Agent | Since | Notes |
 |---|---|---|---|
 | TAQ-35: one-command installer (`install.sh`) and its CI proof | `mikbalt/taq-35-installer` | 2026-12-08 | PR #107 ready for review (D-096); owner choices (domain, licence, support scope, images) listed there; no migration |
+| TAQ-37 part 1: operator status view (version, update, backups, off-site), restore drill, design for web-triggered update/restore | `mokhataq/taq-37-ops-status` | 2026-12-08 | no migration |
 
 ## Migration numbers
 
