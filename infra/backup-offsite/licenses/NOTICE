@@ -1,0 +1,29 @@
+Third-party software in the GARDA backup-offsite image (D-107)
+
+These components keep their own licences. The GARDA licence does not cover them.
+versions.txt, next to this file, records what was built into this image.
+
+restic - BSD-2-Clause, text in restic/LICENSE
+  Unmodified binary from the restic/restic image.
+  Source: https://github.com/restic/restic (the tag for the version in versions.txt)
+
+rclone - MIT, text in rclone/github.com/rclone/rclone/COPYING
+  Built from unmodified upstream source with only the local and S3 backends.
+  Source: https://github.com/rclone/rclone (the tag for the version in versions.txt)
+
+Go libraries compiled into restic and rclone - restic/modules.txt and
+  rclone/modules.txt list each one with its version, as recorded in the binary;
+  their licence and notice files are under restic/<module path>/ and
+  rclone/<module path>/. The Go standard library licence is in go/LICENSE.
+  Some are under the Mozilla Public License 2.0, unmodified:
+    github.com/hashicorp/golang-lru/v2 (restic)
+    github.com/hashicorp/go-cleanhttp (rclone)
+    github.com/hashicorp/go-retryablehttp (rclone)
+  Source of any listed module, including those:
+  https://proxy.golang.org/<module>/@v/<version>.zip
+  (write each capital letter in <module> as "!" followed by the small letter).
+
+Alpine Linux base system - several licences, some of them GPL.
+  alpine-packages.txt lists every package with its version, licence and the
+  commit of its build recipe in https://gitlab.alpinelinux.org/alpine/aports,
+  which names the upstream source.

@@ -100,7 +100,7 @@ EOF
 fi
 
 if [ -n "${MINIO_OFFSITE_ACCESS_KEY:-}" ] && [ -n "${MINIO_OFFSITE_SECRET_KEY:-}" ]; then
-  # Read-only: list + read objects (and their tags) for `mc mirror`.
+  # Read-only: list + read objects (and their tags) for the off-site `rclone sync`.
   policy_file securepatrol-offsite \
     '["s3:GetBucketLocation", "s3:ListBucket", "s3:GetBucketVersioning"]' \
     '["s3:GetObject", "s3:GetObjectTagging"]'

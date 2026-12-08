@@ -1305,6 +1305,25 @@ G(1), answered by the owner on 2026-12-08.
 - **Today is compact.** For busy admins the page carries less text: a one-line title ("Hari ini" + date; no greeting, the site is in the picker), the setup step and the push hint as one-line strips with outlined buttons (the SOS Acknowledge stays the only filled button), action rows on one line, totals without their explanatory sentence, patrol cards as name · route, the Patrol Line and "3/6 · next", on-duty rows as name, clock-in time and status, recent incidents as type · location and severity, and a shorter weekly chart.
 - **Next.** Roll out page by page by adding routes to `GRAPHITE_ROUTES`; when all pages are in, fold the Graphite values into `:root`/`.dark`, remove the scope and update `web/DESIGN.md`.
 
+### D-107 - The off-site backup image ships no AGPL `mc`; rclone is built with two backends
+- **Date:** 2026-12-08 · **Status:** Accepted; the licence reading below is not legal advice
+- The image copied `mc` (AGPL-3.0) from `pgsty/mc` without its licence or any way to get the source. It now mirrors the buckets
+  with `rclone sync`. No tag or release existed, so no released image carried `mc`.
+- rclone (MIT) is compiled in the image build from `infra/backup-offsite/rclone/` with the `local` and `s3` backends only. The
+  official rclone 1.76.0 binary also links `github.com/cloudsoda/sddl` under LGPL-3.0 (SMB support). The build fails if a linked
+  module has no licence file or a GPL-family one. Two are MPL-2.0 (`hashicorp/go-cleanhttp`, `hashicorp/go-retryablehttp`),
+  unmodified; the notice says where their source is.
+- `/usr/share/licenses/` in the image holds `NOTICE`, the restic, rclone, Go and module licence texts (the modules of both
+  binaries, read from the binaries at build time; restic has one MPL-2.0 module, `hashicorp/golang-lru`), the built versions and
+  the list of Alpine packages with their licences. CI checks this in the built image (CI - E2E stack).
+- `minio-init` and the restore commands in the runbook still run the `pgsty/mc` image as published; we do not copy or push it. An
+  offline bundle or registry mirror of the stack's images would be distribution, of `mc` and of Silo (AGPL-3.0).
+- Not covered: every image we push also holds Alpine's GPL packages (busybox, apk-tools and others) from the base image, without
+  the GPL texts or source; the libraries of our Go binaries and the web bundle ship without licence texts (D-105 follow-up).
+- Also fixed: a failed bucket mirror was reported as a successful backup. A run in which a bucket or the config bundle cannot be
+  copied still snapshots everything else, is reported as failed, and skips `forget --prune`, so incomplete snapshots do not push
+  complete ones out of retention (the repository grows until the cause is fixed).
+
 ### D-108 - Client logins (TAQ-25, design PR 5)
 - **Date:** 2026-12-08 · **Status:** Accepted. No migration.
 - `/users` takes `client_org`. In `VENDOR_REALM` a `client-readonly`-only account must have one, no other account may, its
