@@ -16,12 +16,12 @@ const guardColumns = `id, keycloak_user_id, name, employee_id, site_id, role, pi
 // guard's extra sites.
 func guardSelect(alias string) string {
 	return prefixed(alias, guardColumns) +
-		`, ARRAY(SELECT gs.site_id::text FROM guard_sites gs WHERE gs.guard_id = ` + alias + `.id ORDER BY gs.site_id)`
+		`, ARRAY(SELECT gs.site_id::text FROM guard_sites gs WHERE gs.guard_id = ` + alias + `.id AND gs.ended_at IS NULL ORDER BY gs.site_id)`
 }
 
 // worksAt is the SQL for "guard g works at the site in parameter n".
 func worksAt(n string) string {
-	return `(g.site_id = ` + n + ` OR EXISTS (SELECT 1 FROM guard_sites p WHERE p.guard_id = g.id AND p.site_id = ` + n + `))`
+	return `(g.site_id = ` + n + ` OR EXISTS (SELECT 1 FROM guard_sites p WHERE p.guard_id = g.id AND p.site_id = ` + n + ` AND p.ended_at IS NULL))`
 }
 
 func scanGuard(row pgx.Row) (model.Guard, error) {
@@ -55,7 +55,7 @@ func ListGuards(ctx context.Context, db DBTX, scope model.Scope) ([]model.Guard,
 		FROM guards g
 		WHERE EXISTS (SELECT 1 FROM sites s
 		  WHERE s.keycloak_realm = $1 AND (NOT $2 OR s.id = ANY($3::uuid[]))
-		    AND (s.id = g.site_id OR EXISTS (SELECT 1 FROM guard_sites p WHERE p.guard_id = g.id AND p.site_id = s.id)))
+		    AND (s.id = g.site_id OR EXISTS (SELECT 1 FROM guard_sites p WHERE p.guard_id = g.id AND p.site_id = s.id AND p.ended_at IS NULL)))
 		ORDER BY g.name`, scope.Realm, scope.Limited, scope.Sites)
 	if err != nil {
 		return nil, fmt.Errorf("ListGuards: %w", err)
@@ -187,17 +187,41 @@ func LockGuard(ctx context.Context, db DBTX, id string, change bool) (*model.Gua
 // SetGuardSites makes extra the guard's placements among the sites in view;
 // placements elsewhere are left alone. The home site is never stored.
 func SetGuardSites(ctx context.Context, db DBTX, guardID string, extra, view []string) error {
-	if _, err := db.Exec(ctx, `DELETE FROM guard_sites
-		WHERE guard_id = $1 AND site_id = ANY($3::uuid[]) AND NOT site_id = ANY($2::uuid[])`, guardID, extra, view); err != nil {
-		return fmt.Errorf("SetGuardSites delete: %w", err)
+	if _, err := db.Exec(ctx, `UPDATE guard_sites SET ended_at = now()
+		WHERE guard_id = $1 AND ended_at IS NULL AND site_id = ANY($3::uuid[]) AND NOT site_id = ANY($2::uuid[])`,
+		guardID, extra, view); err != nil {
+		return fmt.Errorf("SetGuardSites end: %w", err)
 	}
 	if _, err := db.Exec(ctx, `INSERT INTO guard_sites (guard_id, site_id)
 		SELECT g.id, e.site_id FROM guards g, unnest($2::uuid[]) AS e(site_id)
 		WHERE g.id = $1 AND e.site_id IS DISTINCT FROM g.site_id
-		ON CONFLICT DO NOTHING`, guardID, extra); err != nil {
+		ON CONFLICT (guard_id, site_id) DO UPDATE SET ended_at = NULL`, guardID, extra); err != nil {
 		return fmt.Errorf("SetGuardSites insert: %w", err)
 	}
 	return nil
+}
+
+// EndPlacements records that the guard no longer works at these sites (a
+// removed placement or a former home), for what their tablets still send.
+func EndPlacements(ctx context.Context, db DBTX, guardID string, sites []string) error {
+	if _, err := db.Exec(ctx, `INSERT INTO guard_sites (guard_id, site_id, ended_at)
+		SELECT $1, e.site_id, now() FROM unnest($2::uuid[]) AS e(site_id)
+		ON CONFLICT (guard_id, site_id) DO UPDATE SET ended_at = now()`, guardID, sites); err != nil {
+		return fmt.Errorf("EndPlacements: %w", err)
+	}
+	return nil
+}
+
+// WorkedAt reports whether the guard was ever placed at the site or had their
+// home there before.
+func WorkedAt(ctx context.Context, db DBTX, guardID, siteID string) (bool, error) {
+	var ok bool
+	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM guard_sites WHERE guard_id = $1 AND site_id = $2)`,
+		guardID, siteID).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("WorkedAt: %w", err)
+	}
+	return ok, nil
 }
 
 // DropHomePlacement removes a placement that became the home site.

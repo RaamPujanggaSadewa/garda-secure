@@ -82,6 +82,8 @@ export interface GuardInput {
   role: GuardRole
   status: ActiveStatus
   keycloak_user_id?: string | null
+  /** Extra locations, saved with the rest; omitted leaves them as they are. */
+  site_ids?: string[]
 }
 
 export type DeviceStatus = 'pending' | 'active' | 'revoked'
@@ -119,6 +121,8 @@ export interface ShiftTemplate {
   active: boolean
   created_at: string
   updated_at: string
+  /** Upcoming dates without a shift because the guard has another one then. */
+  skipped_days?: string[]
 }
 
 export interface ShiftTemplateInput {

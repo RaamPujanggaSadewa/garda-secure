@@ -112,6 +112,10 @@ export const ERROR_CODES: Record<string, Pair> = {
     en: 'This guard is managed at another location.',
     id: 'Satpam ini dikelola oleh lokasi lain.',
   },
+  guard_on_duty: {
+    en: 'This guard is on a shift at a location you are removing. Try again after the clock-out or the end of the shift.',
+    id: 'Satpam ini sedang bertugas di lokasi yang Anda lepas. Coba lagi setelah absen pulang atau shift selesai.',
+  },
   site_ids_required: { en: 'Choose the locations.', id: 'Pilih lokasinya.' },
   too_many_sites: { en: 'Too many locations.', id: 'Lokasi terlalu banyak.' },
   shift_overlap: { en: 'The guard already has a shift at that time.', id: 'Satpam sudah memiliki shift pada waktu itu.' },

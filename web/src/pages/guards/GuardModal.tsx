@@ -35,8 +35,6 @@ export function GuardModal({ guard, defaultSiteId, onClose, onSaved }: Props) {
   const [errors, setErrors] = useState<{ name?: string; site?: string }>({})
   const initialExtra = (guard?.site_ids ?? []).filter((id) => id !== guard?.site_id)
   const [extra, setExtra] = useState<string[]>(initialExtra)
-  // A new guard whose locations failed to save must not be created twice.
-  const [createdId, setCreatedId] = useState('')
 
   const save = useMutation({
     mutationFn: async () => {
@@ -48,14 +46,13 @@ export function GuardModal({ guard, defaultSiteId, onClose, onSaved }: Props) {
         status,
         keycloak_user_id: keycloakUserId.trim() || null,
       }
-      const id = guard?.id || createdId
-      const res = id ? await apiClient.put<Guard>(`/guards/${id}`, body) : await apiClient.post<Guard>('/guards', body)
-      if (!guard) setCreatedId(res.data.id)
+      // One request, so a move that keeps the old location never leaves it for a moment (and drops its shifts).
       const wanted = extra.filter((s) => s !== siteId)
-      // What the server holds after the save above: a new home is no longer an extra site.
       const held = initialExtra.filter((s) => s !== siteId)
-      if (wanted.length === held.length && wanted.every((s) => held.includes(s))) return res.data
-      return (await apiClient.put<Guard>(`/guards/${res.data.id}/sites`, { site_ids: wanted })).data
+      if (wanted.length !== held.length || !wanted.every((s) => held.includes(s))) body.site_ids = wanted
+      return guard
+        ? (await apiClient.put<Guard>(`/guards/${guard.id}`, body)).data
+        : (await apiClient.post<Guard>('/guards', body)).data
     },
     onSuccess: (saved) => {
       toast.success(guard ? t('common.saved') : t('ppl.grd.added', { name: name.trim() }))

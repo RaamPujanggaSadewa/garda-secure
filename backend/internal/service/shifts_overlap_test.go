@@ -45,3 +45,31 @@ func TestTemplatesOverlap(t *testing.T) {
 		}
 	}
 }
+
+func TestBeyondHorizonClash(t *testing.T) {
+	jkt, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 3, 2, 3, 0, 0, 0, time.UTC) // Monday 10:00 WIB; the horizon ends with 16 March
+	night := model.ShiftTemplate{StartTime: "22:00", EndTime: "06:00", Weekdays: []int16{1}, ValidFrom: "2026-01-01", Active: true}
+	at := func(day, hour int) time.Time { return time.Date(2026, 3, day, hour, 0, 0, 0, jkt) }
+	for _, c := range []struct {
+		name       string
+		start, end time.Time
+		want       bool
+	}{
+		{"Monday night, far", at(23, 23), at(24, 1), true},
+		{"the next morning it runs into", at(24, 5), at(24, 7), true},
+		{"after it ends", at(24, 6), at(24, 8), false},
+		{"another weekday", at(25, 23), at(26, 1), false},
+		{"within the horizon: the rows decide", at(9, 23), at(10, 1), false},
+		{"the last horizon day", at(16, 23), at(17, 1), false},
+		{"the Monday after it", at(23, 22), at(23, 23), true},
+	} {
+		got, err := BeyondHorizonClash(night, jkt, c.start, c.end, now)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %v %v, want %v", c.name, got, err, c.want)
+		}
+	}
+}

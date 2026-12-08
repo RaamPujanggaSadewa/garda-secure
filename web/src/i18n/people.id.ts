@@ -140,6 +140,7 @@ export const peopleId: Record<keyof typeof peopleEn, string> = {
     'Pola shift berulang setiap minggu pada hari yang dipilih. Shift dibuat otomatis 14 hari ke depan; mengubah pola akan membuat ulang shift mendatangnya (shift yang sudah ada kehadirannya tetap disimpan).',
   'ppl.sch.patternsEmptyTitle': 'Belum ada pola shift',
   'ppl.sch.patternsEmptyBody': 'Pola berisi, misalnya, “Budi, 07:00–15:00, Senin sampai Sabtu”. Setelah itu roster terisi sendiri setiap minggu.',
+  'ppl.sch.skippedDays': 'Tidak ada shift pada {n} hari mendatang ({days}): Satpam memiliki shift lain. Pastikan pos tetap terisi.',
   'ppl.sch.patternsEmptyRo': 'Belum ada pola shift untuk lokasi ini.',
   'ppl.sch.endsTomorrow': 'selesai besok',
   'ppl.sch.hoursShift': 'Shift {h} jam',

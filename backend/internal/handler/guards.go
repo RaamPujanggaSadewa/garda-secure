@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
@@ -114,6 +116,81 @@ func syncSites(c *fiber.Ctx, siteIDs []string) {
 	}
 }
 
+// placements is a checked request to set a guard's extra sites.
+type placements struct {
+	sites       []*model.Site
+	extra, view []string
+}
+
+// placementsFor checks that every requested site is in the caller's scope.
+func (h *Handler) placementsFor(c *fiber.Ctx, ids []string) (*placements, error) {
+	if len(ids) > maxGuardSites {
+		return nil, service.BadRequest("too_many_sites", "at most %d locations", maxGuardSites)
+	}
+	p := &placements{extra: []string{}, view: []string{}}
+	for _, id := range ids {
+		site, err := h.siteFor(c, strings.ToLower(id))
+		if err != nil {
+			return nil, err
+		}
+		p.sites = append(p.sites, site)
+		p.extra = append(p.extra, site.ID)
+	}
+	view, err := h.siteView(c)
+	if err != nil {
+		return nil, err
+	}
+	for id := range view {
+		p.view = append(p.view, id)
+	}
+	return p, nil
+}
+
+// apply writes the placements. A new one needs a location open for planning.
+func (p *placements) apply(ctx context.Context, tx pgx.Tx, before *model.Guard) error {
+	for _, s := range p.sites {
+		if before.WorksAt(s.ID) {
+			continue
+		}
+		if !s.Active {
+			return service.Conflict("site_inactive", "this location is deactivated; activate it first")
+		}
+		if err := siteClientOpen(ctx, tx, s.ID); err != nil {
+			return err
+		}
+	}
+	return repository.SetGuardSites(ctx, tx, before.ID, p.extra, p.view)
+}
+
+// leaveSites handles the sites the guard no longer works at after a change.
+// It refuses while they are on a shift there, remembers the sites for what
+// their tablets still send, and closes the roster.
+func leaveSites(ctx context.Context, tx pgx.Tx, before, after *model.Guard) error {
+	left := slices.DeleteFunc(slices.Clone(before.SiteIDs), after.WorksAt)
+	if len(left) == 0 {
+		return nil
+	}
+	for _, id := range left {
+		site, err := repository.GetSite(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		window := time.Duration(site.Config().ClockWindowMinutes) * time.Minute
+		on, err := repository.OnDuty(ctx, tx, after.ID, id, service.Now(), window)
+		if err != nil {
+			return err
+		}
+		if on {
+			return service.Conflict("guard_on_duty",
+				"this guard is on a shift at a location being removed; remove it after the clock-out or the end of the shift")
+		}
+	}
+	if err := repository.EndPlacements(ctx, tx, after.ID, left); err != nil {
+		return err
+	}
+	return repository.CloseRoster(ctx, tx, after.ID, service.Now())
+}
+
 // PUT /guards/:id/sites {"site_ids": [...]} sets the extra sites of a guard
 // within the caller's scope. The home site is implied and ignored if listed.
 func (h *Handler) putGuardSites(c *fiber.Ctx) error {
@@ -131,26 +208,9 @@ func (h *Handler) putGuardSites(c *fiber.Ctx) error {
 	if b.SiteIDs == nil {
 		return h.fail(c, service.BadRequest("site_ids_required", "site_ids is required (may be empty)"))
 	}
-	if len(b.SiteIDs) > maxGuardSites {
-		return h.fail(c, service.BadRequest("too_many_sites", "at most %d locations", maxGuardSites))
-	}
-	var sites []*model.Site
-	extra := []string{}
-	for _, id := range b.SiteIDs {
-		site, err := h.siteFor(c, strings.ToLower(id))
-		if err != nil {
-			return h.fail(c, err)
-		}
-		sites = append(sites, site)
-		extra = append(extra, site.ID)
-	}
-	view, err := h.siteView(c)
+	p, err := h.placementsFor(c, b.SiteIDs)
 	if err != nil {
 		return h.fail(c, err)
-	}
-	inView := make([]string, 0, len(view))
-	for id := range view {
-		inView = append(inView, id)
 	}
 
 	ctx := c.Context()
@@ -160,26 +220,13 @@ func (h *Handler) putGuardSites(c *fiber.Ctx) error {
 		if before, err = repository.LockGuard(ctx, tx, g.ID, true); err != nil {
 			return err
 		}
-		// A new placement needs a location that is open for planning.
-		for _, s := range sites {
-			if before.WorksAt(s.ID) {
-				continue
-			}
-			if !s.Active {
-				return service.Conflict("site_inactive", "this location is deactivated; activate it first")
-			}
-			if err := siteClientOpen(ctx, tx, s.ID); err != nil {
-				return err
-			}
-		}
-		if err := repository.SetGuardSites(ctx, tx, g.ID, extra, inView); err != nil {
+		if err := p.apply(ctx, tx, before); err != nil {
 			return err
 		}
-		if err := repository.CloseRoster(ctx, tx, g.ID, service.Now()); err != nil {
+		if out, err = repository.GetGuard(ctx, tx, g.ID); err != nil {
 			return err
 		}
-		out, err = repository.GetGuard(ctx, tx, g.ID)
-		return err
+		return leaveSites(ctx, tx, before, out)
 	})
 	if err != nil {
 		return h.fail(c, err)

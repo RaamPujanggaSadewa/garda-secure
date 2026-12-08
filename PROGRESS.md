@@ -9,7 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
-| TAQ-30: cross-site guard rostering (D-102, D-103; migrations 019, 020) | `mikbalt/taq-30-rostering` | 2026-12-08 | PRs #113, #115, #116 ready for review. Open: owner to confirm choice G(1); placing across dedicated realms waits for TAQ-25 PR 4; TAQ-33 must not pay two guard-days for two sites on one day; no travel-time gap between sites; offline records of a removed placement stay parked on the tablet |
+| TAQ-30: cross-site guard rostering (D-102, D-103; migrations 019, 020) | `mikbalt/taq-30-rostering` | 2026-12-08 | PRs #113, #115, #116 ready for review (review findings fixed; G(1) answered by the owner 2026-12-08). Open: placing across dedicated realms waits for TAQ-25 PR 4; TAQ-33 must not pay two guard-days for two sites on one day; no travel-time gap between sites; offline records of a removed placement stay parked on the tablet |
 | TAQ-36: guided onboarding wizard (web) | `mikbalt/taq-36-wizard` | 2026-12-08 | PR open for review (D-101); not yet run against a real stack or tablet; no migration |
 | TAQ-28: per-client SLA and compliance scorecard | `mikbalt/taq-28-scorecard` | 2026-12-08 | PR ready for review (D-100, migration 018). Open: response-time definition (median vs average, unverified acks, incidents), who of a client may see SOS figures and set targets, `patrol_not_started` e-mail still says "petugas" |
 | TAQ-35: one-command installer (`install.sh`) and its CI proof | `mikbalt/taq-35-installer` | 2026-12-08 | PR #107 ready for review (D-096); owner choices (domain, licence, support scope, images) listed there; no migration |
@@ -99,6 +99,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| Proprietary licence (`LICENSE`, README, `UNLICENSED` manifest); no migration (D-105). Follow-ups: lawyer review; third-party notices in shipped artefacts; decide whether auditors may run `garda-verify`; remove the committed `backend/garda-verify` binary | `mikbalt/licence` | 2026-12-08 | this PR |
 | TAQ-37 part 1: operator status view (platform-admin), `make restore-drill`, full-drill fixes, design for web-triggered update/restore (owner choice open); no migration (D-099). Follow-ups: `offsite.sh` writes check result 0 before any check ran, so `OffsiteCheckFailed` can fire on a new install; public `/health` reports a fixed `1.0.0`; no release published yet | `mokhataq/taq-37-ops-status` | 2026-12-08 | this PR |
 | Client companies: access enforcement, client deactivation; no migration (D-098, TAQ-25 design PR 3, stacked on PR 2). Follow-ups: design PR 4 and later wait for owner choices B, C, G, H, I; do not set `VENDOR_REALM` on a realm with client users before PR 5 | `mokhataq/taq-25-clients` | 2026-12-08 | this PR (in review) |
 | Client companies: migration 017, `VENDOR_REALM`, `/clients`, grouping of sites, rollback runbook; no access change (D-097, TAQ-25 design PR 2) | `mokhataq/taq-25-clients` | 2026-12-08 | this PR |

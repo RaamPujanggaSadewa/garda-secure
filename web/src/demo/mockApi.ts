@@ -292,6 +292,24 @@ function closeRoster(g: World['guards'][0]) {
   w.templates.filter((t) => t.guard_id === g.id && left(t.site_id)).forEach((t) => (t.active = false))
   w.shifts = w.shifts.filter((s) => !(s.guard_id === g.id && left(s.site_id) && Date.parse(s.start_time) > Date.now() && !w.attendance.some((a) => a.shift_id === s.id)))
 }
+/** Applies a change of locations; refused while the guard is on a shift at one being left. */
+function changeSites(g: World['guards'][0], change: () => void) {
+  const before = { ...g, site_ids: [...(g.site_ids ?? [])] }
+  change()
+  const after = guardSites(g)
+  const window = 15 * 60_000
+  const onDuty = w.shifts.some(
+    (s) =>
+      s.guard_id === g.id && guardSites(before).includes(s.site_id) && !after.includes(s.site_id) &&
+      Date.parse(s.start_time) - window <= Date.now() && Date.parse(s.end_time) + window > Date.now() &&
+      !w.attendance.some((a) => a.shift_id === s.id && a.clock_out_at),
+  )
+  if (onDuty) {
+    Object.assign(g, before)
+    throw new HttpError(409, 'guard_on_duty', 'this guard is on a shift at a location being removed')
+  }
+  closeRoster(g)
+}
 on('GET', '/guards', ({ query }) => w.guards.filter((g) => !query.site_id || guardSites(g).includes(query.site_id)).map(guardView))
 on('GET', '/guards/:id', ({ params }) => guardView(byId(w.guards, params.id)))
 on('POST', '/guards', ({ body }) => {
@@ -302,17 +320,18 @@ on('POST', '/guards', ({ body }) => {
 })
 on('PUT', '/guards/:id', ({ params, body }) => {
   const g = byId(w.guards, params.id)
-  const home = g.site_id
-  // Moving the home site drops it as such; it does not become an extra one.
-  g.site_ids = (g.site_ids ?? []).filter((id) => id !== home)
-  Object.assign(g, body, { updated_at: iso(now()) })
-  if (g.site_id !== home) closeRoster(g)
+  changeSites(g, () => {
+    // Moving the home site drops it as such; it stays only if site_ids lists it.
+    const home = g.site_id
+    g.site_ids = (g.site_ids ?? []).filter((id) => id !== home)
+    Object.assign(g, body, { updated_at: iso(now()) })
+    g.site_ids = (g.site_ids ?? []).filter((id) => id !== g.site_id)
+  })
   return guardView(g)
 })
 on('PUT', '/guards/:id/sites', ({ params, body }) => {
   const g = byId(w.guards, params.id)
-  g.site_ids = (body as { site_ids: string[] }).site_ids.filter((id) => id !== g.site_id)
-  closeRoster(g)
+  changeSites(g, () => (g.site_ids = (body as { site_ids: string[] }).site_ids.filter((id) => id !== g.site_id)))
   return guardView(g)
 })
 on('PUT', '/guards/:id/pin', ({ params, body }) => {
@@ -335,7 +354,9 @@ on('POST', '/devices/:id/reset', ({ params }) => {
 })
 
 // Schedules
-on('GET', '/shift-templates', ({ query }) => w.templates.filter((t) => t.site_id === query.site_id))
+on('GET', '/shift-templates', ({ query }) =>
+  w.templates.filter((t) => t.site_id === query.site_id).map((t) => ({ ...t, skipped_days: skippedDays(t) })),
+)
 on('POST', '/shift-templates', ({ body }) => {
   const t = { id: uid(), active: true, created_at: iso(now()), updated_at: iso(now()), ...body } as World['templates'][0]
   assertNoClash(t)
@@ -379,6 +400,12 @@ function assertNoClash(t: World['templates'][0]) {
 function assertFree(s: { id?: string; guard_id: string; start_time: string; end_time: string }) {
   const busy = w.shifts.some((o) => o.id !== s.id && o.guard_id === s.guard_id && overlaps(Date.parse(s.start_time), Date.parse(s.end_time), o.start_time, o.end_time))
   if (busy) throw new HttpError(409, 'shift_overlap', 'the guard already has a shift at that time')
+}
+/** Dates a template gets no shift because the guard has another one then. */
+function skippedDays(t: World['templates'][0]): string[] {
+  return occurrences(t)
+    .filter(([start, end]) => !w.shifts.some((s) => s.template_id === t.id && s.start_time === iso(start)) && w.shifts.some((s) => s.template_id !== t.id && s.guard_id === t.guard_id && overlaps(start.getTime(), end.getTime(), s.start_time, s.end_time)))
+    .map(([start]) => new Date(start.getTime() + 7 * 3600_000).toISOString().slice(0, 10))
 }
 function generate(t: World['templates'][0]): { generated_shifts: number; skipped_shifts: number } {
   const res = { generated_shifts: 0, skipped_shifts: 0 }

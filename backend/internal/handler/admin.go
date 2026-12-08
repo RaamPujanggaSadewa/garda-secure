@@ -220,12 +220,13 @@ func (h *Handler) activateSite(c *fiber.Ctx) error {
 // ── Guards ───────────────────────────────────────────────────────────────────
 
 type guardBody struct {
-	Name           string  `json:"name"`
-	EmployeeID     *string `json:"employee_id"`
-	SiteID         *string `json:"site_id"`
-	Role           string  `json:"role"`
-	Status         string  `json:"status"`
-	KeycloakUserID *string `json:"keycloak_user_id"`
+	Name           string   `json:"name"`
+	EmployeeID     *string  `json:"employee_id"`
+	SiteID         *string  `json:"site_id"`
+	Role           string   `json:"role"`
+	Status         string   `json:"status"`
+	KeycloakUserID *string  `json:"keycloak_user_id"`
+	SiteIDs        []string `json:"site_ids"` // extra sites; omitted = unchanged
 }
 
 // validateGuard checks a guard body; guardID is the guard being updated
@@ -283,14 +284,34 @@ func (h *Handler) createGuard(c *fiber.Ctx) error {
 	if err := h.validateGuard(c, &b, ""); err != nil {
 		return h.fail(c, err)
 	}
-	g, err := repository.CreateGuard(c.Context(), h.DB, model.Guard{
-		Name: b.Name, EmployeeID: b.EmployeeID, SiteID: b.SiteID, Role: b.Role,
-		Status: b.Status, KeycloakUserID: b.KeycloakUserID,
+	var p *placements
+	if b.SiteIDs != nil {
+		var err error
+		if p, err = h.placementsFor(c, b.SiteIDs); err != nil {
+			return h.fail(c, err)
+		}
+	}
+	ctx := c.Context()
+	var g *model.Guard
+	err := pgx.BeginFunc(ctx, h.DB, func(tx pgx.Tx) error {
+		var err error
+		g, err = repository.CreateGuard(ctx, tx, model.Guard{
+			Name: b.Name, EmployeeID: b.EmployeeID, SiteID: b.SiteID, Role: b.Role,
+			Status: b.Status, KeycloakUserID: b.KeycloakUserID,
+		})
+		if err != nil || p == nil {
+			return err
+		}
+		if err := p.apply(ctx, tx, g); err != nil {
+			return err
+		}
+		g, err = repository.GetGuard(ctx, tx, g.ID)
+		return err
 	})
 	if err != nil {
 		return h.fail(c, err)
 	}
-	markSync(c, g.SiteID) // roster changed
+	syncSites(c, g.SiteIDs) // roster changed
 	return c.Status(fiber.StatusCreated).JSON(g)
 }
 
@@ -307,31 +328,43 @@ func (h *Handler) updateGuard(c *fiber.Ctx) error {
 	if err := h.validateGuard(c, &b, g.ID); err != nil {
 		return h.fail(c, err)
 	}
-	oldSite, oldSites := g.SiteID, g.SiteIDs
+	var p *placements // nil leaves the extra sites as they are
+	if b.SiteIDs != nil {
+		if p, err = h.placementsFor(c, b.SiteIDs); err != nil {
+			return h.fail(c, err)
+		}
+	}
 	g.Name, g.EmployeeID, g.SiteID, g.Role, g.Status, g.KeycloakUserID =
 		b.Name, b.EmployeeID, b.SiteID, b.Role, b.Status, b.KeycloakUserID
-	var out *model.Guard
-	err = pgx.BeginFunc(c.Context(), h.DB, func(tx pgx.Tx) error {
+	ctx := c.Context()
+	var before, out *model.Guard
+	err = pgx.BeginFunc(ctx, h.DB, func(tx pgx.Tx) error {
 		var err error
-		if out, err = repository.UpdateGuard(c.Context(), tx, *g); err != nil {
+		if before, err = repository.LockGuard(ctx, tx, g.ID, true); err != nil {
 			return err
 		}
-		if oldSite != nil && *oldSite == *out.SiteID {
-			return nil
-		}
-		if err := repository.DropHomePlacement(c.Context(), tx, out.ID); err != nil {
+		if _, err := repository.UpdateGuard(ctx, tx, *g); err != nil {
 			return err
 		}
-		if err := repository.CloseRoster(c.Context(), tx, out.ID, service.Now()); err != nil {
+		if err := repository.DropHomePlacement(ctx, tx, g.ID); err != nil {
 			return err
 		}
-		out, err = repository.GetGuard(c.Context(), tx, out.ID)
-		return err
+		if p != nil {
+			// The old home counts as already worked at, so keeping it is no
+			// new placement.
+			if err := p.apply(ctx, tx, before); err != nil {
+				return err
+			}
+		}
+		if out, err = repository.GetGuard(ctx, tx, g.ID); err != nil {
+			return err
+		}
+		return leaveSites(ctx, tx, before, out)
 	})
 	if err != nil {
 		return h.fail(c, err)
 	}
-	syncSites(c, append(oldSites, out.SiteIDs...)) // roster of every site
+	syncSites(c, append(before.SiteIDs, out.SiteIDs...)) // roster of every site
 	return h.sendGuard(c, out)
 }
 

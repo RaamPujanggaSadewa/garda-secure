@@ -264,7 +264,11 @@ func (s *Scheduler) jobFailed(name string, err error) {
 
 // GenerateShifts pre-generates concrete shifts from templates (D-003).
 func (s *Scheduler) GenerateShifts(ctx context.Context) error {
-	n, err := service.GenerateAllShifts(ctx, s.pool)
+	n, left, err := service.GenerateAllShifts(ctx, s.pool)
+	for _, t := range left {
+		s.log.Warn().Str("template_id", t.TemplateID).Str("site_id", t.SiteID).Str("guard_id", t.GuardID).
+			Int("days", t.Days).Msg("template days without a shift: the guard has another shift then")
+	}
 	if n > 0 {
 		s.log.Info().Int("shifts", n).Msg("generated shifts")
 	}
