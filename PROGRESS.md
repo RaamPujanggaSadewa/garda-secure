@@ -9,6 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
+| TAQ-30: cross-site guard rostering (design, no-overlap rule, placements, web) | `mikbalt/taq-30-rostering` | 2026-12-08 | up to 3 stacked PRs into `init`; migrations 019, 020 |
 | TAQ-28: per-client SLA and compliance scorecard | `mikbalt/taq-28-scorecard` | 2026-12-08 | PR ready for review (D-100, migration 018). Open: response-time definition (median vs average, unverified acks, incidents), who of a client may see SOS figures and set targets, `patrol_not_started` e-mail still says "petugas" |
 | TAQ-35: one-command installer (`install.sh`) and its CI proof | `mikbalt/taq-35-installer` | 2026-12-08 | PR #107 ready for review (D-096); owner choices (domain, licence, support scope, images) listed there; no migration |
 
@@ -34,7 +35,9 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | 016 | role_append_only (TAQ-57) | `mokhataq/taq-57` | pushed |
 | 017 | client_orgs (TAQ-25 design PR 2) | `mokhataq/taq-25-clients` | pushed |
 | 018 | sla_targets (TAQ-28) | `mikbalt/taq-28-scorecard` | pushed |
-| 019 | *(next free)* | | |
+| 019 | shift_no_overlap (TAQ-30) | `mikbalt/taq-30-rostering` | reserved |
+| 020 | guard_sites (TAQ-30) | `mikbalt/taq-30-rostering` | reserved |
+| 021 | *(next free)* | | |
 
 ## Milestones (PRD §11)
 
