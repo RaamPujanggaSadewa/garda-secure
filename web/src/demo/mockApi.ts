@@ -211,7 +211,9 @@ function dailyRows(siteId: string, range: [Date, Date]): DailyAttendanceRow[] {
       const a = w.attendance.find((x) => x.shift_id === s.id)
       const hours = a?.clock_in_at && a.clock_out_at ? (Date.parse(a.clock_out_at) - Date.parse(a.clock_in_at)) / 3_600_000 : 0
       return {
-        shift_id: s.id, guard_id: s.guard_id, guard_name: g?.name ?? '—', employee_id: g?.employee_id,
+        shift_id: s.id, guard_id: s.guard_id, guard_name: g?.name ?? '—',
+        // As the API: client users get no employee ID (the key is left out, so exports have no column).
+        ...(hasRole('admin', 'supervisor', 'hr') && { employee_id: g?.employee_id }),
         shift_start: s.start_time, shift_end: s.end_time, attendance_id: a?.id, status: a?.status ?? 'pending',
         clock_in_at: a?.clock_in_at, clock_out_at: a?.clock_out_at, late_minutes: a?.late_minutes ?? 0,
         early_out_minutes: a?.early_out_minutes ?? 0, hours_worked: Math.round(hours * 10) / 10,
@@ -231,7 +233,7 @@ function monthly(siteId: string, range: [Date, Date]): MonthlyRecapRow[] {
   )
   const rows = new Map<string, MonthlyRecapRow>()
   for (const r of daily) {
-    if (!rows.has(r.guard_id)) rows.set(r.guard_id, { guard_id: r.guard_id, guard_name: r.guard_name, employee_id: r.employee_id, ...counts.get(r.guard_id)! })
+    if (!rows.has(r.guard_id)) rows.set(r.guard_id, { guard_id: r.guard_id, guard_name: r.guard_name, ...('employee_id' in r && { employee_id: r.employee_id }), ...counts.get(r.guard_id)! })
   }
   for (const s of w.sessions.filter((x) => x.site_id === siteId && inRange(x.started_at, range))) {
     const m = rows.get(s.guard_id)

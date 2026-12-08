@@ -187,3 +187,27 @@ func TestRecapHTMLCountsDays(t *testing.T) {
 		t.Errorf("ID recap HTML: %s", h)
 	}
 }
+
+// TAQ-25 owner choice B: the recap of a client company's site has no employee
+// ID numbers.
+func TestRecapOfAClientSiteHasNoEmployeeIDs(t *testing.T) {
+	id, client := "NIK-0042", "0a5f0b0e-0000-0000-0000-000000000001"
+	rows := []repository.MonthlyRecapRow{{GuardName: "Budi", EmployeeID: &id}}
+	totals := repository.RecapTotals(rows)
+	for lang, label := range map[string]string{"en": "Employee ID", "id": "No. karyawan"} {
+		site := &model.Site{ID: "s", Name: "Gudang", ConfigJSON: []byte(`{"language":"` + lang + `"}`)}
+		own := recapHTML(site, "2026-10", rows, totals, "") + recapText(site, "2026-10", rows, totals, "")
+		site.ClientOrgID = &client
+		html, text := recapHTML(site, "2026-10", rows, totals, ""), recapText(site, "2026-10", rows, totals, "")
+		if !strings.Contains(own, id) || !strings.Contains(own, label) {
+			t.Errorf("%s: a site without a client lost the ID", lang)
+		}
+		if both := html + text; strings.Contains(both, id) || strings.Contains(both, label) || !strings.Contains(both, "Budi") {
+			t.Errorf("%s: recap of a client site = %s", lang, both)
+		}
+		// The header and the cells stay aligned.
+		if h, c := strings.Count(html, "<th>"), strings.Count(html, "<td>"); c != 2*h {
+			t.Errorf("%s: %d headers, %d cells in two rows", lang, h, c)
+		}
+	}
+}

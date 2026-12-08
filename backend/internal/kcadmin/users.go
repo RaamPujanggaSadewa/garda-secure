@@ -16,14 +16,22 @@ import (
 var (
 	WebRoles   = []string{"admin", "supervisor", "hr", "client-readonly", "platform-admin"}
 	RoleDevice = "device"
-	// StaffRoles must enrol OTP (CONFIGURE_TOTP), like the mfa-required
-	// composite of keycloak-config.sh.
-	StaffRoles = []string{"admin", "supervisor", "hr", "platform-admin"}
+	// MFARoles must enrol OTP (CONFIGURE_TOTP), like the mfa-required
+	// composite of keycloak-config.sh. Client users too (TAQ-25).
+	MFARoles = []string{"admin", "supervisor", "hr", "platform-admin", "client-readonly"}
 )
 
 // SitesAttribute is the multi-valued user attribute holding allowed site
 // IDs; the web client maps it into the access-token claim "sites" (D-035).
 const SitesAttribute = "sites"
+
+// ClientOrgAttribute binds a user to a client company (TAQ-25). Such a user
+// always has a "sites" attribute: site IDs, or ByClient for all of the
+// client's. Code that does not know client_org reads ByClient as no site.
+const (
+	ClientOrgAttribute = "client_org"
+	ByClient           = "by-client"
+)
 
 // View is a user as the API answers it.
 type View struct {
@@ -34,7 +42,8 @@ type View struct {
 	LastName        string    `json:"last_name"`
 	Enabled         bool      `json:"enabled"`
 	Roles           []string  `json:"roles"`
-	Sites           []string  `json:"sites"`
+	Sites           []string  `json:"sites"` // empty with ClientOrg = all of the client's
+	ClientOrg       string    `json:"client_org,omitempty"`
 	OTPConfigured   bool      `json:"otp_configured"`
 	RequiredActions []string  `json:"required_actions"`
 	CreatedAt       time.Time `json:"created_at"`
@@ -46,6 +55,10 @@ func ViewOf(u *User, roles []string) View {
 		ID: u.ID, Username: u.Username, Email: u.Email, FirstName: u.FirstName, LastName: u.LastName,
 		Enabled: u.Enabled, OTPConfigured: u.Totp, Roles: []string{}, Sites: SitesOf(u),
 		RequiredActions: u.RequiredActions,
+	}
+	v.ClientOrg = strings.Join(u.Attributes[ClientOrgAttribute], ",")
+	if v.ClientOrg != "" && slices.Equal(v.Sites, []string{ByClient}) {
+		v.Sites = []string{}
 	}
 	if v.RequiredActions == nil {
 		v.RequiredActions = []string{}

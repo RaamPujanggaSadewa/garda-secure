@@ -256,6 +256,18 @@ export const ERROR_CODES: Record<string, Pair> = {
     en: "This client's locations belong to another organisation.",
     id: 'Lokasi klien ini berada di organisasi lain.',
   },
+  client_org_required: {
+    en: 'A client user must belong to a client company.',
+    id: 'Pengguna klien harus terhubung ke satu perusahaan klien.',
+  },
+  client_org_not_allowed: {
+    en: 'Only a user whose single role is client (read-only) can belong to a client company.',
+    id: 'Hanya pengguna dengan satu peran klien (hanya lihat) yang dapat terhubung ke perusahaan klien.',
+  },
+  client_sites_mismatch: {
+    en: "Choose only this client's locations, or none for all of them.",
+    id: 'Pilih hanya lokasi milik klien ini, atau kosongkan untuk semua lokasinya.',
+  },
   device_realm_mismatch: {
     en: 'This tablet belongs to another organisation than the location. Choose a location of its own organisation.',
     id: 'Tablet ini milik organisasi lain, bukan organisasi lokasi tersebut. Pilih lokasi dari organisasi yang sama.',

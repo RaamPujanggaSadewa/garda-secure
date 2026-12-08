@@ -185,13 +185,13 @@ func TestUserAdminChangeWritesTheClientSnapshot(t *testing.T) {
 	})
 	e := w.env
 	i := 0
-	change := func(attrs map[string][]string, role string) string {
+	change := func(attrs map[string][]string, role string, status int) string {
 		t.Helper()
 		i++
 		u := kc.AddUser(realmV, kcfake.User{Username: fmt.Sprintf("kc-%d-%s", i, w.run), Enabled: true,
 			Roles: []string{role}, Attributes: attrs})
 		w.subscribe(e.claims(realmV, u.ID, nil, role))
-		e.expect(e.do("PUT", "/api/v1/users/"+u.ID, w.admin, "", map[string]any{"first_name": "x"}), 200, "update user")
+		e.expect(e.do("PUT", "/api/v1/users/"+u.ID, w.admin, "", map[string]any{"first_name": "x"}), status, "update user")
 		return w.snapshotOf(u.ID)
 	}
 	for _, c := range []struct {
@@ -200,15 +200,16 @@ func TestUserAdminChangeWritesTheClientSnapshot(t *testing.T) {
 	}{
 		{"bound by client", w.a + "||true", "client-readonly", map[string][]string{"client_org": {w.a}, "sites": {"by-client"}}},
 		{"bound to one site", w.a + "|" + w.a1 + "|false", "client-readonly", map[string][]string{"client_org": {w.a}, "sites": {w.a1}}},
-		{"bound without sites", w.a + "||false", "client-readonly", map[string][]string{"client_org": {w.a}}},
-		{"two clients", "-||false", "client-readonly", map[string][]string{"client_org": {w.a, w.b}, "sites": {"by-client"}}},
-		{"unbound reader", "-||false", "client-readonly", nil},
 		{"staff", "-|NULL|false", "supervisor", nil},
 	} {
-		if got := change(c.attrs, c.role); !strings.EqualFold(got, c.want) {
+		if got := change(c.attrs, c.role, 200); !strings.EqualFold(got, c.want) {
 			t.Errorf("%s: snapshot %q, want %q", c.name, got, c.want)
 		}
 	}
+	// Accounts the client rules do not allow cannot be saved here.
+	change(map[string][]string{"client_org": {w.a}}, "client-readonly", 400)
+	change(map[string][]string{"client_org": {w.a, w.b}, "sites": {"by-client"}}, "client-readonly", 400)
+	change(nil, "client-readonly", 400)
 }
 
 // A client user may subscribe before the client has any site: they still get the

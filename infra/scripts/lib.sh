@@ -66,6 +66,23 @@ compose() {
   (cd "$INFRA_DIR" && docker compose "$@")
 }
 
+# kc_login CONFIG — log kcadm.sh (inside the keycloak container) in, writing its
+# session to CONFIG: KEYCLOAK_AUTOMATION_CLIENT_ID/SECRET (service account) when
+# set, else the bootstrap admin of the container's environment.
+kc_login() {
+  if [ -n "${KEYCLOAK_AUTOMATION_CLIENT_ID:-}" ]; then
+    # The secret goes through stdin, not the host command line.
+    printf '%s\n' "${KEYCLOAK_AUTOMATION_CLIENT_SECRET:?KEYCLOAK_AUTOMATION_CLIENT_SECRET is empty}" | \
+      compose exec -T keycloak sh -c \
+      'read -r s; /opt/keycloak/bin/kcadm.sh config credentials --config '"$1"' --server http://127.0.0.1:8080/auth --realm master --client "$1" --secret "$s"' \
+      sh "$KEYCLOAK_AUTOMATION_CLIENT_ID" >/dev/null
+  else
+    # KC_BOOTSTRAP_ADMIN_USERNAME / _PASSWORD are already in the container env.
+    compose exec -T keycloak sh -c \
+      '/opt/keycloak/bin/kcadm.sh config credentials --config '"$1"' --server http://127.0.0.1:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"' >/dev/null
+  fi
+}
+
 # ── Web Push (VAPID) keys: P-256, base64url without padding ─────────────────
 
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }

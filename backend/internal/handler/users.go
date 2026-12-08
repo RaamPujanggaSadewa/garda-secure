@@ -118,6 +118,80 @@ func (h *Handler) checkSites(c *fiber.Ctx, sites []string) ([]string, error) {
 	return out, nil
 }
 
+// bindClient writes a user's client company and, for a client user, their sites
+// (TAQ-25, I4 and I5). named is the request's client_org (nil keeps it) and
+// sites its checked site list (nil keeps them).
+func (h *Handler) bindClient(c *fiber.Ctx, u *kcadmin.User, roles []string, named *string, sites []string) error {
+	p := middleware.GetPrincipal(c)
+	current := strings.Join(u.Attributes[kcadmin.ClientOrgAttribute], ",")
+	org := current
+	if named != nil && !strings.EqualFold(strings.TrimSpace(*named), current) {
+		// Only an unrestricted vendor admin binds: a limited one could make a
+		// login that sees more than they do.
+		if _, err := h.vendorAdmin(c); err != nil {
+			return err
+		}
+		org = strings.TrimSpace(*named)
+	}
+	vendor, err := repository.VendorRealm(c.Context(), h.DB, h.Cfg.VendorRealm)
+	if err != nil {
+		return err
+	}
+	inVendor := vendor != "" && p.Realm == vendor
+	clientOnly := slices.Equal(roles, []string{middleware.RoleClientReadonly})
+	keep := sites == nil
+	// A bound account without "sites" sees nothing; only a chosen list widens it.
+	if keep && current != "" && org != "" && len(kcadmin.SitesOf(u)) == 0 {
+		return service.BadRequest("client_sites_mismatch", "choose the locations of this client user (or all of them)").WithField("sites")
+	}
+	if keep {
+		if sites = kcadmin.SitesOf(u); slices.Equal(sites, []string{kcadmin.ByClient}) {
+			sites = []string{}
+		}
+	}
+	if org == "" {
+		if inVendor && clientOnly {
+			return service.BadRequest("client_org_required", "choose the client company this user belongs to").WithField("client_org")
+		}
+		if !keep || current != "" {
+			delete(u.Attributes, kcadmin.ClientOrgAttribute)
+			kcadmin.SetSites(u, sites)
+		}
+		return nil
+	}
+	if !clientOnly {
+		return service.BadRequest("client_org_not_allowed", "only a user whose one role is client-readonly belongs to a client company").WithField("client_org")
+	}
+	if inVendor {
+		client, err := namedClient(c, h.DB, org)
+		if err != nil {
+			return err
+		}
+		if clientRealm(client, vendor) != vendor {
+			return service.Conflict("client_realm_mismatch", "this client's users belong to its own organisation (realm)")
+		}
+		if !client.Active {
+			return errClientInactive
+		}
+		org = client.ID
+		for _, id := range sites {
+			site, err := repository.GetSite(c.Context(), h.DB, id)
+			if err != nil && !errors.Is(err, repository.ErrNotFound) && !repository.IsInvalidInput(err) {
+				return err
+			}
+			if err != nil || realmOf(site) != vendor || site.ClientOrgID == nil || *site.ClientOrgID != org {
+				return service.BadRequest("client_sites_mismatch", "the locations must belong to the user's client company").WithField("sites")
+			}
+		}
+	}
+	if len(sites) == 0 {
+		sites = []string{kcadmin.ByClient}
+	}
+	kcadmin.SetSites(u, sites)
+	u.Attributes[kcadmin.ClientOrgAttribute] = []string{org}
+	return nil
+}
+
 // visibleTo reports whether a site-scoped caller may see a user: only users
 // limited to a non-empty subset of the caller's sites.
 func visibleTo(scope model.Scope, sites []string) bool {
@@ -169,7 +243,7 @@ func requiredActionsFor(roles []string, needPassword bool) []string {
 		acts = append(acts, "UPDATE_PASSWORD")
 	}
 	for _, r := range roles {
-		if slices.Contains(kcadmin.StaffRoles, r) {
+		if slices.Contains(kcadmin.MFARoles, r) {
 			return append(acts, "CONFIGURE_TOTP")
 		}
 	}
@@ -257,7 +331,7 @@ func checkEmail(email string, required bool) (string, error) {
 const inviteLifespan = 72 * time.Hour
 
 // POST /users {username, email, first_name, last_name, roles[], sites[],
-// send_invite, temporary_password?}
+// client_org?, send_invite, temporary_password?}
 func (h *Handler) createUser(c *fiber.Ctx) error {
 	p := middleware.GetPrincipal(c)
 	var b struct {
@@ -267,6 +341,7 @@ func (h *Handler) createUser(c *fiber.Ctx) error {
 		LastName          string   `json:"last_name"`
 		Roles             []string `json:"roles"`
 		Sites             []string `json:"sites"`
+		ClientOrg         *string  `json:"client_org"`
 		SendInvite        bool     `json:"send_invite"`
 		TemporaryPassword string   `json:"temporary_password"`
 	}
@@ -305,7 +380,9 @@ func (h *Handler) createUser(c *fiber.Ctx) error {
 		Username: b.Username, Email: email, FirstName: b.FirstName, LastName: b.LastName, Enabled: true,
 		RequiredActions: requiredActionsFor(roles, true),
 	}
-	kcadmin.SetSites(&u, sites)
+	if err := h.bindClient(c, &u, roles, b.ClientOrg, sites); err != nil {
+		return h.fail(c, err)
+	}
 	id, err := h.kc().CreateUser(ctx, p.Realm, u)
 	if err != nil {
 		return h.failKC(c, err)
@@ -350,7 +427,7 @@ func (h *Handler) createUser(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(out)
 }
 
-// PUT /users/:id {first_name?, last_name?, email?, enabled?, roles?, sites?}
+// PUT /users/:id {first_name?, last_name?, email?, enabled?, roles?, sites?, client_org?}
 // — omitted fields are kept.
 func (h *Handler) updateUser(c *fiber.Ctx) error {
 	p := middleware.GetPrincipal(c)
@@ -365,6 +442,7 @@ func (h *Handler) updateUser(c *fiber.Ctx) error {
 		Enabled   *bool     `json:"enabled"`
 		Roles     *[]string `json:"roles"`
 		Sites     *[]string `json:"sites"`
+		ClientOrg *string   `json:"client_org"`
 	}
 	if err := parse(c, &b); err != nil {
 		return h.fail(c, err)
@@ -390,15 +468,21 @@ func (h *Handler) updateUser(c *fiber.Ctx) error {
 		}
 		u.Enabled = *b.Enabled
 	}
+	var sites []string // nil = keep
 	if b.Sites != nil {
-		sites, err := h.checkSites(c, *b.Sites)
-		if err != nil {
+		if sites, err = h.checkSites(c, *b.Sites); err != nil {
 			return h.fail(c, err)
 		}
 		if self && !slices.Equal(sites, before.Sites) {
 			return h.fail(c, service.Forbidden("cannot_modify_self", "you cannot change your own sites"))
 		}
-		kcadmin.SetSites(u, sites)
+	}
+	// Disabling is always possible, whatever state the account is in.
+	disabling := b.Enabled != nil && !*b.Enabled && b.Roles == nil && b.Sites == nil && b.ClientOrg == nil
+	if !disabling {
+		if err := h.bindClient(c, u, roles, b.ClientOrg, sites); err != nil {
+			return h.fail(c, err)
+		}
 	}
 	if b.Email != nil {
 		email, err := checkEmail(*b.Email, false)
@@ -423,7 +507,7 @@ func (h *Handler) updateUser(c *fiber.Ctx) error {
 			*f.dst = v
 		}
 	}
-	// A new staff role must enrol OTP.
+	// A new web role must enrol OTP.
 	for _, a := range requiredActionsFor(roles, false) {
 		if !u.Totp && !slices.Contains(u.RequiredActions, a) {
 			u.RequiredActions = append(u.RequiredActions, a)

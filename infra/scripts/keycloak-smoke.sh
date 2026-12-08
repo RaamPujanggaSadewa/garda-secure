@@ -13,9 +13,12 @@
 #      sub, roles = device only; offline refresh token; refresh works;
 #      GET /api/v1/me accepts it
 #   4. web: client-readonly user limited to one site, authorization code +
-#      PKCE through the login page -> typ, azp securepatrol-web, roles, claim
-#      sites; GET /api/v1/me shows the site restriction (D-042)
-#   5. staff (supervisor): after the password the login asks to set up OTP
+#      PKCE through the login page: after the password it must set up OTP
+#      (TAQ-25), then -> typ, azp securepatrol-web, roles, claim sites;
+#      GET /api/v1/me shows the site restriction (D-042)
+#   5. client_org: only admins can edit it, both values of two reach the token
+#      and the API then shows nothing
+#   6. staff (supervisor): after the password the login asks to set up OTP
 # Needs the stack running (make up), keycloak-config done, curl/jq/openssl.
 #   KEYCLOAK_SMOKE_INTERNAL_URL  Keycloak without nginx (default
 #                                http://127.0.0.1:8081/auth, the host port)
@@ -143,7 +146,7 @@ expect "API accepts the tablet token (GET /api/v1/me)" \
   '.client_id == "securepatrol-tablet" and .roles == ["device"] and .realm == $realm' \
   "$(pub -f -H "@$tmp/auth" "$base/api/v1/me")"
 
-# ── 4./5. web: authorization code + PKCE through the login page ─────────────
+# ── 4.-6. web: authorization code + PKCE through the login page ─────────────
 on_keycloak() { case $1 in "$issuer"/*) return 0 ;; esac; return 1; }
 
 # web_login USERNAME PASSWORD — posts the login form, follows Keycloak's own
@@ -177,29 +180,84 @@ web_login() {
   printf '%s' "$wl_loc"
 }
 
+# totp SECRET [UNIX-TIME] — the 6-digit code (SHA-1, 30 s) of the secret of
+# Keycloak's setup page, whose bytes are the HMAC key.
+totp() {
+  t_key=$(printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n')
+  t_hex=$(printf '%016x' $((${2:-$(date +%s)} / 30)))
+  t_mac=$(while [ -n "$t_hex" ]; do
+      t_rest=${t_hex#??}
+      # shellcheck disable=SC2059 # the format is the byte itself, as an octal escape
+      printf "\\$(printf '%03o' "0x${t_hex%"$t_rest"}")"
+      t_hex=$t_rest
+    done | openssl dgst -sha1 -mac HMAC -macopt "hexkey:$t_key" -binary | od -An -v -tx1 | tr -d ' \n')
+  t_at=$((0x$(printf '%s' "$t_mac" | cut -c40) * 2 + 1))
+  printf '%06d' $(((0x$(printf '%s' "$t_mac" | cut -c"$t_at-$((t_at + 7))") & 0x7fffffff) % 1000000))
+}
+
+# enrol_otp USERNAME — completes the OTP setup page web_login stopped on and
+# prints the redirect back to the app.
+enrol_otp() {
+  page=$(tr -d '\n' < "$tmp/page")
+  action=$(printf '%s' "$page" | grep -o 'action="[^"]*login-actions/required-action[^"]*"' | head -n 1 \
+    | sed 's/^action="//; s/"$//; s/&amp;/\&/g')
+  secret=$(printf '%s' "$page" | grep -o 'name="totpSecret"[^>]*value="[^"]*"' | head -n 1 | sed 's/.*value="//; s/"$//')
+  [ -n "$action" ] && [ -n "$secret" ] || fail "OTP setup form of $1 not found"
+  printf '%s' "$secret" > "$tmp/totpsecret"
+  totp "$secret" > "$tmp/totp"
+  pub -c "$tmp/cookies-$1" -b "$tmp/cookies-$1" -o "$tmp/page" -w '%{redirect_url}' \
+    --data-urlencode "totp@$tmp/totp" --data-urlencode "totpSecret@$tmp/totpsecret" \
+    --data-urlencode userLabel=smoke "$action"
+}
+
+# web_token USERNAME PASSWORD — a first web login: asks for OTP setup, enrols,
+# exchanges the code (PKCE) and prints the access token.
+web_token() {
+  wt_loc=$(web_login "$1" "$2")
+  [ -z "$wt_loc" ] || fail "$1 logged in without OTP (redirect to $wt_loc)"
+  grep -Eq 'kc-totp-settings|name="totp"' "$tmp/page" || fail "login of $1 did not ask to set up OTP"
+  wt_loc=$(enrol_otp "$1")
+  case $wt_loc in
+    "$base/"*) ;;
+    *) fail "OTP setup of $1 did not redirect back to $base/ (page: $(grep -o '<title>[^<]*' "$tmp/page" | head -n 1))" ;;
+  esac
+  printf '%s' "$wt_loc" | sed -n 's/.*[?&#]code=\([^&]*\).*/\1/p' | tr -d '\n' > "$tmp/code"
+  [ -s "$tmp/code" ] || fail "no authorization code in the redirect"
+  pub -f -X POST --data-urlencode grant_type=authorization_code --data-urlencode client_id=securepatrol-web \
+    --data-urlencode "code@$tmp/code" --data-urlencode "redirect_uri=$base/" \
+    --data-urlencode "code_verifier@$tmp/verifier" "$token_ep" | jq -er .access_token || fail "web code exchange (PKCE) of $1"
+}
+
 site=$(openssl rand -hex 16 | sed 's/^\(.\{8\}\)\(.\{4\}\)\(.\{4\}\)\(.\{4\}\)/\1-\2-\3-\4-/')
 web_user="smoke-viewer-$tag"
 web_pw="Sm$(openssl rand -hex 12)9"
 create_user "$web_user" client-readonly "$web_pw" "$(jq -cn --arg u "$web_user" --arg s "$site" \
   '{username: $u, firstName: "Smoke", lastName: "Viewer", email: ($u + "@example.invalid"),
     emailVerified: true, enabled: true, requiredActions: [], attributes: {sites: [$s]}}')" >/dev/null
-loc=$(web_login "$web_user" "$web_pw")
-case $loc in
-  "$base/"*) ;;
-  *) fail "web login of $web_user did not redirect back to $base/ (page: $(grep -o '<title>[^<]*' "$tmp/page" | head -n 1))" ;;
-esac
-code=$(printf '%s' "$loc" | sed -n 's/.*[?&#]code=\([^&]*\).*/\1/p')
-[ -n "$code" ] || fail "no authorization code in the redirect"
-printf '%s' "$code" > "$tmp/code"
-wt=$(pub -f -X POST --data-urlencode grant_type=authorization_code --data-urlencode client_id=securepatrol-web \
-  --data-urlencode "code@$tmp/code" --data-urlencode "redirect_uri=$base/" \
-  --data-urlencode "code_verifier@$tmp/verifier" "$token_ep" | jq -er .access_token) || fail "web code exchange (PKCE)"
+wt=$(web_token "$web_user" "$web_pw")
+ok "client-readonly login (browser-mfa) asks for OTP setup"
 expect "web access token: typ, azp, sub, roles = client-readonly, claim sites" \
   '.typ == "Bearer" and .azp == "securepatrol-web" and .iss == $iss and (.sub | length > 0)
    and .roles == ["client-readonly"] and .sites == [$site]' "$(claims "$wt")"
 printf 'Authorization: Bearer %s\n' "$wt" > "$tmp/auth"
 expect "API accepts the web token and applies the site restriction" \
   '.client_id == "securepatrol-web" and .roles == ["client-readonly"] and .sites == [$site] and .sites_restricted == true' \
+  "$(pub -f -H "@$tmp/auth" "$base/api/v1/me")"
+
+expect "only admins can edit the client_org attribute" \
+  'any(.attributes[]; .name == "client_org" and .multivalued and .permissions.edit == ["admin"])' "$(adm GET /users/profile)"
+org_a=11111111-1111-1111-1111-111111111111
+org_b=22222222-2222-2222-2222-222222222222
+org_user="smoke-client-$tag"
+org_pw="Sm$(openssl rand -hex 12)9"
+create_user "$org_user" client-readonly "$org_pw" "$(jq -cn --arg u "$org_user" --arg a "$org_a" --arg b "$org_b" \
+  '{username: $u, firstName: "Smoke", lastName: "Client", email: ($u + "@example.invalid"),
+    emailVerified: true, enabled: true, requiredActions: [], attributes: {client_org: [$a, $b], sites: ["by-client"]}}')" >/dev/null
+ot=$(web_token "$org_user" "$org_pw")
+expect "claim client_org carries both values" \
+  '.client_org | sort == ["'"$org_a"'", "'"$org_b"'"]' "$(claims "$ot")"
+printf 'Authorization: Bearer %s\n' "$ot" > "$tmp/auth"
+expect "a user of two client companies sees nothing" '.sites == [] and .sites_restricted == true' \
   "$(pub -f -H "@$tmp/auth" "$base/api/v1/me")"
 
 staff_user="smoke-supervisor-$tag"

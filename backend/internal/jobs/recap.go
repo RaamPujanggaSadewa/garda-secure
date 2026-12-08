@@ -55,7 +55,14 @@ func recapHTML(site *model.Site, month string, rows []repository.MonthlyRecapRow
 	fmt.Fprintf(&b, "<h2>%s — %s</h2>", html.EscapeString(site.Name), month)
 	fmt.Fprintf(&b, "<p>%s</p>", html.EscapeString(l.perDay))
 	b.WriteString(`<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;font-family:sans-serif;font-size:13px">`)
-	head := []string{l.guard, l.employee, l.days, l.present, l.late, l.absent}
+	// A client company's site: its recap goes to the client, without employee ID
+	// numbers (TAQ-25, owner choice B).
+	ids := site.ClientOrgID == nil
+	head := []string{l.guard}
+	if ids {
+		head = append(head, l.employee)
+	}
+	head = append(head, l.days, l.present, l.late, l.absent)
 	if upcoming {
 		head = append(head, l.upcoming)
 	}
@@ -66,8 +73,12 @@ func recapHTML(site *model.Site, month string, rows []repository.MonthlyRecapRow
 	}
 	b.WriteString("</tr>")
 	row := func(name, emp string, c repository.RecapCounts, bold bool) {
-		cells := []string{html.EscapeString(name), html.EscapeString(emp), strconv.Itoa(c.ScheduledDays),
-			strconv.Itoa(c.DaysPresent), strconv.Itoa(c.DaysLate), strconv.Itoa(c.DaysAbsent)}
+		cells := []string{html.EscapeString(name)}
+		if ids {
+			cells = append(cells, html.EscapeString(emp))
+		}
+		cells = append(cells, strconv.Itoa(c.ScheduledDays),
+			strconv.Itoa(c.DaysPresent), strconv.Itoa(c.DaysLate), strconv.Itoa(c.DaysAbsent))
 		if upcoming {
 			cells = append(cells, strconv.Itoa(c.DaysUpcoming))
 		}
@@ -141,7 +152,7 @@ func recapText(site *model.Site, month string, rows []repository.MonthlyRecapRow
 	fmt.Fprintf(&b, "%s %s — %s (%d %s)\n", l.title, month, site.Name, len(rows), l.guards)
 	for _, r := range rows {
 		name := r.GuardName
-		if r.EmployeeID != nil && *r.EmployeeID != "" {
+		if site.ClientOrgID == nil && r.EmployeeID != nil && *r.EmployeeID != "" {
 			name += " (" + *r.EmployeeID + ")"
 		}
 		fmt.Fprintf(&b, "- %s: %s\n", name, recapLine(r.RecapCounts, en))

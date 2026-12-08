@@ -50,6 +50,8 @@ jobs:
         run: sh scripts/test-install.sh
       - name: restore drill tests (stubbed docker; the real run is ci-e2e-stack.yml)
         run: sh scripts/test-restore-drill.sh
+      - name: client rollback check tests (stubbed docker)
+        run: sh scripts/test-client-rollback-check.sh
       - name: make env / certs / preflight
         run: |
           make env SERVER_HOST="$CI_HOST"

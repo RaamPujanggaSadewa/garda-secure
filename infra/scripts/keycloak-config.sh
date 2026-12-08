@@ -6,13 +6,16 @@
 #   every realm in KEYCLOAK_REALMS (or the realms given as arguments):
 #     - securepatrol-web redirect URIs = ${PUBLIC_URL}/* (+ Vite dev URL only
 #       when KEYCLOAK_DEV_REDIRECTS=true), web origins "+"
-#     - OTP enforced for admin / platform-admin / hr / supervisor: composite
-#       role `mfa-required` + browser flow `browser-mfa` (cookie | username/
-#       password -> OTP if the user has mfa-required; first login enrols OTP)
+#     - OTP enforced for every web role (admin / platform-admin / hr /
+#       supervisor / client-readonly): composite role `mfa-required` + browser
+#       flow `browser-mfa` (cookie | username/password -> OTP if the user has
+#       mfa-required; first login enrols OTP)
 #     - brute-force protection on, CONFIGURE_TOTP required action enabled
 #     - user-profile attribute `sites` (multi-valued, admin-only) and the
 #       securepatrol-web mapper "allowed sites" -> access-token claim `sites`
 #       (per-site scoping, D-035 / F4)
+#     - user-profile attribute `client_org` (admin-only) and the mapper
+#       "client company" -> claim `client_org` (TAQ-25)
 #     - confidential client securepatrol-admin-api (KEYCLOAK_ADMIN_CLIENT_ID)
 #       whose service account holds realm-management view-users, query-users,
 #       manage-users, view-realm; its secret is written to
@@ -36,7 +39,7 @@ load_env "$INFRA_DIR/.env"
 command -v jq >/dev/null || die "jq is required (apt install jq)"
 
 MFA_ROLE=mfa-required
-MFA_ROLES="admin platform-admin hr supervisor"
+MFA_ROLES="admin platform-admin hr supervisor client-readonly"
 FLOW=browser-mfa
 CFG=/tmp/kcadm-securepatrol.config
 
@@ -44,17 +47,7 @@ kc() { compose exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@" --config "$CFG";
 kcq() { kc "$@" 2>/dev/null; }
 
 info "logging in to Keycloak (admin CLI inside the container)"
-if [ -n "${KEYCLOAK_AUTOMATION_CLIENT_ID:-}" ]; then
-  # The secret goes through stdin, not the host command line.
-  printf '%s\n' "${KEYCLOAK_AUTOMATION_CLIENT_SECRET:?KEYCLOAK_AUTOMATION_CLIENT_SECRET is empty}" | \
-    compose exec -T keycloak sh -c \
-    'read -r s; /opt/keycloak/bin/kcadm.sh config credentials --config '"$CFG"' --server http://127.0.0.1:8080/auth --realm master --client "$1" --secret "$s"' \
-    sh "$KEYCLOAK_AUTOMATION_CLIENT_ID" >/dev/null
-else
-  # KC_BOOTSTRAP_ADMIN_USERNAME / _PASSWORD are already in the container env.
-  compose exec -T keycloak sh -c \
-    '/opt/keycloak/bin/kcadm.sh config credentials --config '"$CFG"' --server http://127.0.0.1:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"' >/dev/null
-fi
+kc_login "$CFG"
 trap 'compose exec -T keycloak rm -f "$CFG" >/dev/null 2>&1 || true' EXIT
 
 redirects=$(jq -cn --arg u "$PUBLIC_URL/*" --arg dev "${KEYCLOAK_DEV_REDIRECTS:-false}" \
@@ -73,7 +66,7 @@ configure_mfa() { # realm
   r=$1
   kcq get "roles/$MFA_ROLE" -r "$r" >/dev/null \
     || kc create roles -r "$r" -s "name=$MFA_ROLE" \
-         -s "description=Must use OTP for web login (composite of admin/platform-admin/hr/supervisor)" >/dev/null
+         -s "description=Must use OTP for web login (composite role of every web role)" >/dev/null
   for role in $MFA_ROLES; do
     if kcq get "roles/$role" -r "$r" >/dev/null; then
       kc add-roles -r "$r" --rname "$role" --rolename "$MFA_ROLE" >/dev/null
@@ -157,24 +150,29 @@ ensure_default_scope() {
   fi
 }
 
-configure_sites() { # realm, web client id — allowed sites attribute + claim (F4)
+# user_claim REALM WEB-CLIENT-ID ATTRIBUTE DISPLAY MAPPER — an admin-only,
+# multi-valued user attribute, mapped into the access-token claim of the same
+# name. Multi-valued on purpose: a single-valued mapper sends one of two values
+# and hides the mistake from the API.
+user_claim() {
   r=$1 cid=$2
   profile=$(kc get users/profile -r "$r")
-  if ! printf '%s' "$profile" | jq -e 'any(.attributes[]; .name == "sites")' >/dev/null; then
-    printf '%s' "$profile" | jq -c '.attributes += [{
-        "name": "sites", "displayName": "Allowed sites", "multivalued": true,
+  if ! printf '%s' "$profile" | jq -e --arg a "$3" 'any(.attributes[]; .name == $a)' >/dev/null; then
+    printf '%s' "$profile" | jq -c --arg a "$3" --arg d "$4" '.attributes += [{
+        "name": $a, "displayName": $d, "multivalued": true,
         "permissions": {"view": ["admin"], "edit": ["admin"]},
         "validations": {"length": {"max": 36}}}]' \
       | kc update users/profile -r "$r" -f - >/dev/null
-    info "  user profile: attribute sites added"
+    info "  user profile: attribute $3 added"
   fi
   [ -n "$cid" ] || return 0
-  if ! kc get "clients/$cid/protocol-mappers/models" -r "$r" | jq -e 'any(.[]; .name == "allowed sites")' >/dev/null; then
-    printf '%s' '{"name":"allowed sites","protocol":"openid-connect","protocolMapper":"oidc-usermodel-attribute-mapper",
-      "config":{"user.attribute":"sites","claim.name":"sites","jsonType.label":"String","multivalued":"true",
-      "access.token.claim":"true","id.token.claim":"false","userinfo.token.claim":"false"}}' \
+  if ! kc get "clients/$cid/protocol-mappers/models" -r "$r" | jq -e --arg m "$5" 'any(.[]; .name == $m)' >/dev/null; then
+    jq -cn --arg a "$3" --arg m "$5" '{name: $m, protocol: "openid-connect",
+        protocolMapper: "oidc-usermodel-attribute-mapper",
+        config: {"user.attribute": $a, "claim.name": $a, "jsonType.label": "String", "multivalued": "true",
+          "access.token.claim": "true", "id.token.claim": "false", "userinfo.token.claim": "false"}}' \
       | kc create "clients/$cid/protocol-mappers/models" -r "$r" -f - >/dev/null
-    info "  securepatrol-web: claim sites mapped from the user attribute"
+    info "  securepatrol-web: claim $3 mapped from the user attribute"
   fi
 }
 
@@ -263,7 +261,8 @@ for r in $realms; do
   fi
   configure_mfa "$r"
   info "  OTP enforced for: $MFA_ROLES (via role $MFA_ROLE, flow $FLOW)"
-  configure_sites "$r" "$cid"
+  user_claim "$r" "$cid" sites "Allowed sites" "allowed sites" # F4
+  user_claim "$r" "$cid" client_org "Client company" "client company" # TAQ-25
   configure_admin_client "$r"
   # shellcheck disable=SC2086 # word splitting of the role lists is intended
   if [ -n "$cid" ]; then
