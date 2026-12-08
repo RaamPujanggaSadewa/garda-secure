@@ -28,4 +28,8 @@ type PushUser struct {
 	Roles    []string
 	// Sites limits the user to these sites; nil = every site of the realm.
 	Sites []string
+	// ClientOrgID is set for a user bound to a client company; AllClientSites
+	// when they see all of its sites (Sites is then empty).
+	ClientOrgID    *string
+	AllClientSites bool
 }

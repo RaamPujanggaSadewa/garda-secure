@@ -313,6 +313,11 @@ realm to `KEYCLOAK_REALMS` and `WEB_KEYCLOAK_REALMS` in `.env`, then `make up`
 `platform-admin` account there first), then `make preflight && make up`. The API does
 not start on either mistake.
 
+**Not yet on a realm that has client users** (until design PR 5 can bind them): every
+`client-readonly` user of the vendor realm without a `sites` attribute sees **nothing** once
+it is set. Users with site IDs keep exactly those. List them first (§7 step 0 has the
+`kcadm.sh` query) and check that no list spans two customers.
+
 * `GET /clients/preview?home_realm=<realm>` first, then `POST /clients`: a client with its
   own realm takes **all** of that realm's sites. Do not do this for a realm that holds two
   customers (the preview lists the distinct `client_id` texts).
@@ -320,10 +325,23 @@ not start on either mistake.
   assignment on a used site** is corrected by the operator in the database (record why and
   who in your change log; the audit log does not see it):
   `docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c "UPDATE sites SET client_org_id = '<client uuid>' WHERE id = '<site uuid>'"`
+* A client created with the **wrong `home_realm`** cannot be edited or deleted through the
+  API. The operator removes it in the database and creates it again (record why and who;
+  client users bound to the old ID see nothing until rebound):
+  `docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c "BEGIN; UPDATE sites SET client_org_id = NULL WHERE client_org_id = '<client uuid>'; DELETE FROM client_orgs WHERE id = '<client uuid>'; COMMIT;"`
 * Alert `TenancyDataInconsistent` / API log "client company data is inconsistent":
   `VENDOR_REALM` or `KEYCLOAK_REALMS` was changed after sites were grouped. If
   `VENDOR_REALM` is some client's own realm, client companies are off until it is fixed.
 * Never set `VENDOR_REALM` back to empty, or roll images back, without §7 step 0.
+* **A client's contract ends:** hand over proof packs and bundles; revoke or move its
+  tablets after they have synced and delete future shifts; deactivate its sites, then the
+  client (`PATCH /clients/:id/deactivate`). If it has its own realm, also **disable every
+  client-held login there** (any role) in Keycloak: an older release knows nothing about
+  inactive clients, and this survives a rollback. Disable the whole realm only once vendor
+  staff can see its sites from the vendor realm (not yet), after the tablets are revoked.
+  If it lives in the vendor realm, **disable its logins there too**: a `client-readonly` user
+  limited by site IDs and without `client_org` keeps reading the history of those sites,
+  deactivated or not. Delete the `push_users` rows of users disabled in the console.
 
 ### Keycloak 26 settings (INF-D8, D-034)
 

@@ -50,6 +50,41 @@ type Principal struct {
 	// restricts the user to no site at all (fail closed).
 	Sites           []string
 	SitesRestricted bool
+	// HasClientOrg: the token carries a "client_org" claim (TAQ-25), whatever
+	// its value. ClientOrg is the client ID when the claim is exactly one,
+	// else "". SitesByClient: "sites" is exactly ["by-client"].
+	// SitesExact: "sites" is that, or site IDs only.
+	HasClientOrg  bool
+	ClientOrg     string
+	SitesByClient bool
+	SitesExact    bool
+}
+
+// byClient is the "sites" value of a user who sees all sites of their client.
+// Code that does not know client_org reads it as a restriction to no site.
+const byClient = "by-client"
+
+// SetAccessClaims reads the access claims of the web client's token, or the
+// same user attributes from Keycloak. A client_org claim drops every role but
+// client-readonly: a client never holds a staff role.
+func (p *Principal) SetAccessClaims(sites, clientOrg any, hasClientOrg bool) {
+	p.Sites, p.SitesRestricted = extractSites(sites)
+	raw := claimList(sites)
+	p.SitesByClient = len(raw) == 1 && raw[0] == byClient
+	p.SitesExact = p.SitesByClient || len(raw) > 0 && !slices.ContainsFunc(raw, func(s string) bool {
+		_, err := uuid.Parse(s)
+		return err != nil
+	})
+	p.HasClientOrg = hasClientOrg
+	if !hasClientOrg {
+		return
+	}
+	if ids := claimList(clientOrg); len(ids) == 1 {
+		if u, err := uuid.Parse(ids[0]); err == nil {
+			p.ClientOrg = u.String()
+		}
+	}
+	p.Roles = slices.DeleteFunc(p.Roles, func(r string) bool { return r != RoleClientReadonly })
 }
 
 // Scope is what the principal may see.
@@ -285,7 +320,8 @@ func (v *Validator) Parse(tokenStr string) (*Principal, error) {
 	}
 	p.Roles = v.bindRoles(p.ClientID, extractRoles(claims))
 	if p.ClientID == v.webClient {
-		p.Sites, p.SitesRestricted = extractSites(claims["sites"])
+		org, has := claims["client_org"]
+		p.SetAccessClaims(claims["sites"], org, has)
 	}
 	return p, nil
 }
@@ -324,21 +360,31 @@ func extractRoles(claims jwt.MapClaims) []string {
 	return roles
 }
 
+// claimList splits a string or list claim into its values.
+func claimList(v any) []string {
+	split := func(s string) []string {
+		return strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' })
+	}
+	switch t := v.(type) {
+	case string:
+		return split(t)
+	case []interface{}:
+		var out []string
+		for _, e := range t {
+			if s, ok := e.(string); ok {
+				out = append(out, split(s)...)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
 // extractSites reads the "sites" claim: a list of site UUIDs or a single
 // string (a single-valued attribute mapper). Invalid entries are dropped,
 // but any non-empty claim restricts the principal.
 func extractSites(v any) ([]string, bool) {
-	var raw []string
-	switch t := v.(type) {
-	case string:
-		raw = strings.FieldsFunc(t, func(r rune) bool { return r == ',' || r == ' ' })
-	case []interface{}:
-		for _, e := range t {
-			if s, ok := e.(string); ok {
-				raw = append(raw, strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' })...)
-			}
-		}
-	}
+	raw := claimList(v)
 	if len(raw) == 0 {
 		return nil, false
 	}

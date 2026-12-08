@@ -193,6 +193,7 @@ func newEnv(t *testing.T, opts ...func(*config.Config)) *env {
 		t.Fatal(err)
 	}
 	notifier.UsePush(pushSvc, cfg.Push.AudienceMaxAge)
+	notifier.UseVendorRealm(cfg.VendorRealm)
 	validator := middleware.NewValidator([]middleware.RealmKeys{
 		{Realm: realm1, Issuer: issuer + realm1, JWKSURL: jwks.URL},
 		{Realm: realm2, Issuer: issuer + realm2, JWKSURL: jwks.URL},

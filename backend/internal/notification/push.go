@@ -229,6 +229,10 @@ func (n *Notifier) UsePush(s *push.Service, maxAge time.Duration) {
 	n.push, n.audienceMaxAge = s, maxAge
 }
 
+// UseVendorRealm sets VENDOR_REALM: readers of that realm only get pushes of
+// the sites listed for them (TAQ-25). The worker needs it too.
+func (n *Notifier) UseVendorRealm(realm string) { n.vendorRealm = realm }
+
 // Push returns the configured transports (nil when push is off).
 func (n *Notifier) Push() *push.Service {
 	if n == nil {
@@ -243,7 +247,8 @@ func (n *Notifier) stagePush(ctx context.Context, db repository.DBTX, ev Event, 
 	var out Staged
 	if n.push.WebEnabled() && realm != "" {
 		if spec, ok := pushEventSpec(ev.Type); ok {
-			targets, err := repository.ListPushTargets(ctx, db, realm, spec.roles(), time.Now().Add(-n.audienceMaxAge))
+			targets, err := repository.ListPushTargets(ctx, db, realm, n.vendorRealm, siteID, spec.roles(),
+				time.Now().Add(-n.audienceMaxAge))
 			if err != nil {
 				return out, err
 			}
@@ -257,9 +262,6 @@ func (n *Notifier) stagePush(ctx context.Context, db repository.DBTX, ev Event, 
 				return out, err
 			}
 			for _, t := range targets {
-				if siteID != nil && t.Sites != nil && !slices.Contains(t.Sites, *siteID) {
-					continue // site-scoped user without this site (D-042)
-				}
 				if !PushWanted(t.Roles, t.Prefs, ev.Type) {
 					continue
 				}
