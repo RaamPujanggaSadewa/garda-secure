@@ -72,8 +72,9 @@ func GetDevice(ctx context.Context, db DBTX, id string) (*model.Device, error) {
 func ListDevices(ctx context.Context, db DBTX, scope model.Scope) ([]model.Device, error) {
 	rows, err := db.Query(ctx,
 		`SELECT `+deviceColumns+` FROM devices
-		 WHERE keycloak_realm = $1 AND (NOT $2 OR site_id IS NULL OR site_id = ANY($3::uuid[]))
-		 ORDER BY status, name`, scope.Realm, scope.Limited, scope.Sites)
+		 WHERE ($4 OR keycloak_realm = $1)
+		   AND (NOT $2 OR site_id = ANY($3::uuid[]) OR site_id IS NULL AND keycloak_realm = $1)
+		 ORDER BY status, name`, scope.Realm, scope.Limited, scope.Sites, scope.AllRealms)
 	if err != nil {
 		return nil, fmt.Errorf("ListDevices: %w", err)
 	}
