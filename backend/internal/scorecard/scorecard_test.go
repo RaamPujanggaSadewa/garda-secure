@@ -80,6 +80,37 @@ func TestRowsCompareWithTargetAndPreviousMonth(t *testing.T) {
 	eq(t, "no data change", rows[PatrolCompletion].Change(), nil)
 }
 
+// A median of the answered alerts alone must never read as "met".
+func TestUnansweredAlertsNeverMeetTheResponseTarget(t *testing.T) {
+	limit := 5.0
+	row := func(m Month, target *float64) Row {
+		for _, r := range Rows(m.Metrics(), Metrics{}, repository.ScorecardTargets{SOSResponseMinutes: target}) {
+			if r.Key == SOSResponse {
+				return r
+			}
+		}
+		panic("no SOS row")
+	}
+	for name, m := range map[string]Month{
+		"one of ten answered, fast": {SOS: 10, SOSMinutes: []float64{1}},
+		"none answered":             {SOS: 2},
+	} {
+		r := row(m, &limit)
+		if met := r.Met(); met == nil || *met {
+			t.Errorf("%s: met = %v, want not met", name, met)
+		}
+		if want := m.SOS - len(m.SOSMinutes); r.Unanswered != want {
+			t.Errorf("%s: unanswered = %d, want %d", name, r.Unanswered, want)
+		}
+		if row(m, nil).Met() != nil {
+			t.Errorf("%s: a verdict without a target", name)
+		}
+	}
+	if met := row(Month{}, &limit).Met(); met != nil {
+		t.Errorf("no alerts: met = %v, want no verdict", *met)
+	}
+}
+
 func TestPreviousMonth(t *testing.T) {
 	for month, want := range map[string]string{"2026-03": "2026-02", "2027-01": "2026-12"} {
 		if got := Previous(month); got != want {

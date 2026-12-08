@@ -414,8 +414,10 @@ func (s *Scheduler) recapSite(ctx context.Context, site *model.Site) error {
 	if line := recapCompliance(compliance, lang, false); line != "" {
 		text = line + "\n" + text
 	}
+	// After the recap: WhatsApp cuts long messages, and the guard lines, total
+	// and link must not be pushed out.
 	if cardText != "" {
-		text = cardText + "\n\n" + text
+		text += "\n\n" + cardText
 	}
 	_, err = s.notifier.Publish(ctx, notification.Event{
 		Type: notification.EventMonthlyRecap, Site: site, DedupeKey: "recap:" + site.ID + ":" + month,

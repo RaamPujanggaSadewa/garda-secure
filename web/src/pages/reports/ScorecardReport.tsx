@@ -48,11 +48,17 @@ function Change({ measure, current, previous }: { measure: Measure; current: num
   return <span className={`tabular-nums ${tone}`}>{`${d > 0 ? '+' : ''}${formatNumber(d, lang, 1)}`}</span>
 }
 
-function Verdict({ measure, value, target }: { measure: Measure; value: number | null; target: number | null }) {
+/** The response time covers answered alerts only: any unanswered one means not met. */
+function Verdict({ measure, value, target, unanswered }: { measure: Measure; value: number | null; target: number | null; unanswered: number }) {
   const { t } = useI18n()
-  if (value === null || target === null) return null
-  const met = isTime(measure) ? value <= target : value >= target
-  return <Badge tone={met ? 'green' : 'red'}>{met ? t('sc.met') : t('sc.notMet')}</Badge>
+  if (target === null || (value === null && unanswered === 0)) return null
+  const met = unanswered === 0 && value !== null && (isTime(measure) ? value <= target : value >= target)
+  return (
+    <>
+      <Badge tone={met ? 'green' : 'red'}>{met ? t('sc.met') : t('sc.notMet')}</Badge>
+      {unanswered > 0 && <span className="mt-1 block whitespace-nowrap text-xs text-red-700">{t('sc.unanswered', { n: unanswered })}</span>}
+    </>
+  )
 }
 
 function TargetsForm({ site, targets, onClose }: { site: Site; targets: ScorecardTargets; onClose: () => void }) {
@@ -204,7 +210,7 @@ export function ScorecardReport({ site }: { site: Site }) {
                         </td>
                         <td className={`${cell} whitespace-nowrap`}>{target === null ? '—' : `${isTime(m.key) ? '≤' : '≥'} ${format(m.key, target)}`}</td>
                         <td className="px-4 py-3">
-                          <Verdict measure={m.key} value={value} target={target} />
+                          <Verdict measure={m.key} value={value} target={target} unanswered={isTime(m.key) ? now.sos_alerts - now.sos_acknowledged : 0} />
                         </td>
                       </tr>
                     )

@@ -13,6 +13,7 @@ export const scorecardEn = {
   'sc.result': 'Result',
   'sc.met': 'Met',
   'sc.notMet': 'Not met',
+  'sc.unanswered': '{n} unanswered',
   'sc.minutes': '{n} min',
   'sc.patrolCompletion': 'Patrol completion',
   'sc.patrolCompletionHint': 'Checkpoints scanned, averaged over patrols',

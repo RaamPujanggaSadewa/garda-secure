@@ -110,14 +110,23 @@ const (
 type Row struct {
 	Key                       string
 	Current, Previous, Target *float64
+	Unanswered                int // SOS alerts of the month without a verified acknowledgement
 }
 
 // LowerIsBetter holds for times; the other rows are percentages.
 func (r Row) LowerIsBetter() bool { return r.Key == SOSResponse }
 
 // Met reports whether the target was reached; nil without a target or data.
+// The response time covers answered alerts only, so one unanswered alert means
+// the target was not met, however fast the others were.
 func (r Row) Met() *bool {
-	if r.Current == nil || r.Target == nil {
+	if r.Target == nil {
+		return nil
+	}
+	if r.Unanswered > 0 {
+		return new(bool)
+	}
+	if r.Current == nil {
 		return nil
 	}
 	ok := *r.Current >= *r.Target
@@ -139,11 +148,11 @@ func (r Row) Change() *float64 {
 // Rows pairs two months with the targets, in display order.
 func Rows(cur, prev Metrics, t repository.ScorecardTargets) []Row {
 	return []Row{
-		{PatrolCompletion, cur.PatrolCompletionPct, prev.PatrolCompletionPct, t.PatrolCompletionPct},
-		{ScheduleCompliance, cur.ScheduleCompliancePct, prev.ScheduleCompliancePct, t.ScheduleCompliancePct},
-		{Attendance, cur.AttendancePct, prev.AttendancePct, t.AttendancePct},
-		{OnTime, cur.OnTimePct, prev.OnTimePct, t.OnTimePct},
-		{SOSResponse, cur.SOSResponseMinutes, prev.SOSResponseMinutes, t.SOSResponseMinutes},
+		{PatrolCompletion, cur.PatrolCompletionPct, prev.PatrolCompletionPct, t.PatrolCompletionPct, 0},
+		{ScheduleCompliance, cur.ScheduleCompliancePct, prev.ScheduleCompliancePct, t.ScheduleCompliancePct, 0},
+		{Attendance, cur.AttendancePct, prev.AttendancePct, t.AttendancePct, 0},
+		{OnTime, cur.OnTimePct, prev.OnTimePct, t.OnTimePct, 0},
+		{SOSResponse, cur.SOSResponseMinutes, prev.SOSResponseMinutes, t.SOSResponseMinutes, cur.SOSAlerts - cur.SOSAcknowledged},
 	}
 }
 

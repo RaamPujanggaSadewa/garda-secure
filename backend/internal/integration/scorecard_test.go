@@ -143,6 +143,8 @@ func TestScorecard(t *testing.T) {
 		w.expect(w.do("POST", "/api/v1/notifications/rules", w.admin, "", map[string]any{
 			"site_id": r[0], "event_type": "monthly_recap", "channel": "email", "recipient": r[1]}), 201, "rule")
 	}
+	w.expect(w.do("POST", "/api/v1/notifications/rules", w.admin, "", map[string]any{
+		"site_id": w.a1, "event_type": "monthly_recap", "channel": "whatsapp", "recipient": "081200002801"}), 201, "whatsapp rule")
 	orig := service.Now
 	service.Now = func() time.Time { return time.Date(2026, 9, 1, 8, 0, 0, 0, wib) }
 	defer func() { service.Now = orig }()
@@ -164,6 +166,10 @@ func TestScorecard(t *testing.T) {
 		if !strings.Contains(a1, s) {
 			t.Errorf("a1 e-mail lacks %q:\n%s", s, a1)
 		}
+	}
+	// WhatsApp cuts long messages: the scorecard follows the recap, never pushes it out.
+	if wa := mail("6281200002801"); !strings.HasPrefix(wa, "Rekap absensi") || !strings.Contains(wa, "Rapor layanan") {
+		t.Errorf("whatsapp: %s", wa)
 	}
 	b1 := mail("sc-b1@example.com")
 	if !strings.Contains(b1, "<td>Kehadiran</td><td>0,0%</td>") || strings.Contains(b1, "90,0%") || strings.Contains(b1, "a1 "+w.run) {

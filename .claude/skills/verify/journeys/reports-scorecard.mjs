@@ -17,6 +17,12 @@ export default async function ({ page, expect, openAs, goto, shot, note, settle 
   await expect(attendance).toContainText('≥ 100,0%')
   await expect(attendance).toContainText(/Tercapai|Belum tercapai/)
   note(`attendance row: ${await attendance.innerText()}`)
+  // The demo has open alerts this month, so a fast median is still not a met target.
+  const sos = page.getByRole('row', { name: /^Waktu respons SOS/ }).first()
+  await expect(sos).toContainText('Belum tercapai')
+  await expect(sos).toContainText('belum ditanggapi')
+  await sos.scrollIntoViewIfNeeded()
+  note(`SOS row: ${await sos.innerText()}`)
   await shot('scorecard with targets')
 
   await openAs('client-readonly', '/reports?tab=scorecard')

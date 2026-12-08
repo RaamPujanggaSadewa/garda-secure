@@ -13,14 +13,14 @@ import (
 
 // scorecardLabels are the scorecard texts of the monthly e-mail (TAQ-28).
 type scorecardLabels struct {
-	title, measure, previous, change, target, met, unmet, minutes, counts string
-	rows                                                                  map[string]string
+	title, measure, previous, change, target, met, unmet, unanswered, minutes, counts string
+	rows                                                                              map[string]string
 }
 
 var scorecardLabelsByLang = map[string]scorecardLabels{
 	"en": {
 		title: "Service scorecard", measure: "Measure", previous: "previous month", change: "Change", target: "target",
-		met: "met", unmet: "not met", minutes: " min",
+		met: "met", unmet: "not met", unanswered: "unanswered", minutes: " min",
 		counts: "SOS: %d, answered %d. Missed checkpoint time limits: %d.",
 		rows: map[string]string{
 			scorecard.PatrolCompletion: "Patrol completion", scorecard.ScheduleCompliance: "Patrol schedule compliance",
@@ -29,8 +29,8 @@ var scorecardLabelsByLang = map[string]scorecardLabels{
 	},
 	"id": {
 		title: "Rapor layanan", measure: "Ukuran", previous: "bulan lalu", change: "Perubahan", target: "target",
-		met: "tercapai", unmet: "belum tercapai", minutes: " menit",
-		counts: "SOS: %d, direspons %d. Batas waktu titik periksa terlewat: %d.",
+		met: "tercapai", unmet: "belum tercapai", unanswered: "belum ditanggapi", minutes: " menit",
+		counts: "SOS: %d, ditanggapi %d. Batas waktu titik periksa terlewat: %d.",
 		rows: map[string]string{
 			scorecard.PatrolCompletion: "Kelengkapan patroli", scorecard.ScheduleCompliance: "Kepatuhan jadwal patroli",
 			scorecard.Attendance: "Kehadiran", scorecard.OnTime: "Tepat waktu", scorecard.SOSResponse: "Waktu respons SOS (median)",
@@ -39,7 +39,7 @@ var scorecardLabelsByLang = map[string]scorecardLabels{
 }
 
 // scorecardMail renders the scorecard of one site as HTML and as plain text,
-// both empty when there is nothing to measure and no target. It holds only the
+// both empty when there is nothing at all to report. It holds only the
 // site it is sent for: a site's recipients are not the client's recipients.
 func scorecardMail(site *model.Site, month string, cur, prev scorecard.Metrics, t repository.ScorecardTargets) (string, string) {
 	lang := site.Config().Language
@@ -49,11 +49,11 @@ func scorecardMail(site *model.Site, month string, cur, prev scorecard.Metrics, 
 	l, en := scorecardLabelsByLang[lang], lang == "en"
 	var rows []scorecard.Row
 	for _, r := range scorecard.Rows(cur, prev, t) {
-		if r.Current != nil || r.Target != nil {
+		if r.Current != nil || r.Previous != nil || r.Target != nil {
 			rows = append(rows, r)
 		}
 	}
-	if len(rows) == 0 {
+	if len(rows) == 0 && cur.SOSAlerts == 0 && cur.SLABreaches == 0 {
 		return "", ""
 	}
 	value := func(r scorecard.Row, v *float64) string {
@@ -79,6 +79,8 @@ func scorecardMail(site *model.Site, month string, cur, prev scorecard.Metrics, 
 			return sign + value(r, r.Target), ""
 		case *met:
 			return sign + value(r, r.Target), l.met
+		case r.Unanswered > 0:
+			return sign + value(r, r.Target), fmt.Sprintf("%s, %d %s", l.unmet, r.Unanswered, l.unanswered)
 		}
 		return sign + value(r, r.Target), l.unmet
 	}
@@ -86,10 +88,12 @@ func scorecardMail(site *model.Site, month string, cur, prev scorecard.Metrics, 
 	title := fmt.Sprintf("%s %s — %s", l.title, month, site.Name)
 	counts := fmt.Sprintf(l.counts, cur.SOSAlerts, cur.SOSAcknowledged, cur.SLABreaches)
 	var h, text strings.Builder
-	fmt.Fprintf(&h, `<h2>%s</h2><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;font-family:sans-serif;font-size:13px">`,
-		html.EscapeString(title))
-	fmt.Fprintf(&h, "<tr><th>%s</th><th>%s</th><th>%s</th><th>%s</th><th>%s</th></tr>",
-		l.measure, month, scorecard.Previous(month), l.change, l.target)
+	fmt.Fprintf(&h, "<h2>%s</h2>", html.EscapeString(title))
+	if len(rows) > 0 {
+		h.WriteString(`<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;font-family:sans-serif;font-size:13px">`)
+		fmt.Fprintf(&h, "<tr><th>%s</th><th>%s</th><th>%s</th><th>%s</th><th>Target</th></tr>",
+			l.measure, month, scorecard.Previous(month), l.change)
+	}
 	text.WriteString(title + "\n")
 	for _, r := range rows {
 		change := "-"
@@ -113,7 +117,10 @@ func scorecardMail(site *model.Site, month string, cur, prev scorecard.Metrics, 
 			l.rows[r.Key], value(r, r.Current), value(r, r.Previous), change, cell)
 		fmt.Fprintf(&text, "- %s: %s (%s)\n", l.rows[r.Key], value(r, r.Current), note)
 	}
-	fmt.Fprintf(&h, "</table><p>%s</p>", counts)
+	if len(rows) > 0 {
+		h.WriteString("</table>")
+	}
+	fmt.Fprintf(&h, "<p>%s</p>", counts)
 	text.WriteString(counts)
 	return h.String(), text.String()
 }

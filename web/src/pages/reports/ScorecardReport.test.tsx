@@ -24,8 +24,8 @@ const card = (canEdit: boolean) => ({
   sites: [{ site_id: 's1', site_name: 'Gate A', current: metrics({ attendance_pct: 75 }), previous: metrics({}) }],
 })
 
-function setup(canEdit: boolean) {
-  apiGet.mockResolvedValue(card(canEdit))
+function setup(canEdit: boolean, data = card(canEdit)) {
+  apiGet.mockResolvedValue(data)
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <I18nProvider>
@@ -52,6 +52,19 @@ describe('ScorecardReport', () => {
     expect(within(await rowOf(/SOS/)).getByText(/^(Met|Tercapai)$/)).toBeInTheDocument()
     expect(await rowOf(/Patrol completion|Kelengkapan patroli/)).toHaveTextContent('—')
     expect(screen.queryByRole('button', { name: /target/i })).toBeNull()
+  })
+
+  it.each([
+    ['one of ten answered', { sos_response_minutes: 1, sos_alerts: 10, sos_acknowledged: 1 }, 9],
+    ['none answered', { sos_response_minutes: null, sos_alerts: 2, sos_acknowledged: 0 }, 2],
+  ])('never reads unanswered alerts as met: %s', async (_name, sos, n) => {
+    const c = card(false)
+    c.total.current = metrics(sos)
+    setup(false, c)
+    const row = await rowOf(/SOS/)
+    expect(within(row).getByText(/^(Not met|Belum tercapai)$/)).toBeInTheDocument()
+    expect(within(row).queryByText(/^(Met|Tercapai)$/)).toBeNull()
+    expect(row).toHaveTextContent(new RegExp(`${n} (unanswered|belum ditanggapi)`))
   })
 
   it('lets an admin replace the targets, an empty field meaning no target', async () => {
