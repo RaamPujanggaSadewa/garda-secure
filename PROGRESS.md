@@ -9,6 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
+| TAQ-40: Vite 8 (web build only) | `mikbalt/taq-40-vite8` | 2026-12-08 | `web/` build config and lockfile; no migration |
 | TAQ-25 build: design PR 0 (incident photo kind; `/audit` for site-limited users) and PR 1 (`Scope` refactor, route-matrix test) | `mokhataq/taq-25-build` | 2026-12-08 | [design](docs/design-taq-25-multi-client.md) s.7; design merged (#101); no migration |
 
 ## Migration numbers
