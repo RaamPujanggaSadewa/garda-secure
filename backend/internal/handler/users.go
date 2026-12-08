@@ -444,7 +444,7 @@ func (h *Handler) updateUser(c *fiber.Ctx) error {
 		}
 	}
 	after := kcadmin.ViewOf(u, roles)
-	h.updatePushAudience(c, p.Realm, after)
+	h.updatePushAudience(c, p.Realm, u, after)
 	middleware.SetAuditAfter(c, after)
 	return c.JSON(after)
 }
@@ -452,25 +452,32 @@ func (h *Handler) updateUser(c *fiber.Ctx) error {
 // updatePushAudience applies an admin's change to the user's push audience
 // right away: a disabled user loses every push subscription, new roles or
 // sites count from now on (not only from the user's next request).
-func (h *Handler) updatePushAudience(c *fiber.Ctx, realm string, v kcadmin.View) {
+func (h *Handler) updatePushAudience(c *fiber.Ctx, realm string, u *kcadmin.User, v kcadmin.View) {
 	var err error
 	if !v.Enabled {
 		err = repository.DeletePushUser(c.Context(), h.DB, realm, v.ID)
 	} else {
-		var sites []string // nil = whole realm; invalid entries restrict (D-042)
-		if len(v.Sites) > 0 {
-			sites = []string{}
-			for _, s := range v.Sites {
-				if id, err := uuid.Parse(s); err == nil {
-					sites = append(sites, id.String())
-				}
-			}
+		// The user's attributes are what their next token will claim.
+		p := &middleware.Principal{Realm: realm, Subject: v.ID, Roles: append([]string{}, v.Roles...)}
+		org, has := u.Attributes["client_org"]
+		p.SetAccessClaims(anyList(u.Attributes[kcadmin.SitesAttribute]), anyList(org), has)
+		var a access
+		if a, err = h.accessOf(c.Context(), p); err == nil {
+			err = repository.SetPushUserAudience(c.Context(), h.DB, a.push)
 		}
-		err = repository.SetPushUserAudience(c.Context(), h.DB, realm, v.ID, v.Roles, sites)
 	}
 	if err != nil {
 		h.Log.Warn().Err(err).Str("user_id", v.ID).Msg("update push audience failed")
 	}
+}
+
+// anyList is a Keycloak attribute in the shape of a token claim.
+func anyList(values []string) []any {
+	out := make([]any, len(values))
+	for i, v := range values {
+		out[i] = v
+	}
+	return out
 }
 
 // POST /users/:id/reset-password {send_email?, temporary_password?} — a

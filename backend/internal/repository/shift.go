@@ -37,7 +37,8 @@ func ListShiftTemplates(ctx context.Context, db DBTX, siteID string) ([]model.Sh
 
 // ListActiveShiftTemplates returns every active template; used by the generator.
 func ListActiveShiftTemplates(ctx context.Context, db DBTX) ([]model.ShiftTemplate, error) {
-	rows, err := db.Query(ctx, `SELECT `+templateColumns+` FROM shift_templates WHERE active`)
+	rows, err := db.Query(ctx, `SELECT `+templateColumns+` FROM shift_templates
+		WHERE active AND site_id IN (SELECT id FROM sites WHERE active)`)
 	if err != nil {
 		return nil, fmt.Errorf("ListActiveShiftTemplates: %w", err)
 	}

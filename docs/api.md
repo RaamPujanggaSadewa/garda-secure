@@ -99,11 +99,24 @@ No claim (or an empty one) = the whole realm; a claim whose values are all
 invalid allows no site (fail closed). `GET /me` shows `sites` and
 `sites_restricted`.
 
+**Client companies (TAQ-25, D-098).** For web users the first matching row decides
+the sites; a `sites` claim with site IDs only narrows. Tablets are unchanged.
+
+| Caller | Sites |
+|---|---|
+| Token carries a `client_org` claim (any value) | every role but `client-readonly` is dropped. The client's sites in the caller's realm, only when the claim is exactly one existing, active client **and** `sites` is exactly `["by-client"]` (all of them) or a list of site IDs. Anything else: none |
+| `admin`, `supervisor`, `hr` | as above (the whole realm, or their `sites`) |
+| Other users of the vendor realm (`VENDOR_REALM`) | only the sites listed in `sites`; none listed: none |
+| `client-readonly` of an inactive client's own realm | none |
+| `client-readonly` of any other realm | the realm's sites without a client or of the realm's own client |
+
+Web push follows the same table when it is sent, from the stored snapshot.
+
 ## Identity
 
 | Method | Path | Roles | Notes |
 |---|---|---|---|
-| GET | `/me` | any | `{subject, username, realm, client_id, roles, sites[], sites_restricted, device?}` |
+| GET | `/me` | any | `{subject, username, realm, client_id, roles, sites[], sites_restricted, client_org?, device?}`. `roles`, `sites` and `sites_restricted` are the effective ones (see *Site scoping*); `client_org` only when the claim names one client |
 
 ## Tablet bootstrap (role `device`)
 
@@ -155,6 +168,13 @@ Only an admin of the **vendor realm** (`VENDOR_REALM`) without a `sites` claim: 
 | GET | `/clients/preview?home_realm=` | what creating a client with this realm would group: `{site_count, client_ids: [distinct client_id texts of those sites]}`. Writes nothing |
 | POST | `/clients` | `{name, home_realm?}` → 201. With `home_realm`, all of that realm's sites without a client become this client's, in the same transaction. 400 `name_required`, `client_realm_unknown` (not in `KEYCLOAK_REALMS`), `client_realm_vendor`; 409 `client_name_taken`, `client_realm_taken`, `client_realm_in_use` (the realm has sites of another client) |
 | PUT | `/clients/:id` | `{name}` → client. The home realm never changes |
+| PATCH | `/clients/:id/deactivate` | → client. 409 `client_has_active_sites` until every site of the client is deactivated (D-060) |
+| PATCH | `/clients/:id/activate` | → client. 400 `client_realm_unknown` when its home realm is no longer configured |
+
+While a client is inactive, its client users see nothing and get no push, and its sites cannot be opened again: 409
+`client_inactive` on `POST /sites` (for that client), `PATCH /sites/:id/activate`, `PUT /sites/:id/client` (assigning to it),
+`PUT /devices/:id` (any status but `revoked`), `POST`/`PUT /shifts`, `POST /shift-templates` and a `PUT` that leaves a
+template active. Vendor staff keep reading and exporting the history. The shift generator skips deactivated sites.
 
 `config_json` (defaults): `clock_window_minutes` 15, `late_grace_minutes` 5,
 `early_out_grace_minutes` 5, `absent_after_minutes` 30, `idle_lock_minutes` 5,
@@ -478,7 +498,8 @@ only for their sites; defaults in brackets, users override per event):
 active tablet's beacon shows outbox items unsynced for > 1 h, a clock off by
 > 2 min, or no beacon for > 1 h although the tablet was active today in site
 time; at most once per tablet every 6 h) are **push only** — not rule events.
-Audiences come from a snapshot of each user's realm, roles and `sites` claim,
+Audiences come from a snapshot of each user's realm, roles, `sites` and
+`client_org` claims, checked against the current client data when sending,
 stored at subscribe time and refreshed on the user's authenticated requests
 (at most every 10 min unless they change) and when an admin edits the user
 (`PUT /users/:id`; a disabled user loses all subscriptions). Users without an

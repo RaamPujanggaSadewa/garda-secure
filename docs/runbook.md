@@ -261,6 +261,11 @@ realm to `KEYCLOAK_REALMS` and `WEB_KEYCLOAK_REALMS` in `.env`, then `make up`
 `platform-admin` account there first), then `make preflight && make up`. The API does
 not start on either mistake.
 
+**Not yet on a realm that has client users** (until design PR 5 can bind them): every
+`client-readonly` user of the vendor realm without a `sites` attribute sees **nothing** once
+it is set. Users with site IDs keep exactly those. List them first (§7 step 0 has the
+`kcadm.sh` query) and check that no list spans two customers.
+
 * `GET /clients/preview?home_realm=<realm>` first, then `POST /clients`: a client with its
   own realm takes **all** of that realm's sites. Do not do this for a realm that holds two
   customers (the preview lists the distinct `client_id` texts).
@@ -272,6 +277,13 @@ not start on either mistake.
   `VENDOR_REALM` or `KEYCLOAK_REALMS` was changed after sites were grouped. If
   `VENDOR_REALM` is some client's own realm, client companies are off until it is fixed.
 * Never set `VENDOR_REALM` back to empty, or roll images back, without §7 step 0.
+* **A client's contract ends:** hand over proof packs and bundles; revoke or move its
+  tablets after they have synced and delete future shifts; deactivate its sites, then the
+  client (`PATCH /clients/:id/deactivate`). If it has its own realm, also **disable every
+  client-held login there** (any role) in Keycloak: an older release knows nothing about
+  inactive clients, and this survives a rollback. Disable the whole realm only once vendor
+  staff can see its sites from the vendor realm (not yet), after the tablets are revoked.
+  Delete the `push_users` rows of users disabled in the console.
 
 ### Keycloak 26 settings (INF-D8, D-034)
 

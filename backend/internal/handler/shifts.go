@@ -62,6 +62,9 @@ func (h *Handler) createTemplate(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
+	if err := h.siteClientOpen(c, site.ID); err != nil {
+		return h.fail(c, err)
+	}
 	t := model.ShiftTemplate{
 		SiteID: site.ID, GuardID: b.GuardID, StartTime: b.StartTime, EndTime: b.EndTime,
 		Weekdays: b.Weekdays, ValidFrom: b.ValidFrom, ValidUntil: b.ValidUntil, Active: b.Active == nil || *b.Active,
@@ -116,6 +119,11 @@ func (h *Handler) updateTemplate(c *fiber.Ctx) error {
 		b.GuardID, b.StartTime, b.EndTime, b.Weekdays, b.ValidFrom, b.ValidUntil
 	if b.Active != nil {
 		t.Active = *b.Active
+	}
+	if t.Active { // an active template generates shifts; disabling one is always allowed
+		if err := h.siteClientOpen(c, site.ID); err != nil {
+			return h.fail(c, err)
+		}
 	}
 	if err := service.ValidateTemplate(t); err != nil {
 		return h.fail(c, err)
@@ -208,6 +216,9 @@ func (h *Handler) createShift(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
+	if err := h.siteClientOpen(c, site.ID); err != nil {
+		return h.fail(c, err)
+	}
 	if err := validateShiftTimes(b.StartTime, b.EndTime); err != nil {
 		return h.fail(c, err)
 	}
@@ -236,6 +247,9 @@ func (h *Handler) shiftFor(c *fiber.Ctx, id string) (*model.Shift, error) {
 func (h *Handler) updateShift(c *fiber.Ctx) error {
 	s, err := h.shiftFor(c, c.Params("id"))
 	if err != nil {
+		return h.fail(c, err)
+	}
+	if err := h.siteClientOpen(c, s.SiteID); err != nil {
 		return h.fail(c, err)
 	}
 	middleware.SetAuditBefore(c, s)

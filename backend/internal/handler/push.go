@@ -30,8 +30,9 @@ const (
 	pushTestTimeout      = 15 * time.Second
 )
 
-// pushUserOf is the audience snapshot of a web principal: realm, roles and
-// the allowed sites of the token claim (nil = whole realm, D-042).
+// pushUserOf is the audience snapshot a principal's token gives on its own:
+// realm, roles and the "sites" claim (nil = whole realm, D-042). accessOf
+// narrows it for client companies.
 func pushUserOf(p *middleware.Principal) model.PushUser {
 	var sites []string
 	if p.SitesRestricted {
@@ -41,6 +42,12 @@ func pushUserOf(p *middleware.Principal) model.PushUser {
 		Realm: p.Realm, UserID: p.Subject, Username: p.Username,
 		Roles: append([]string{}, p.Roles...), Sites: sites,
 	}
+}
+
+// audienceOf is the caller's snapshot by the same access rule as their requests.
+func audienceOf(c *fiber.Ctx) model.PushUser {
+	a, _ := c.Locals(accessKey).(access)
+	return a.push
 }
 
 // ── Audience refresh ─────────────────────────────────────────────────────────
@@ -78,8 +85,9 @@ func (h *Handler) RefreshPushAudience() fiber.Handler {
 		if p == nil || p.HasRole(middleware.RoleDevice) || p.ClientID != h.webClient() {
 			return c.Next()
 		}
-		u := pushUserOf(p)
-		fp := strings.Join(u.Roles, ",") + "|" + strings.Join(u.Sites, ",") + "|" + boolStr(u.Sites == nil) + "|" + u.Username
+		u := audienceOf(c)
+		fp := strings.Join([]string{strings.Join(u.Roles, ","), strings.Join(u.Sites, ","), boolStr(u.Sites == nil),
+			deref(u.ClientOrgID), boolStr(u.AllClientSites), u.Username}, "|")
 		if refreshDue(u.Realm+"|"+u.UserID, fp, time.Now()) {
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -159,7 +167,7 @@ func (h *Handler) createPushSubscription(c *fiber.Ctx) error {
 	if err := service.CheckLengths(service.S("label", label, maxPushLabel)); err != nil {
 		return h.fail(c, err)
 	}
-	u := pushUserOf(middleware.GetPrincipal(c))
+	u := audienceOf(c)
 	var id string
 	var res repository.SaveResult
 	err = pgx.BeginFunc(c.Context(), h.DB, func(tx pgx.Tx) error {
@@ -249,7 +257,7 @@ func (h *Handler) putPushPreferences(c *fiber.Ctx) error {
 	}
 	var prefs map[string]bool
 	err := pgx.BeginFunc(c.Context(), h.DB, func(tx pgx.Tx) error {
-		if err := repository.UpsertPushUser(c.Context(), tx, pushUserOf(p)); err != nil {
+		if err := repository.UpsertPushUser(c.Context(), tx, audienceOf(c)); err != nil {
 			return err
 		}
 		var err error

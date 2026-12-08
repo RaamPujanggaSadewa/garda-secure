@@ -252,6 +252,14 @@ export const ERROR_CODES: Record<string, Pair> = {
     en: 'This location already has records, so its client company cannot change. Ask the operator.',
     id: 'Lokasi ini sudah punya catatan, jadi perusahaan kliennya tidak bisa diubah. Hubungi operator.',
   },
+  client_inactive: {
+    en: 'This location belongs to a deactivated client company.',
+    id: 'Lokasi ini milik perusahaan klien yang nonaktif.',
+  },
+  client_has_active_sites: {
+    en: "Deactivate this client's locations first.",
+    id: 'Nonaktifkan dulu semua lokasi klien ini.',
+  },
   site_inactive: { en: 'This location is deactivated. Activate it again to edit it.', id: 'Lokasi ini nonaktif. Aktifkan lagi untuk mengubahnya.' },
   ...PATROL_ERROR_CODES,
   ...PUSH_ERROR_CODES,

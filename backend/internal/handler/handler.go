@@ -114,6 +114,8 @@ func (h *Handler) Register(api fiber.Router) {
 	cli.Get("/preview", h.previewClientRealm)
 	cli.Post("/", h.createClient)
 	cli.Put("/:id", h.renameClient)
+	cli.Patch("/:id/deactivate", h.deactivateClient)
+	cli.Patch("/:id/activate", h.activateClient)
 
 	guards := api.Group("/guards")
 	guards.Get("/", web(rolesStaff...), h.listGuards)

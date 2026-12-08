@@ -108,6 +108,15 @@ func (h *Handler) setSiteClient(c *fiber.Ctx) error {
 				return err
 			}
 		}
+		if next != nil && (cur.ClientOrgID == nil || *next != *cur.ClientOrgID) {
+			active, err := repository.LockClient(ctx, tx, *next, false)
+			if err != nil {
+				return err
+			}
+			if !active {
+				return errClientInactive
+			}
+		}
 		if cur.ClientOrgID != nil && (next == nil || *next != *cur.ClientOrgID) {
 			used, err := repository.SiteHasRecords(ctx, tx, cur.ID)
 			if err != nil {
@@ -265,5 +274,82 @@ func (h *Handler) renameClient(c *fiber.Ctx) error {
 		return h.fail(c, err)
 	}
 	client.Name = b.Name
+	return c.JSON(client)
+}
+
+// errClientInactive refuses to open anything at a site of an inactive client.
+var errClientInactive = service.Conflict("client_inactive", "this location belongs to a deactivated client company")
+
+// siteClientOpen refuses a write that would add work to a site of an inactive
+// client. Deactivating and revoking stay possible and do not call it.
+func (h *Handler) siteClientOpen(c *fiber.Ctx, siteID string) error {
+	inactive, err := repository.SiteClientInactive(c.Context(), h.DB, siteID)
+	if err != nil {
+		return err
+	}
+	if inactive {
+		return errClientInactive
+	}
+	return nil
+}
+
+// withOpenClient runs fn while the client (nil = none) is active and cannot be
+// deactivated.
+func (h *Handler) withOpenClient(c *fiber.Ctx, clientID *string, fn func(tx pgx.Tx) error) error {
+	return pgx.BeginFunc(c.Context(), h.DB, func(tx pgx.Tx) error {
+		if clientID != nil {
+			active, err := repository.LockClient(c.Context(), tx, *clientID, false)
+			if err != nil {
+				return err
+			}
+			if !active {
+				return errClientInactive
+			}
+		}
+		return fn(tx)
+	})
+}
+
+// deactivateClient needs every site of the client deactivated first (D-060
+// already refuses that while shifts or active tablets remain).
+func (h *Handler) deactivateClient(c *fiber.Ctx) error { return h.setClientActive(c, false) }
+
+func (h *Handler) activateClient(c *fiber.Ctx) error { return h.setClientActive(c, true) }
+
+func (h *Handler) setClientActive(c *fiber.Ctx, active bool) error {
+	vendor, err := h.vendorAdmin(c)
+	if err != nil {
+		return h.fail(c, err)
+	}
+	ctx := c.Context()
+	client, err := repository.GetClient(ctx, h.DB, c.Params("id"))
+	if err != nil {
+		return h.fail(c, err)
+	}
+	if active && client.HomeRealm != nil {
+		if err := h.homeRealm(*client.HomeRealm, vendor); err != nil {
+			return h.fail(c, err)
+		}
+	}
+	middleware.SetAuditBefore(c, client)
+	err = pgx.BeginFunc(ctx, h.DB, func(tx pgx.Tx) error {
+		if _, err := repository.LockClient(ctx, tx, client.ID, true); err != nil {
+			return err
+		}
+		if !active {
+			n, err := repository.CountActiveClientSites(ctx, tx, client.ID)
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				return service.Conflict("client_has_active_sites", "%d location(s) of this client are still active", n)
+			}
+		}
+		return repository.SetClientActive(ctx, tx, client.ID, active)
+	})
+	if err != nil {
+		return h.fail(c, err)
+	}
+	client.Active = active
 	return c.JSON(client)
 }
