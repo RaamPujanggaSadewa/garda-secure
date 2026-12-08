@@ -172,9 +172,10 @@ func TestAccessTableOfClientCompanies(t *testing.T) {
 	// Vendor realm without a claim: staff see the realm, anyone else only what
 	// is listed.
 	for _, role := range []string{"admin", "supervisor", "hr"} {
-		w.wantSites(w.web(realmV, role+"-"+w.run, role), "vendor "+role, "a1", "a2", "b1", "free")
+		w.wantSites(w.web(realmV, role+"-"+w.run, role), "vendor "+role, "a1", "a2", "b1", "free", "d1")
 	}
-	w.wantSites(w.webSites(realmV, "supl-"+w.run, []string{w.b1}, "supervisor"), "limited supervisor", "b1")
+	w.wantSites(w.webSites(realmV, "supl-"+w.run, []string{w.b1, w.d1}, "supervisor"), "limited supervisor", "b1", "d1")
+	w.wantSites(w.webSites(realmV, "readd-"+w.run, []string{w.d1}, "client-readonly"), "vendor reader listing another realm")
 	w.wantSites(w.web(realmV, "unbound-"+w.run, "client-readonly"), "unbound vendor reader")
 	w.wantSites(w.webSites(realmV, "listed-"+w.run, []string{w.a2}, "client-readonly"), "listed vendor reader", "a2")
 

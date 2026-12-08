@@ -275,9 +275,12 @@ type PushTarget struct {
 	Prefs          map[string]bool
 }
 
-// ListPushTargets returns the subscriptions of a realm's users who hold one
-// of roles and were seen after seenAfter (fresh snapshots only).
+// ListPushTargets returns the subscriptions of a realm's users, and of vendor
+// staff, who hold one of roles and were seen after seenAfter (fresh snapshots
+// only).
 func ListPushTargets(ctx context.Context, db DBTX, realm, vendorRealm string, siteID *string, roles []string, seenAfter time.Time) ([]PushTarget, error) {
+	// From another realm only vendor staff are admitted, never a client user
+	// whatever the snapshot says (D-098); without a site, only unlimited ones.
 	// The CASE is the access table of TAQ-25 for one site, applied when sending,
 	// so a snapshot older than a change of the client data cannot leak: client
 	// users, staff, readers of the vendor realm, readers of any other realm.
@@ -286,7 +289,10 @@ func ListPushTargets(ctx context.Context, db DBTX, realm, vendorRealm string, si
 		FROM push_subscriptions s
 		JOIN push_users u ON u.keycloak_realm = s.keycloak_realm AND u.keycloak_user_id = s.keycloak_user_id
 		LEFT JOIN sites st ON st.id = $4
-		WHERE s.keycloak_realm = $1 AND u.roles && $2::text[] AND u.seen_at > $3
+		WHERE (s.keycloak_realm = $1 OR (s.keycloak_realm = $5 AND u.client_org_id IS NULL
+		        AND u.roles && '{admin,supervisor,hr}'::text[] AND (u.sites IS NULL OR $4 = ANY(u.sites))
+		        AND NOT EXISTS (SELECT 1 FROM client_orgs c WHERE c.home_realm = $5)))
+		  AND u.roles && $2::text[] AND u.seen_at > $3
 		  AND ($4::uuid IS NULL OR CASE
 		    WHEN u.client_org_id IS NOT NULL THEN
 		      st.client_org_id = u.client_org_id
