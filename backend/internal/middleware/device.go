@@ -16,7 +16,7 @@ import (
 )
 
 // GuardHeader carries the ID of the guard operating a shared tablet. The API
-// checks that the guard is active and assigned to the device's site.
+// checks that the guard is active and works at the device's site.
 const GuardHeader = "X-Guard-ID"
 
 // GuardTokenHeader optionally carries the guard token from
@@ -124,6 +124,12 @@ func CheckActiveDevice(c *fiber.Ctx) *Denial {
 // 403 guard_token_invalid, unless lenient (SOS), where it counts as
 // unverified.
 func ResolveGuard(c *fiber.Ctx, pool *pgxpool.Pool, tokens *fieldauth.GuardTokens, lenient bool) *Denial {
+	return resolveGuard(c, pool, tokens, lenient, false)
+}
+
+// resolveGuard is ResolveGuard; former also accepts an active guard who used to
+// work at the device's site.
+func resolveGuard(c *fiber.Ctx, pool *pgxpool.Pool, tokens *fieldauth.GuardTokens, lenient, former bool) *Denial {
 	d := GetDevice(c)
 	guardID := c.Get(GuardHeader)
 	if guardID == "" {
@@ -136,7 +142,16 @@ func ResolveGuard(c *fiber.Ctx, pool *pgxpool.Pool, tokens *fieldauth.GuardToken
 		}
 		return &Denial{fiber.StatusInternalServerError, "guard lookup failed", ""}
 	}
-	if g.Status != "active" || g.SiteID == nil || d == nil || d.SiteID == nil || *g.SiteID != *d.SiteID {
+	allowed := g.Status == "active" && d != nil && d.SiteID != nil
+	if allowed && !g.WorksAt(*d.SiteID) {
+		allowed = false
+		if former {
+			if allowed, err = repository.WorkedAt(c.Context(), pool, g.ID, *d.SiteID); err != nil {
+				return &Denial{fiber.StatusInternalServerError, "guard lookup failed", ""}
+			}
+		}
+	}
+	if !allowed {
 		return &Denial{fiber.StatusForbidden, "guard is not allowed on this device", "guard_not_allowed"}
 	}
 	c.Locals("guard", g)
@@ -168,21 +183,27 @@ func RequireActiveDevice() fiber.Handler {
 // RequireGuard requires an active device acting for a valid guard; an
 // invalid guard token is rejected (403 guard_token_invalid).
 func RequireGuard(pool *pgxpool.Pool, tokens *fieldauth.GuardTokens) fiber.Handler {
-	return requireGuard(pool, tokens, false)
+	return requireGuard(pool, tokens, false, false)
 }
 
-// RequireGuardLenient is RequireGuard for SOS: an invalid guard token never
+// RequireDutyGuard is RequireGuard for clock-in, clock-out and their selfie:
+// a guard removed from this site may still send what the tablet queued.
+func RequireDutyGuard(pool *pgxpool.Pool, tokens *fieldauth.GuardTokens) fiber.Handler {
+	return requireGuard(pool, tokens, false, true)
+}
+
+// RequireSOSGuard is RequireDutyGuard for SOS: an invalid guard token never
 // rejects the request, the guard just counts as unverified.
-func RequireGuardLenient(pool *pgxpool.Pool, tokens *fieldauth.GuardTokens) fiber.Handler {
-	return requireGuard(pool, tokens, true)
+func RequireSOSGuard(pool *pgxpool.Pool, tokens *fieldauth.GuardTokens) fiber.Handler {
+	return requireGuard(pool, tokens, true, true)
 }
 
-func requireGuard(pool *pgxpool.Pool, tokens *fieldauth.GuardTokens, lenient bool) fiber.Handler {
+func requireGuard(pool *pgxpool.Pool, tokens *fieldauth.GuardTokens, lenient, former bool) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		if d := CheckActiveDevice(c); d != nil {
 			return d.Send(c)
 		}
-		if d := ResolveGuard(c, pool, tokens, lenient); d != nil {
+		if d := resolveGuard(c, pool, tokens, lenient, former); d != nil {
 			return d.Send(c)
 		}
 		return c.Next()

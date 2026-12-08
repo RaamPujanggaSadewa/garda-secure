@@ -193,10 +193,39 @@ check). Responses always contain the full effective config.
 | Method | Path | Body / notes |
 |---|---|---|
 | GET | `/guards?site_id=` | without `site_id`: all guards of the realm's sites |
-| GET | `/guards/:id` | guard has `has_pin`, `pin_locked_until?` (server PIN check locked) |
-| POST | `/guards` | `{name, employee_id?, site_id, role: guard\|supervisor, status: active\|inactive, keycloak_user_id?}` — `employee_id` is unique in the realm of the guard's site: 409 `employee_id_taken` |
-| PUT | `/guards/:id` | same (full replace) |
+| GET | `/guards/:id` | guard has `has_pin`, `pin_locked_until?` (server PIN check locked), `site_ids` (see *Guards on several sites*) |
+| POST | `/guards` | `{name, employee_id?, site_id, role: guard\|supervisor, status: active\|inactive, keycloak_user_id?, site_ids?}` — `employee_id` is unique in the realm of the guard's home site: 409 `employee_id_taken`. `site_ids` = extra sites, saved in the same request (see below) |
+| PUT | `/guards/:id` | same (full replace; omitted `site_ids` keeps the extra sites). Changing `site_id` deactivates the guard's templates and removes their future shifts without attendance at the site they leave |
+| PUT | `/guards/:id/sites` | admin: `{site_ids}` = the extra sites, see below |
 | PUT | `/guards/:id/pin` | `{pin}` 4–6 digits; trivial PINs rejected; clears a PIN lock |
+
+**Guards on several sites (TAQ-30).** A guard works at the home site `site_id` and at extra sites.
+`GET /guards`, `GET /guards?site_id=` and `GET /guards/:id` cover every guard who works at a site in
+the caller's view. `site_ids` lists only those sites (home first); `site_id` and `pin_locked_until`
+are omitted when the home site is outside it. `PUT /guards/:id`, `/pin` and `/sites` need the home
+site in view, else 403 `guard_managed_elsewhere`.
+
+`site_ids` on `POST /guards` and `PUT /guards/:id` means the same as on `/sites` and is saved with the
+fields or not at all. To move the home and keep the old one, send the old one in `site_ids`: its
+shifts and templates stay.
+
+`PUT /guards/:id/sites {"site_ids": [...]}` replaces the extra sites **within the caller's view**;
+others are kept and the home site is ignored. Each must be in view (404), a new one active (409
+`site_inactive`) and its client open. Errors: 400 `site_ids_required`, `too_many_sites` (max 100).
+Removing a site, or moving the home site, deactivates the guard's templates and removes their future
+shifts without attendance there; history stays. Removing a site where the guard is on a shift (from
+the clock window before its start until the window after its end, without a clock-out) answers
+409 `guard_on_duty`.
+
+A tablet of a site the guard was removed from is still accepted, for an active guard, on
+`POST /attendance/clock-in`, `/attendance/clock-out`, `/sos` and `/media` with `kind=selfie`: what it
+queued offline, and an SOS, are never refused because of the removal. Its other records answer 403
+`guard_not_allowed` until the guard is placed there again, and then only within the 7-day limit for
+client timestamps. A clock-in for a shift that had not started at the removal answers 400
+`no_shift`: that shift was removed.
+
+Tablets of every one of the guard's sites accept them with the same PIN; the roster format is
+unchanged. `GET /device/status` shows the tablet's own site as the guard's `site_id`.
 
 ## Devices — `admin`
 
@@ -211,13 +240,19 @@ check). Responses always contain the full effective config.
 | Method | Path | Body / notes |
 |---|---|---|
 | GET | `/shift-templates?site_id=` | |
-| POST | `/shift-templates` | `{site_id, guard_id, start_time "HH:MM", end_time "HH:MM" (≤ start = next day), weekdays [1=Mon…7=Sun], valid_from "YYYY-MM-DD", valid_until?, active?}` → `{template, generated_shifts}` |
-| PUT | `/shift-templates/:id` | same minus site_id → regenerates future shifts |
+| POST | `/shift-templates` | `{site_id, guard_id, start_time "HH:MM", end_time "HH:MM" (≤ start = next day), weekdays [1=Mon…7=Sun], valid_from "YYYY-MM-DD", valid_until?, active?}` → `{template, generated_shifts, skipped_shifts}`; 409 `shift_overlap` if it collides with another active template of the guard |
+| PUT | `/shift-templates/:id` | same minus site_id → regenerates future shifts; same answer and errors as `POST` |
 | DELETE | `/shift-templates/:id` | removes future shifts without attendance |
 | GET | `/shifts?site_id=&from=&to=&guard_id=` | max 62 days |
-| POST | `/shifts` | one-off `{site_id, guard_id, start_time, end_time}` (RFC 3339) |
-| PUT | `/shifts/:id` | `{guard_id?, start_time, end_time}` — detaches from template; 409 if attendance exists |
+| POST | `/shifts` | one-off `{site_id, guard_id, start_time, end_time}` (RFC 3339); 409 `shift_overlap` |
+| PUT | `/shifts/:id` | `{guard_id?, start_time, end_time}` — detaches from template; 409 if attendance exists, 409 `shift_overlap` |
 | DELETE | `/shifts/:id` | 409 if attendance exists |
+
+A guard never has two shifts at the same time, over all sites (TAQ-30, migration 019): `[start, end)`
+compared as instants, so back-to-back shifts are fine. `shift_overlap` never names the other shift.
+A template day that falls on another shift of the guard is not generated (`skipped_shifts`), and
+`GET /shift-templates` lists such upcoming dates in `skipped_days`. A one-off shift on a day an
+active template generates only later is refused with `shift_overlap` too.
 
 ## Attendance
 

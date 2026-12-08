@@ -38,7 +38,8 @@ func ListShiftTemplates(ctx context.Context, db DBTX, siteID string) ([]model.Sh
 // ListActiveShiftTemplates returns every active template; used by the generator.
 func ListActiveShiftTemplates(ctx context.Context, db DBTX) ([]model.ShiftTemplate, error) {
 	rows, err := db.Query(ctx, `SELECT `+templateColumns+` FROM shift_templates
-		WHERE active AND site_id IN (SELECT id FROM sites WHERE active)`)
+		WHERE active AND site_id IN (SELECT id FROM sites WHERE active)
+		ORDER BY created_at, id`)
 	if err != nil {
 		return nil, fmt.Errorf("ListActiveShiftTemplates: %w", err)
 	}
@@ -143,17 +144,75 @@ func CreateShift(ctx context.Context, db DBTX, guardID, siteID string, start, en
 }
 
 // InsertGeneratedShift inserts a shift for a template occurrence; it is a
-// no-op when that occurrence already exists. Returns whether a row was added.
+// no-op when that occurrence already exists or the guard has another shift at
+// that time. Returns whether a row was added.
 func InsertGeneratedShift(ctx context.Context, db DBTX, templateID, guardID, siteID string, start, end time.Time) (bool, error) {
 	tag, err := db.Exec(ctx, `
 		INSERT INTO shifts (template_id, guard_id, site_id, start_time, end_time)
-		VALUES ($1, $2, $3, $4, $5)
+		SELECT $1::uuid, $2::uuid, $3::uuid, $4::timestamptz, $5::timestamptz
+		WHERE NOT EXISTS (SELECT 1 FROM shifts s
+		  WHERE s.guard_id = $2 AND s.start_time < $5 AND s.end_time > $4)
 		ON CONFLICT (template_id, start_time) WHERE template_id IS NOT NULL DO NOTHING`,
 		templateID, guardID, siteID, start, end)
 	if err != nil {
 		return false, fmt.Errorf("InsertGeneratedShift: %w", err)
 	}
 	return tag.RowsAffected() > 0, nil
+}
+
+// LockRoster holds the guard's roster lock (migration 019) until commit.
+func LockRoster(ctx context.Context, db DBTX, guardID string) error {
+	if _, err := db.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('shift:' || $1::text, 0))`, guardID); err != nil {
+		return fmt.Errorf("LockRoster: %w", err)
+	}
+	return nil
+}
+
+// SkippedStarts returns which of the occurrences [starts[i], ends[i]) of a
+// template have no shift of it while the guard has another one then.
+func SkippedStarts(ctx context.Context, db DBTX, guardID, templateID string, starts, ends []time.Time) ([]time.Time, error) {
+	rows, err := db.Query(ctx, `
+		SELECT o.s FROM unnest($3::timestamptz[], $4::timestamptz[]) AS o(s, e)
+		WHERE NOT EXISTS (SELECT 1 FROM shifts WHERE template_id = $2 AND start_time = o.s)
+		  AND EXISTS (SELECT 1 FROM shifts WHERE guard_id = $1 AND template_id IS DISTINCT FROM $2::uuid
+		    AND start_time < o.e AND end_time > o.s)
+		ORDER BY o.s`, guardID, templateID, starts, ends)
+	if err != nil {
+		return nil, fmt.Errorf("SkippedStarts: %w", err)
+	}
+	return collect(rows, func(r pgx.Rows) (time.Time, error) {
+		var t time.Time
+		err := r.Scan(&t)
+		return t, err
+	})
+}
+
+// ListGuardTemplates returns the guard's templates that generate shifts, at
+// any site.
+func ListGuardTemplates(ctx context.Context, db DBTX, guardID string) ([]model.ShiftTemplate, error) {
+	rows, err := db.Query(ctx, `SELECT `+templateColumns+` FROM shift_templates
+		WHERE guard_id = $1 AND active AND site_id IN (SELECT id FROM sites WHERE active)`, guardID)
+	if err != nil {
+		return nil, fmt.Errorf("ListGuardTemplates: %w", err)
+	}
+	return collect(rows, scanTemplateRows)
+}
+
+// CloseRoster ends the guard's planned work at sites they no longer work at:
+// templates stop generating and future shifts without attendance are removed.
+func CloseRoster(ctx context.Context, db DBTX, guardID string, after time.Time) error {
+	const left = ` NOT IN (SELECT g.site_id FROM guards g WHERE g.id = $1 AND g.site_id IS NOT NULL
+		UNION SELECT p.site_id FROM guard_sites p WHERE p.guard_id = $1 AND p.ended_at IS NULL)`
+	if _, err := db.Exec(ctx, `UPDATE shift_templates SET active = false, updated_at = now()
+		WHERE guard_id = $1 AND active AND site_id`+left, guardID); err != nil {
+		return fmt.Errorf("CloseRoster templates: %w", err)
+	}
+	if _, err := db.Exec(ctx, `DELETE FROM shifts s WHERE s.guard_id = $1 AND s.start_time > $2
+		AND NOT EXISTS (SELECT 1 FROM attendance_records a WHERE a.shift_id = s.id)
+		AND s.site_id`+left, guardID, after); err != nil {
+		return fmt.Errorf("CloseRoster shifts: %w", err)
+	}
+	return nil
 }
 
 // DeleteFutureTemplateShifts removes a template's shifts that start after
@@ -235,4 +294,22 @@ func CurrentOrNextShift(ctx context.Context, db DBTX, guardID, siteID string, no
 		return nil, mapNoRows(err)
 	}
 	return &s, nil
+}
+
+// OnDuty reports whether the guard is on a shift at the site at now: inside its
+// clock window without a clock-out, or clocked in without a shift in the last
+// day.
+func OnDuty(ctx context.Context, db DBTX, guardID, siteID string, now time.Time, window time.Duration) (bool, error) {
+	var on bool
+	err := db.QueryRow(ctx, `SELECT
+		EXISTS (SELECT 1 FROM shifts s WHERE s.guard_id = $1 AND s.site_id = $2
+			AND s.start_time <= $3 AND s.end_time > $4
+			AND NOT EXISTS (SELECT 1 FROM attendance_records a WHERE a.shift_id = s.id AND a.clock_out_at IS NOT NULL))
+		OR EXISTS (SELECT 1 FROM attendance_records a WHERE a.guard_id = $1 AND a.site_id = $2 AND a.shift_id IS NULL
+			AND a.clock_out_at IS NULL AND a.clock_in_at > $5)`,
+		guardID, siteID, now.Add(window), now.Add(-window), now.Add(-24*time.Hour)).Scan(&on)
+	if err != nil {
+		return false, fmt.Errorf("OnDuty: %w", err)
+	}
+	return on, nil
 }

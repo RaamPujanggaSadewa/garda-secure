@@ -1228,6 +1228,47 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
 - The test patrol is a completed session with at least one scan on an active route, made on the real tablet; the wizard polls for
   it and looks back 60 days. There is no simulated patrol: it would write records into the append-only chain.
 
+### D-102 - A guard never has two shifts at once (TAQ-30)
+
+Design: [docs/design-taq-30-rostering.md](docs/design-taq-30-rostering.md).
+
+- `[start, end)` of one guard never overlaps, over all sites, compared as instants. Travel time
+  between sites is not modelled.
+- Enforced by a trigger on `shifts` (migration 019) under a per-guard transaction lock, not by an
+  exclusion constraint, which could not be added to data that already overlaps. Old overlaps stay
+  until edited.
+- API: `409 shift_overlap`, which never says where the other shift is (an admin can still infer
+  when a guard is busy). A one-off on a day a template will generate beyond the horizon is refused
+  too. Two active templates of a guard may not collide. A template day that falls on a one-off shift is skipped and counted
+  (`skipped_shifts`): the one-off is the deliberate exception.
+- Moving a guard deactivates their templates and removes their future shifts without attendance at
+  the site they leave; migration 019 does that once for earlier moves and keeps what it removed in
+  `roster_cleanup`.
+- A template day without a shift is shown on the template (`skipped_days`) and logged.
+
+### D-103 - A guard on several sites (TAQ-30)
+
+Design: [docs/design-taq-30-rostering.md](docs/design-taq-30-rostering.md). Follows TAQ-25 choice
+G(1), answered by the owner on 2026-12-08.
+
+- `guards.site_id` is the home site and manages the guard; `guard_sites` (migration 020) holds extra
+  sites. Tablets of all of them accept the guard with the one PIN. Wire format unchanged, so old
+  tablet apps work.
+- Staff who see any of a guard's sites see the guard, narrowed to those; fields, PIN and placements
+  need the home site (`403 guard_managed_elsewhere`).
+- Placements stay inside the caller's `Scope`: a realm's own staff place within their realm, vendor
+  staff (D-104) across realms. Employee IDs stay unique only in the realm of the home site, so a
+  placement across realms can meet the same number there.
+- Reports stay per site. No vendor-wide recap (TAQ-33). Two sites on one day are one guard-day at
+  each.
+- Removing a placement does what moving does (D-102). Both are refused with `409 guard_on_duty` while
+  the guard is on a shift at the site being left.
+- A removal never refuses a clock-in (with its selfie), a clock-out or an SOS from that site's
+  tablet: `guard_sites.ended_at` remembers the site. Other queued records stay refused until the guard
+  is placed again, within the 7-day limit.
+- `POST` and `PUT /guards` take `site_ids`, so a move that keeps the old site is one request and loses
+  no shift.
+
 ### D-104 - Vendor staff see every client (TAQ-25, design PR 4)
 - **Date:** 2026-12-08 · **Status:** Accepted. No migration.
 - Owner choices of `docs/design-taq-25-multi-client.md` section 8: C(2) `admin`, `supervisor` and `hr` of the vendor realm see every

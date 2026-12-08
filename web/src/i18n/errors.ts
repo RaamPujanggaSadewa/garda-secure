@@ -108,6 +108,17 @@ export const ERROR_CODES: Record<string, Pair> = {
   },
   guard_not_found: { en: 'Guard not found.', id: 'Satpam tidak ditemukan.' },
   guard_other_site: { en: 'The guard is not assigned to this site.', id: 'Satpam tidak ditugaskan di lokasi ini.' },
+  guard_managed_elsewhere: {
+    en: 'This guard is managed at another location.',
+    id: 'Satpam ini dikelola oleh lokasi lain.',
+  },
+  guard_on_duty: {
+    en: 'This guard is on a shift at a location you are removing. Try again after the clock-out or the end of the shift.',
+    id: 'Satpam ini sedang bertugas di lokasi yang Anda lepas. Coba lagi setelah absen pulang atau shift selesai.',
+  },
+  site_ids_required: { en: 'Choose the locations.', id: 'Pilih lokasinya.' },
+  too_many_sites: { en: 'Too many locations.', id: 'Lokasi terlalu banyak.' },
+  shift_overlap: { en: 'The guard already has a shift at that time.', id: 'Satpam sudah memiliki shift pada waktu itu.' },
   invalid_role: { en: 'Unknown role.', id: 'Peran tidak dikenal.' },
   invalid_status: { en: 'Unknown status.', id: 'Status tidak dikenal.' },
   weak_pin: { en: 'PIN is too easy to guess.', id: 'PIN terlalu mudah ditebak.' },

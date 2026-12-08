@@ -1142,7 +1142,7 @@ machine-specific settings belong in `.env`.
   1. Step 0.
   2. `docker compose stop api notification-worker`
   3. **Before** checking out the old tag (it does not contain them), copy the newer releases'
-     down scripts out: `cp ../backend/migrations/01[78]_*.down.sql /tmp/` (those the old release lacks). Read each one first:
+     down scripts out: `cp ../backend/migrations/01[789]_*.down.sql ../backend/migrations/020_*.down.sql /tmp/` (those the old release lacks). Read each one first:
      if it drops records you must keep (not just structure), do not run it — fix forward
      with a new release instead.
   4. Run them as the owner role, newest first, and set the version to the last migration the
@@ -1157,6 +1157,46 @@ machine-specific settings belong in `.env`.
   5. Deploy the old tag.
 
   The dump restore (§5) stays what it is for: lost or damaged data, with the loss accepted.
+
+**Upgrading to migration 019 (shifts never overlap).** Take a backup first (`deploy.sh` does;
+`make up` does not).
+
+* It removes the future shifts without attendance, and switches off the templates, that guards moved
+  earlier still had at their old location. Each is kept in `roster_cleanup`:
+  ```sql
+  SELECT id, kind, data->>'guard_id' AS guard, data->>'site_id' AS site, data->>'start_time' AS start FROM roster_cleanup;
+  ```
+  Moved by mistake, or about to move back? Move the guard back first, then put them back
+  (add `AND data->>'guard_id' = '<guard>'`):
+  ```sql
+  INSERT INTO shifts SELECT (jsonb_populate_record(NULL::shifts, data)).* FROM roster_cleanup WHERE kind = 'shift';
+  UPDATE shift_templates SET active = true WHERE id IN (SELECT (data->>'id')::uuid FROM roster_cleanup WHERE kind = 'template');
+  ```
+* **Overlapping shifts** that already exist stay until someone edits them:
+  ```sql
+  SELECT a.guard_id, a.id, a.site_id, a.start_time, b.id AS other, b.site_id AS other_site, b.start_time AS other_start
+  FROM shifts a JOIN shifts b ON b.guard_id = a.guard_id AND b.id > a.id
+    AND b.start_time < a.end_time AND a.start_time < b.end_time
+  WHERE a.end_time > now();
+  ```
+* **Overlapping templates** (also two at one location, such as a handover hour or a double entry)
+  stop getting shifts on the days they collide: the template created first wins. Check every guard
+  with more than one, then look at *Schedules > patterns* (a warning lists the skipped days) or at
+  `template days without a shift` in the API worker log:
+  ```sql
+  SELECT t.guard_id, t.site_id, t.id, t.start_time, t.end_time, t.weekdays, t.valid_from, t.valid_until
+  FROM shift_templates t WHERE t.active AND t.guard_id IN
+    (SELECT guard_id FROM shift_templates WHERE active GROUP BY guard_id HAVING count(*) > 1)
+  ORDER BY t.guard_id, t.created_at;
+  ```
+* Rolling back: with 020 applied, run **020 down first**, then 019 (newest first, as above); never
+  set version 18 while `guard_sites` exists. Down script 019 drops only the rule; `roster_cleanup`
+  stays.
+
+**Rolling back across 020 (guards on several sites).** Older releases refuse a placed guard at the
+extra site's tablet and then flag their shifts there absent. Before the rollback, remove the
+placements in the web (that also removes those future shifts). Down script 020 drops only the
+placements; note them first if you will roll forward again: `SELECT * FROM guard_sites WHERE ended_at IS NULL;`
 
 **Step 0 — who would see more on older code.** Older releases ignore `client_org`, and a
 user without a `sites` attribute sees the whole realm. From `infra/`, with the new code
@@ -1469,7 +1509,7 @@ appending a false change: that appears as a new chain entry with its origin. The
 | `ops_backup_failed` / `ops_backup_stale` / `BackupStale` | `make logs` (worker) for the `pg_dump` error; MinIO disk space; `BACKUP_TIMEOUT` too short for the database size. |
 | Off-site backup alert | `docker compose logs backup-offsite`; is the disk mounted? `make offsite-backup`. |
 | Tablet "device_pending" | Approve it in *Settings → Devices*. |
-| Tablet "guard_not_allowed" | Guard inactive or assigned to another site. |
+| Tablet "guard_not_allowed" | Guard inactive or assigned to another site. After a removal from the site, clock-ins, clock-outs and SOS still send; other queued records wait until the guard is placed there again (7 days at most). |
 | Tablet "pin_locked" | Five wrong PINs: wait 15 min, or set a new PIN for the guard in *Guards*. |
 | Many `guard_unverified` records | Tablets unlock offline or the guard token is rejected: check the tablet's connectivity; after changing `GUARD_TOKEN_SECRET` guards must unlock online once. |
 | Scans flagged `qr_invalid` | Sticker printed before *Regenerate QR codes* (or a copied/forged code); reprint the route's QR sheet. `qr_unsigned` = route still uses old plain codes. `qr_stale` = sticker older than `QR_WINDOW` (or printed before time windows existed, or a photo of one): reprint. |

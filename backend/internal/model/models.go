@@ -2,27 +2,33 @@ package model
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 )
 
 // Guard represents a security guard (or a supervisor who works from the tablet).
 type Guard struct {
-	ID             string    `json:"id"`
-	KeycloakUserID *string   `json:"keycloak_user_id,omitempty"`
-	Name           string    `json:"name"`
-	EmployeeID     *string   `json:"employee_id,omitempty"`
-	SiteID         *string   `json:"site_id,omitempty"`
-	Role           string    `json:"role"` // guard | supervisor
-	PinHash        *string   `json:"-"`    // only exposed to devices via RosterGuard
-	HasPin         bool      `json:"has_pin"`
-	Status         string    `json:"status"` // active | inactive
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID             string  `json:"id"`
+	KeycloakUserID *string `json:"keycloak_user_id,omitempty"`
+	Name           string  `json:"name"`
+	EmployeeID     *string `json:"employee_id,omitempty"`
+	SiteID         *string `json:"site_id,omitempty"` // home site: manages the guard
+	// SiteIDs are all sites the guard works at, the home site first (TAQ-30).
+	SiteIDs   []string  `json:"site_ids,omitempty"`
+	Role      string    `json:"role"` // guard | supervisor
+	PinHash   *string   `json:"-"`    // only exposed to devices via RosterGuard
+	HasPin    bool      `json:"has_pin"`
+	Status    string    `json:"status"` // active | inactive
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 	// PinLockedUntil is set while server PIN checks are locked after too
 	// many wrong PINs (guard sessions, D-035).
 	PinLockedUntil    *time.Time `json:"pin_locked_until,omitempty"`
 	PinFailedAttempts int        `json:"-"`
 }
+
+// WorksAt reports whether the guard may work at the site.
+func (g *Guard) WorksAt(siteID string) bool { return slices.Contains(g.SiteIDs, siteID) }
 
 // RosterGuard is the guard view a tablet caches for offline PIN unlock.
 type RosterGuard struct {
@@ -134,6 +140,9 @@ type ShiftTemplate struct {
 	Active     bool      `json:"active"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
+	// SkippedDays are upcoming site-local dates without a shift because the
+	// guard has another one then (TAQ-30); filled by the list only.
+	SkippedDays []string `json:"skipped_days,omitempty"`
 }
 
 // Shift represents a concrete scheduled work period for a guard at a site.

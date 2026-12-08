@@ -164,6 +164,14 @@ export function TemplatesTab({ site, canEdit, onNew, onEdit }: Props) {
                   <span>· {t('ppl.sch.perWeek', { n: tpl.weekdays.length })}</span>
                 </p>
                 <WeekdayDots weekdays={tpl.weekdays} />
+                {!!tpl.skipped_days?.length && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    {t('ppl.sch.skippedDays', {
+                      n: tpl.skipped_days.length,
+                      days: tpl.skipped_days.slice(0, 3).map((d) => formatDay(d, lang, false)).join(', ') + (tpl.skipped_days.length > 3 ? ', …' : ''),
+                    })}
+                  </p>
+                )}
                 <p className="flex items-center gap-1.5 text-xs text-gray-500">
                   <CalendarRange className="h-3.5 w-3.5 text-gray-500" aria-hidden="true" />
                   {t('ppl.sch.validity', {
