@@ -6,6 +6,7 @@ import { platformId } from './platform.id'
 import { systemId } from './system.id'
 import { flagsId } from './flags.id'
 import { proofpackId } from './proofpack.id'
+import { scorecardId } from './scorecard.id'
 import { exportsId } from './exports.id'
 import { usersId } from './users.id'
 import { patrol2Id } from './patrol2.id'
@@ -433,6 +434,7 @@ export const id: Dict = {
   ...systemId,
   ...flagsId,
   ...proofpackId,
+  ...scorecardId,
   ...exportsId,
   ...usersId,
   ...patrol2Id,

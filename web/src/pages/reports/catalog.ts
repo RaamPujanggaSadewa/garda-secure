@@ -1,9 +1,9 @@
-import { CalendarCheck, CalendarClock, CalendarRange, FileCheck2, FileClock, Route as RouteIcon, ShieldAlert, Trophy, type LucideIcon } from 'lucide-react'
+import { CalendarCheck, Gauge, CalendarClock, CalendarRange, FileCheck2, FileClock, Route as RouteIcon, ShieldAlert, Trophy, type LucideIcon } from 'lucide-react'
 import type { ExportFormat } from '../../components/exportFormat'
 import type { Key } from '../../i18n/context'
 import type { Capability } from '../../lib/roles'
 
-export type ReportKey = 'daily' | 'monthly' | 'patrol' | 'compliance' | 'incidents' | 'kpi' | 'proofpack' | 'exports'
+export type ReportKey = 'daily' | 'monthly' | 'patrol' | 'compliance' | 'incidents' | 'kpi' | 'proofpack' | 'exports' | 'scorecard'
 
 export type ReportTone = 'green' | 'blue' | 'violet' | 'orange' | 'amber' | 'teal'
 
@@ -24,6 +24,7 @@ export interface ReportDef {
 
 /** The reports in the order they are shown on the landing page. */
 export const REPORTS: ReportDef[] = [
+  { key: 'scorecard', cap: 'reportScorecard', icon: Gauge, tone: 'green', title: 'sc.title', question: 'sc.q', audience: 'sc.who', formats: [] },
   { key: 'daily', cap: 'reportAttendanceDaily', icon: CalendarCheck, tone: 'green', title: 'adm.rep.daily.title', question: 'adm.rep.daily.q', audience: 'adm.rep.daily.who', formats: ['xlsx', 'csv'] },
   { key: 'monthly', cap: 'reportAttendanceMonthly', icon: CalendarRange, tone: 'blue', title: 'adm.rep.monthly.title', question: 'adm.rep.monthly.q', audience: 'adm.rep.monthly.who', formats: ['xlsx', 'csv'] },
   { key: 'patrol', cap: 'reportPatrol', icon: RouteIcon, tone: 'violet', title: 'adm.rep.patrol.title', question: 'adm.rep.patrol.q', audience: 'adm.rep.patrol.who', formats: ['xlsx', 'csv'] },

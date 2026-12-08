@@ -85,6 +85,8 @@ type matrixCall struct {
 	body  map[string]any
 	// own is the status with the caller's own IDs (0 = 200).
 	own int
+	// limitedOwn replaces own for the site-limited caller.
+	limitedOwn int
 	// has is what the own response must contain: "" = the tenant's mark,
 	// "-" = nothing (empty or binary answer), "{x}" = an ID.
 	has string
@@ -138,6 +140,9 @@ func scopedRoutes(today, from, to string) []matrixCall {
 		{route: "GET /api/v1/reports/incidents", path: "/reports/incidents?site_id={site}"},
 		{route: "GET /api/v1/reports/guards/kpi", path: "/reports/guards/kpi?site_id={site}&" + span},
 		{route: "GET /api/v1/reports/patrol-compliance", path: "/reports/patrol-compliance?site_id={site}&" + span, has: "-"},
+		{route: "GET /api/v1/reports/scorecard", path: "/reports/scorecard?site_id={site}&month=" + month},
+		// Targets cover every site of a client, so a site-limited admin may not set them.
+		{route: "PUT /api/v1/reports/scorecard/targets", path: "/reports/scorecard/targets?site_id={site}", body: map[string]any{}, limitedOwn: 403, has: "-"},
 		{route: "GET /api/v1/dashboard/summary", path: "/dashboard/summary?site_id={site}", has: "-"},
 		{route: "GET /api/v1/notifications/rules", path: "/notifications/rules?site_id={site}"},
 		{route: "GET /api/v1/notifications/log", path: "/notifications/log?site_id={site}", has: "{logRow}"},
@@ -528,6 +533,9 @@ func TestRouteMatrix(t *testing.T) {
 			for _, c := range calls {
 				r := send(c, own)
 				want := c.own
+				if caller == "site limited" && c.limitedOwn != 0 {
+					want = c.limitedOwn
+				}
 				if want == 0 {
 					want = 200
 				}

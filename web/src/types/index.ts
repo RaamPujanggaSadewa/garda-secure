@@ -714,3 +714,42 @@ export interface FlagPage {
   offset: number
   has_more: boolean
 }
+
+/** Figures of one month (GET /reports/scorecard); null = nothing to measure. */
+export interface ScorecardTargets {
+  patrol_completion_pct: number | null
+  schedule_compliance_pct: number | null
+  attendance_pct: number | null
+  on_time_pct: number | null
+  sos_response_minutes: number | null
+}
+
+export interface ScorecardMetrics extends ScorecardTargets {
+  patrol_sessions: number
+  scheduled_patrols: number
+  shifts: number
+  sla_breaches: number
+  sos_alerts: number
+  sos_acknowledged: number
+}
+
+export interface ScorecardPeriods {
+  current: ScorecardMetrics
+  previous: ScorecardMetrics
+}
+
+export interface ScorecardSite extends ScorecardPeriods {
+  site_id: string
+  site_name: string
+}
+
+export interface Scorecard {
+  site_id: string
+  month: string
+  previous_month: string
+  client: { id: string; name: string } | null
+  targets: ScorecardTargets
+  can_edit_targets: boolean
+  total: ScorecardPeriods
+  sites: ScorecardSite[]
+}

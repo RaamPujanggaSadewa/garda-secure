@@ -207,6 +207,8 @@ func (h *Handler) Register(api fiber.Router) {
 	rep.Get("/incidents", web(rolesOpsCli...), h.reportIncidents)
 	rep.Get("/guards/kpi", web(rolesStaff...), h.reportGuardKPI)
 	rep.Get("/patrol-compliance", web(rolesOpsCli...), h.reportPatrolCompliance)
+	rep.Get("/scorecard", web(rolesWeb...), h.reportScorecard)
+	rep.Put("/scorecard/targets", web(rolesAdmin...), h.setScorecardTargets)
 
 	api.Get("/dashboard/summary", web(rolesWeb...), h.dashboardSummary)
 

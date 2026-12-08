@@ -137,7 +137,7 @@ func TestRecapTextForWhatsApp(t *testing.T) {
 		lang string
 		want []string
 	}{
-		{"id", []string{"Rekap absensi 2026-10 — Gudang A (2 petugas)",
+		{"id", []string{"Rekap absensi 2026-10 — Gudang A (2 satpam)",
 			"- Budi (E1): 20 hari: hadir 17, terlambat 2, absen 1, pulang awal 1; 160,5 jam; patroli 95%",
 			"- Sari <S>: 5 hari: hadir 3, terlambat 0, absen 0, belum berjalan 2; 24,0 jam\n",
 			"Total: 25 hari: hadir 20, terlambat 2, absen 1, belum berjalan 2, pulang awal 1; 184,5 jam; patroli 95%",
@@ -178,7 +178,7 @@ func TestRecapHTMLCountsDays(t *testing.T) {
 	site.ConfigJSON = []byte(`{"language":"id"}`)
 	rows = rows[:1]
 	h = recapHTML(site, "2026-10", rows, repository.RecapTotals(rows), "")
-	for _, want := range []string{"<th>Petugas</th>", "<th>Hari</th><th>Hadir</th><th>Terlambat</th><th>Absen</th><th>Hari pulang awal</th>", "<td>160,5</td>", "Total (1 petugas)"} {
+	for _, want := range []string{"<th>Satpam</th>", "<th>Hari</th><th>Hadir</th><th>Terlambat</th><th>Absen</th><th>Hari pulang awal</th>", "<td>160,5</td>", "Total (1 satpam)"} {
 		if !strings.Contains(h, want) {
 			t.Errorf("ID recap HTML lacks %q:\n%s", want, h)
 		}

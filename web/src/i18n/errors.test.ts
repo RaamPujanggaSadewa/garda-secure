@@ -10,6 +10,8 @@ function apiError(status: number, data: unknown, headers: Record<string, string>
 
 /** Every code documented in docs/api.md (WEB-7). */
 const DOCUMENTED = [
+  'targets_need_all_sites',
+  'target_out_of_range',
   'id_conflict',
   'range_required',
   'range_too_long',

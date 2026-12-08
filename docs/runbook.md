@@ -1097,17 +1097,18 @@ machine-specific settings belong in `.env`.
   1. Step 0.
   2. `docker compose stop api notification-worker`
   3. **Before** checking out the old tag (it does not contain them), copy the newer releases'
-     down scripts out: `cp ../backend/migrations/017_*.down.sql /tmp/`. Read each one first:
+     down scripts out: `cp ../backend/migrations/01[78]_*.down.sql /tmp/` (those the old release lacks). Read each one first:
      if it drops records you must keep (not just structure), do not run it — fix forward
      with a new release instead.
   4. Run them as the owner role, newest first, and set the version to the last migration the
      old release has (golang-migrate otherwise stops the old image with `no migration found
-     for version 17`). For 017, `<APP_DB_USER>` and `<POSTGRES_DB>` from `.env`:
+     for version 17`). 018 only drops the scorecard targets (to undo just 018, run its down
+     script and set version 17). For 018 and 017, `<APP_DB_USER>` and `<POSTGRES_DB>` from `.env`:
      ```bash
-     { cat /tmp/017_*.down.sql; echo 'UPDATE schema_migrations SET version = 16, dirty = false;'; } |
+     { cat /tmp/018_*.down.sql /tmp/017_*.down.sql; echo 'UPDATE schema_migrations SET version = 16, dirty = false;'; } |
        docker compose exec -T postgres psql -U <APP_DB_USER> -d <POSTGRES_DB> -v ON_ERROR_STOP=1 --single-transaction
      ```
-     Only the grouping of sites under client companies is lost.
+     Only the grouping of sites under client companies and the scorecard targets are lost.
   5. Deploy the old tag.
 
   The dump restore (§5) stays what it is for: lost or damaged data, with the loss accepted.

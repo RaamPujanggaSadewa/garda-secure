@@ -405,15 +405,22 @@ func (s *Scheduler) recapSite(ctx context.Context, site *model.Site) error {
 	lang := site.Config().Language
 	subject, _ := notification.Render(notification.EventMonthlyRecap, lang,
 		map[string]string{"site": site.Name, "month": month})
+	card, cardText, err := s.siteScorecard(ctx, site, month)
+	if err != nil {
+		return err
+	}
 	totals := repository.RecapTotals(rows)
 	text := recapText(site, month, rows, totals, s.cfg.AppPublicURL)
 	if line := recapCompliance(compliance, lang, false); line != "" {
 		text = line + "\n" + text
 	}
+	if cardText != "" {
+		text = cardText + "\n\n" + text
+	}
 	_, err = s.notifier.Publish(ctx, notification.Event{
 		Type: notification.EventMonthlyRecap, Site: site, DedupeKey: "recap:" + site.ID + ":" + month,
 		Subject:  subject,
-		Body:     recapHTML(site, month, rows, totals, s.cfg.AppPublicURL) + recapCompliance(compliance, lang, true),
+		Body:     card + recapHTML(site, month, rows, totals, s.cfg.AppPublicURL) + recapCompliance(compliance, lang, true),
 		TextBody: text,
 	})
 	return err
