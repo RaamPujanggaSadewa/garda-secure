@@ -66,7 +66,7 @@ jobs:
             grep -q "Nick Craig-Wood" rclone/github.com/rclone/rclone/COPYING
             test -s go/LICENSE
             grep -q "^restic " versions.txt
-            grep -q "^rclone v" versions.txt
+            grep -qE "^rclone v[0-9]+\.[0-9]+\.[0-9]+$" versions.txt   # an upstream tag
             grep -q "^busybox .*GPL" alpine-packages.txt
             while read -r module version; do
               test -n "$(find "rclone/$module" -type f | head -n 1)" || { echo "no licence for $module $version" >&2; exit 1; }

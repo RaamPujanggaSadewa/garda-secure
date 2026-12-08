@@ -10,7 +10,9 @@ WORKDIR /src
 COPY rclone/go.mod rclone/go.sum ./
 RUN go mod download
 COPY rclone/ ./
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-w -s" -o /out/rclone . \
+# Without the -X, an unmodified release calls itself "-DEV" and the source
+# notice would name a tag that does not exist.
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-w -s -X github.com/rclone/rclone/fs.VersionSuffix=" -o /out/rclone . \
  && sed -i 's/\r$//' collect-licenses.sh \
  && sh collect-licenses.sh /out/licenses/rclone \
  && mkdir /out/licenses/go && cp "$(go env GOROOT)/LICENSE" /out/licenses/go/
