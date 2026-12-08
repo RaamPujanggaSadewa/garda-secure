@@ -187,8 +187,8 @@ check). Responses always contain the full effective config.
 |---|---|---|
 | GET | `/guards?site_id=` | without `site_id`: all guards of the realm's sites |
 | GET | `/guards/:id` | guard has `has_pin`, `pin_locked_until?` (server PIN check locked), `site_ids` (see *Guards on several sites*) |
-| POST | `/guards` | `{name, employee_id?, site_id, role: guard\|supervisor, status: active\|inactive, keycloak_user_id?}` — `employee_id` is unique per client realm: 409 `employee_id_taken` |
-| PUT | `/guards/:id` | same (full replace). Changing `site_id` deactivates the guard's templates and removes their future shifts without attendance at the site they leave |
+| POST | `/guards` | `{name, employee_id?, site_id, role: guard\|supervisor, status: active\|inactive, keycloak_user_id?, site_ids?}` — `employee_id` is unique per client realm: 409 `employee_id_taken`. `site_ids` = extra sites, saved in the same request (see below) |
+| PUT | `/guards/:id` | same (full replace; omitted `site_ids` keeps the extra sites). Changing `site_id` deactivates the guard's templates and removes their future shifts without attendance at the site they leave |
 | PUT | `/guards/:id/sites` | admin: `{site_ids}` = the extra sites, see below |
 | PUT | `/guards/:id/pin` | `{pin}` 4–6 digits; trivial PINs rejected; clears a PIN lock |
 
@@ -198,11 +198,24 @@ the caller's view. `site_ids` lists only those sites (home first); `site_id` and
 are omitted when the home site is outside it. `PUT /guards/:id`, `/pin` and `/sites` need the home
 site in view, else 403 `guard_managed_elsewhere`.
 
+`site_ids` on `POST /guards` and `PUT /guards/:id` means the same as on `/sites` and is saved with the
+fields or not at all. To move the home and keep the old one, send the old one in `site_ids`: its
+shifts and templates stay.
+
 `PUT /guards/:id/sites {"site_ids": [...]}` replaces the extra sites **within the caller's view**;
 others are kept and the home site is ignored. Each must be in view (404), a new one active (409
 `site_inactive`) and its client open. Errors: 400 `site_ids_required`, `too_many_sites` (max 100).
 Removing a site, or moving the home site, deactivates the guard's templates and removes their future
-shifts without attendance there; history stays.
+shifts without attendance there; history stays. Removing a site where the guard is on a shift (from
+the clock window before its start until the window after its end, without a clock-out) answers
+409 `guard_on_duty`.
+
+A tablet of a site the guard was removed from is still accepted, for an active guard, on
+`POST /attendance/clock-in`, `/attendance/clock-out`, `/sos` and `/media` with `kind=selfie`: what it
+queued offline, and an SOS, are never refused because of the removal. Its other records answer 403
+`guard_not_allowed` until the guard is placed there again, and then only within the 7-day limit for
+client timestamps. A clock-in for a shift that had not started at the removal answers 400
+`no_shift`: that shift was removed.
 
 Tablets of every one of the guard's sites accept them with the same PIN; the roster format is
 unchanged. `GET /device/status` shows the tablet's own site as the guard's `site_id`.

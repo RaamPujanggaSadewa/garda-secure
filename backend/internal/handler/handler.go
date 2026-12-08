@@ -66,7 +66,9 @@ func (h *Handler) Register(api fiber.Router) {
 	device := middleware.RequireActiveDevice()
 	field := []fiber.Handler{middleware.RequireGuard(h.DB, h.guardTokens)}
 	// SOS is never rejected because of a bad guard token (D-035).
-	sosField := []fiber.Handler{middleware.RequireGuardLenient(h.DB, h.guardTokens)}
+	// Also open to a guard who has since been removed from the site (TAQ-30).
+	duty := []fiber.Handler{middleware.RequireDutyGuard(h.DB, h.guardTokens)}
+	sosField := []fiber.Handler{middleware.RequireSOSGuard(h.DB, h.guardTokens)}
 	// webOrField admits web roles, or an active tablet acting for a guard.
 	webOrField := func(roles ...string) fiber.Handler {
 		return middleware.RequireRolesOrGuard(h.DB, h.guardTokens, roles...)
@@ -152,8 +154,8 @@ func (h *Handler) Register(api fiber.Router) {
 	att.Get("/shifts/:shiftId/history", web(rolesStaff...), h.shiftAttendanceHistory)
 	att.Get("/:id/history", web(rolesStaff...), h.attendanceHistory)
 	att.Get("/:id/chain", web(rolesStaff...), h.attendanceChain)
-	att.Post("/clock-in", append(field, h.clockIn)...)
-	att.Post("/clock-out", append(field, h.clockOut)...)
+	att.Post("/clock-in", append(duty, h.clockIn)...)
+	att.Post("/clock-out", append(duty, h.clockOut)...)
 
 	pat := api.Group("/patrol")
 	pat.Get("/routes", web(rolesOpsCli...), h.listRoutes)
@@ -198,7 +200,7 @@ func (h *Handler) Register(api fiber.Router) {
 	vis.Post("/", append(field, h.createVisitor)...)
 	vis.Post("/:id/exit", append(field, h.visitorExit)...)
 
-	api.Post("/media", append(field, h.uploadMedia)...)
+	api.Post("/media", append(duty, h.uploadMedia)...)
 	api.Get("/media/url", web(rolesWeb...), h.mediaURL)
 
 	rep := api.Group("/reports")

@@ -1,16 +1,17 @@
 # TAQ-30 design: a guard on several sites
 
 Goal: a guard can be scheduled at several sites; shifts never overlap; reports split hours per site.
-Assumes choice G(1) of [design-taq-25-multi-client.md](design-taq-25-multi-client.md): guards belong
-to the vendor, staff may place one at several clients' sites, recaps stay per site. No vendor-wide
+Follows choice G(1) of [design-taq-25-multi-client.md](design-taq-25-multi-client.md) (answered by
+the owner 2026-12-08): guards belong to the vendor, staff may place one at several clients' sites, recaps stay per site. No vendor-wide
 payroll recap (TAQ-33).
 
 ## 1. Data model
 
 - `guards.site_id` keeps its place and becomes the **home site**: it owns the guard (name, role,
   status, PIN, employee ID).
-- Migration 020 adds `guard_sites(guard_id, site_id, created_at)`, primary key on both IDs: the
-  **extra** sites. A guard may work at `home ∪ guard_sites`.
+- Migration 020 adds `guard_sites(guard_id, site_id, created_at, ended_at)`, primary key on both IDs:
+  the **extra** sites. A guard may work at `home ∪ guard_sites without ended_at`. A row with
+  `ended_at` is a site they left (§3).
 - `shifts`, `shift_templates` and `attendance_records` already carry their own `site_id`. No column
   and no row of attendance changes.
 
@@ -47,10 +48,17 @@ instant the previous one ends. Travel time between sites is not modelled.
   guard session, `X-Guard-ID`. A guard has **one PIN** for all sites; the server lockout is per guard.
 - The wire format does not change and the roster still carries no site of the guard. **Old tablet apps
   work unchanged**; there is no mobile change.
+- A site (placement or former home) cannot be removed while the guard is on a shift there:
+  `409 guard_on_duty`, from the clock window before the start until the window after the end, unless
+  clocked out.
 - Offline: a new placement appears after the next roster sync. A removed one stays usable on an
-  offline tablet until it syncs or its roster is too old. What it queued is then refused
-  (`guard_not_allowed`) and stays in the tablet's outbox; placing the guard again and retrying sends
-  it. An SOS keeps retrying. This is what moving or deactivating a guard already does.
+  offline tablet until it syncs or its roster is too old. The server still takes that guard's
+  **clock-in, its selfie, clock-out and SOS** from that tablet, so none of them is lost to a removal.
+- Limits: other queued records (patrol, incident, defect, visitor) are refused (`guard_not_allowed`)
+  and stay in the outbox until the guard is placed there again, and the server takes them only within
+  7 days of their time (`timestamp_out_of_range` after that). A clock-in for a shift that had not
+  started at the removal fails for good (`no_shift`): the shift was removed.
+- Deactivating a guard still refuses everything, as before.
 
 ## 4. Isolation: no client sees a guard's work elsewhere
 

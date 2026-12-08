@@ -4,10 +4,17 @@ package integration
 
 import (
 	"context"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/securepatrol/backend/internal/config"
+	"github.com/securepatrol/backend/internal/repository"
+	"github.com/securepatrol/backend/internal/service"
 )
 
 // TAQ-30: a guard placed at a second site (another client's) works there, and
@@ -173,7 +180,7 @@ func TestGuardPlacement(t *testing.T) {
 		t.Fatalf("after the move: %v", got)
 	}
 	var rows int
-	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM guard_sites WHERE guard_id = $1`, g).Scan(&rows); err != nil || rows != 0 {
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM guard_sites WHERE guard_id = $1 AND ended_at IS NULL`, g).Scan(&rows); err != nil || rows != 0 {
 		t.Fatal(rows, err)
 	}
 
@@ -181,4 +188,128 @@ func TestGuardPlacement(t *testing.T) {
 	d := r.site("PL closed", "Asia/Jakarta")
 	e.expect(r.do("PATCH", "/api/v1/sites/"+d+"/deactivate", r.admin, "", nil), 200, "deactivate")
 	e.expect(r.place(r.admin, g, d), 409, "inactive site")
+}
+
+// save is the guard form: fields and, when given, the extra sites in one request.
+func (r roster) save(token, guard, home string, extra ...string) resp {
+	body := map[string]any{"name": "DU renamed", "site_id": home}
+	if extra != nil {
+		body["site_ids"] = extra
+	}
+	return r.do("PUT", "/api/v1/guards/"+guard, token, "", body)
+}
+
+// A removal never lands in the middle of a guard's shift, and what the tablet
+// of the site they left still has to send is accepted: the clock-in and its
+// selfie, the clock-out and an SOS.
+func TestRemovalNeverRefusesClockOutOrSOS(t *testing.T) {
+	s3 := &fakeS3{objs: map[string]fakeObj{}}
+	srv := httptest.NewServer(s3)
+	defer srv.Close()
+	e := newEnv(t, func(c *config.Config) { c.MinioEndpoint = strings.TrimPrefix(srv.URL, "http://") })
+	r := roster{e, e.web(realm2, "du-admin", "admin")}
+	a := r.site("DU home", "Asia/Jakarta")
+	b := r.site("DU second", "Asia/Jakarta")
+	c := r.site("DU third", "Asia/Jakarta")
+	ta, tb := r.tablet("du-tab-a", a), r.tablet("du-tab-b", b)
+	now := time.Now().UTC().Truncate(time.Second)
+
+	onDuty := func(res resp, what string) {
+		t.Helper()
+		if e.expect(res, 409, what).str("code") != "guard_on_duty" {
+			t.Fatalf("%s: %s", what, res.raw)
+		}
+	}
+	g := r.guard("DU guard", a)
+	e.expect(r.place(r.admin, g, b), 200, "place")
+	e.expect(r.shift(b, g, now.Add(-time.Hour), now.Add(3*time.Hour)), 201, "running shift")
+	onDuty(r.place(r.admin, g), "shift running, not clocked in")
+	e.expect(e.do("POST", "/api/v1/attendance/clock-in", tb, g, map[string]any{}), 201, "clock in")
+	onDuty(r.place(r.admin, g), "clocked in")
+	onDuty(r.save(r.admin, g, a, []string{}...), "the same through the guard form")
+	e.expect(e.do("POST", "/api/v1/sos", tb, g, map[string]any{}), 201, "SOS on duty")
+	e.expect(e.do("POST", "/api/v1/attendance/clock-out", tb, g, map[string]any{}), 200, "clock out")
+	e.expect(r.place(r.admin, g), 200, "remove after the clock-out")
+
+	moving := r.guard("DU moving", a)
+	e.expect(r.shift(a, moving, now.Add(-time.Hour), now.Add(3*time.Hour)), 201, "running shift at home")
+	onDuty(r.save(r.admin, moving, c), "move home during a shift")
+	if res := e.expect(r.do("GET", "/api/v1/guards/"+moving, r.admin, "", nil), 200, "unchanged"); res.str("name") != "DU moving" || res.str("site_id") != a {
+		t.Fatalf("a refused move changed the guard: %s", res.raw)
+	}
+	e.expect(r.save(r.admin, moving, c, a), 200, "keeping the old home as an extra site is no removal")
+
+	// A tablet offline since the shift: removed before it syncs.
+	off := r.guard("DU offline", a)
+	e.expect(r.place(r.admin, off, b), 200, "place")
+	start, end := now.Add(-30*time.Hour), now.Add(-22*time.Hour)
+	e.expect(r.shift(b, off, start, end), 201, "yesterday")
+	e.expect(r.place(r.admin, off), 200, "remove after the shift")
+	if r.onRoster(tb, off) {
+		t.Fatal("still on the roster")
+	}
+	selfie := uuid.NewString()
+	e.expect(e.upload(tb, off, "selfie", selfie, jpegWithGPS(t, 10)), 201, "queued selfie")
+	e.expect(e.do("POST", "/api/v1/attendance/clock-in", tb, off, map[string]any{
+		"clock_in_at": rfc(start), "selfie_object_key": service.ObjectKey(b, "selfie", selfie, "jpg")}), 201, "queued clock-in")
+	e.expect(e.do("POST", "/api/v1/attendance/clock-out", tb, off, map[string]any{"clock_out_at": rfc(end)}), 200, "queued clock-out")
+	e.expect(e.do("POST", "/api/v1/sos", tb, off, map[string]any{"fired_at": rfc(end)}), 201, "SOS")
+	e.expect(e.upload(tb, off, "incident", uuid.NewString(), jpegWithGPS(t, 11)), 403, "nothing else")
+	e.expect(e.do("GET", "/api/v1/device/status", tb, off, nil), 403, "no session")
+	stranger := r.guard("DU stranger", a)
+	e.expect(e.do("POST", "/api/v1/sos", tb, stranger, map[string]any{}), 403, "never placed there")
+	moved := r.guard("DU moved", a)
+	e.expect(r.save(r.admin, moved, c), 200, "move")
+	e.expect(e.do("POST", "/api/v1/sos", ta, moved, map[string]any{}), 201, "SOS at the old home")
+	e.expect(r.place(r.admin, off, b), 200, "place again")
+	if !r.onRoster(tb, off) {
+		t.Fatal("not back on the roster")
+	}
+
+	// A site someone was only placed at once has no records of its own.
+	d := r.site("DU unused", "Asia/Jakarta")
+	e.expect(r.place(r.admin, stranger, d), 200, "place by mistake")
+	e.expect(r.place(r.admin, stranger), 200, "undo")
+	if used, err := repository.SiteHasRecords(context.Background(), e.pool, d); err != nil || used {
+		t.Fatal("an ended placement counts as a record", used, err)
+	}
+}
+
+func TestGuardSavedWithSitesAtOnce(t *testing.T) {
+	e := newEnv(t)
+	r := roster{e, e.web(realm2, "at-admin", "admin")}
+	a := r.site("AT home", "Asia/Jakarta")
+	b := r.site("AT second", "Asia/Jakarta")
+
+	res := e.expect(r.do("POST", "/api/v1/guards", r.admin, "", map[string]any{
+		"name": "AT guard", "site_id": a, "site_ids": []string{b}}), 201, "create with a placement")
+	g := res.str("id")
+	if got := siteIDs(res.obj()); !slices.Equal(got, []string{a, b}) {
+		t.Fatalf("created with %v", got)
+	}
+	night := time.Now().UTC().Truncate(24 * time.Hour).Add(96 * time.Hour)
+	e.expect(r.shift(a, g, night, night.Add(8*time.Hour)), 201, "future shift at home")
+
+	// Moving the home and keeping the old one never drops its shifts.
+	res = e.expect(r.save(r.admin, g, b, a), 200, "swap")
+	if got := siteIDs(res.obj()); !slices.Equal(got, []string{b, a}) {
+		t.Fatalf("after the swap: %v", got)
+	}
+	if n := r.count(`SELECT count(*) FROM shifts WHERE guard_id = $1 AND site_id = $2`, g, a); n != 1 {
+		t.Fatalf("shifts at the old home: %d", n)
+	}
+	// Without site_ids the placements stay as they are.
+	res = e.expect(r.save(r.admin, g, b), 200, "rename")
+	if got := siteIDs(res.obj()); !slices.Equal(got, []string{b, a}) {
+		t.Fatalf("after a plain save: %v", got)
+	}
+	// A bad site_ids changes nothing at all.
+	e.expect(r.do("PUT", "/api/v1/guards/"+g, r.admin, "", map[string]any{
+		"name": "AT other", "site_id": b, "site_ids": []string{uuid.NewString()}}), 404, "unknown site")
+	if res := e.expect(r.do("GET", "/api/v1/guards/"+g, r.admin, "", nil), 200, "unchanged"); res.str("name") != "DU renamed" {
+		t.Fatalf("half saved: %s", res.raw)
+	}
+	adminB := r.limited("at-admin-b", "admin", b)
+	e.expect(r.do("POST", "/api/v1/guards", adminB, "", map[string]any{
+		"name": "AT poach", "site_id": b, "site_ids": []string{a}}), 404, "outside the caller's view")
 }
