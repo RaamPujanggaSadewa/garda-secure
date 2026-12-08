@@ -60,7 +60,7 @@ instant the previous one ends. Travel time between sites is not modelled.
   started at the removal fails for good (`no_shift`): the shift was removed.
 - Deactivating a guard refuses everything, **except** SOS and clock-out while they are on a shift
   (TAQ-66, D-110): a home-site admin cannot see shifts elsewhere, so a deactivation must not cut off
-  an emergency.
+  an emergency. Later scheduled shifts do not count, and templates stop generating.
 
 ## 4. Isolation: no client sees a guard's work elsewhere
 

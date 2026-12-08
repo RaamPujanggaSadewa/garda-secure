@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/securepatrol/backend/internal/config"
+	"github.com/securepatrol/backend/internal/service"
 )
 
 // rosterEntry is the guard's line on a tablet's roster, or nil.
@@ -161,5 +163,80 @@ func TestDeactivatedGuardOnShift(t *testing.T) {
 	refused(e.do("POST", "/api/v1/attendance/clock-out", atAway, idle, map[string]any{}), "clock-out without a shift")
 	if vendor.rosterEntry(atAway, idle) != nil {
 		t.Fatal("deactivated without a shift, still on the roster")
+	}
+}
+
+// TAQ-66 review: only the shift running or about to start when the guard is
+// deactivated counts without a clock-in. Later ones, one-off or from a
+// template, do not make a dismissed guard "on shift" again.
+func TestDeactivationEndsTheSchedule(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	r := roster{e, e.web(realm2, "de-admin", "admin")}
+	// No clock window, so that "later" can be seconds away.
+	exact := e.expect(r.do("POST", "/api/v1/sites", r.admin, "", map[string]any{
+		"name": "DE exact", "timezone": "Asia/Jakarta", "config_json": map[string]any{"clock_window_minutes": 0}}), 201, "site").str("id")
+	wide := r.site("DE wide", "Asia/Jakarta") // the default 15 minutes
+	atExact, atWide := r.tablet("de-tab-exact", exact), r.tablet("de-tab-wide", wide)
+	setStatus := func(g, site, name, status string) {
+		t.Helper()
+		e.expect(r.do("PUT", "/api/v1/guards/"+g, r.admin, "", map[string]any{"name": name, "site_id": site, "status": status}), 200, status)
+	}
+	sos := func(tab, g string, body map[string]any) resp { return e.do("POST", "/api/v1/sos", tab, g, body) }
+	now := time.Now().UTC().Truncate(time.Second)
+	today := now.Format("2006-01-02")
+	future := func(g string) int {
+		return r.count(`SELECT count(*) FROM shifts WHERE guard_id = $1 AND start_time > now()`, g)
+	}
+
+	soon := r.guard("DE soon", wide)
+	e.expect(r.shift(wide, soon, now.Add(10*time.Minute), now.Add(4*time.Hour)), 201, "starts in 10 minutes")
+	setStatus(soon, wide, "DE soon", "inactive")
+	e.expect(sos(atWide, soon, map[string]any{}), 201, "SOS for the shift about to start")
+
+	past := r.guard("DE past", wide)
+	e.expect(r.shift(wide, past, now.Add(-30*time.Hour), now.Add(-22*time.Hour)), 201, "yesterday, no clock-in")
+	setStatus(past, wide, "DE past", "inactive")
+	e.expect(sos(atWide, past, map[string]any{"fired_at": rfc(now.Add(-28 * time.Hour))}), 201, "queued SOS from before the deactivation")
+
+	later := r.guard("DE later", exact)
+	e.expect(r.template(exact, later, "08:00", "16:00", today, everyDay...), 201, "template")
+	if future(later) == 0 {
+		t.Fatal("no generated shifts to start with")
+	}
+	setStatus(later, exact, "DE later", "inactive")
+	time.Sleep(2100 * time.Millisecond)
+	start := time.Now().UTC().Truncate(time.Second)
+	// Replace whatever is running today with a shift that starts after the deactivation.
+	ownerExec(t, e.pool, `DELETE FROM shifts WHERE guard_id = '`+later+`' AND start_time < now() + interval '1 day'`)
+	e.expect(r.shift(exact, later, start, start.Add(time.Hour)), 201, "a shift after the deactivation")
+	refused := func(what string) {
+		t.Helper()
+		if res := e.expect(sos(atExact, later, map[string]any{}), 403, what); res.str("code") != "guard_not_allowed" {
+			t.Fatalf("%s: %s", what, res.raw)
+		}
+		if r.rosterEntry(atExact, later) != nil {
+			t.Fatalf("%s: on the roster", what)
+		}
+	}
+	refused("shift after the deactivation")
+	setStatus(later, exact, "DE later renamed", "inactive")
+	refused("after editing the deactivated guard")
+
+	// The generator makes nothing for a deactivated guard, and resumes on reactivation.
+	ownerExec(t, e.pool, `DELETE FROM shifts WHERE guard_id = '`+later+`' AND start_time > now()`)
+	if _, _, err := service.GenerateAllShifts(ctx, e.pool); err != nil {
+		t.Fatal(err)
+	}
+	if n := future(later); n != 0 {
+		t.Fatalf("%d shifts generated for a deactivated guard", n)
+	}
+	setStatus(later, exact, "DE later", "active")
+	e.expect(sos(atExact, later, map[string]any{}), 201, "active again")
+	if _, _, err := service.GenerateAllShifts(ctx, e.pool); err != nil {
+		t.Fatal(err)
+	}
+	if future(later) == 0 {
+		t.Fatal("no shifts after the reactivation")
 	}
 }

@@ -1146,7 +1146,7 @@ machine-specific settings belong in `.env`.
   1. Step 0.
   2. `docker compose stop api notification-worker`
   3. **Before** checking out the old tag (it does not contain them), copy the newer releases'
-     down scripts out: `cp ../backend/migrations/01[789]_*.down.sql ../backend/migrations/020_*.down.sql /tmp/` (those the old release lacks). Read each one first:
+     down scripts out: `cp ../backend/migrations/01[789]_*.down.sql ../backend/migrations/02[01]_*.down.sql /tmp/` (those the old release lacks). Read each one first:
      if it drops records you must keep (not just structure), do not run it — fix forward
      with a new release instead.
   4. Run them as the owner role, newest first, and set the version to the last migration the
@@ -1201,6 +1201,26 @@ machine-specific settings belong in `.env`.
 extra site's tablet and then flag their shifts there absent. Before the rollback, remove the
 placements in the web (that also removes those future shifts). Down script 020 drops only the
 placements; note them first if you will roll forward again: `SELECT * FROM guard_sites WHERE ended_at IS NULL;`
+
+**Rolling back across 021 (deactivation times).** Older releases refuse every SOS of a deactivated
+guard. Down script 021 drops only the deactivation times; run it before 020 down.
+
+**Deactivating a guard who is on shift.** One status covers all locations, so check the schedule of
+the other locations too, if you can see them.
+
+* SOS still goes out for a shift whose clock window had opened at the deactivation, and while the
+  guard is clocked in (24 hours at most). Their name stays on that tablet's lock screen without a
+  PIN, so anyone at the tablet can raise an SOS in their name; it is flagged unverified.
+* **An admin of that location must close the open attendance** (web, *Correct attendance*, with the
+  clock-out time). An online tablet signs the guard out within about a minute and gives no way back
+  in; only a clock-out made before that, or while offline, still arrives. Closing it removes the
+  name at the next roster sync.
+* If the clock-in was still waiting on the tablet at the deactivation, the server refuses it. SOS
+  then works only until the shift's end plus the clock window; an overstay is not covered.
+* A shift whose window opens after the deactivation does not count: no name on the lock screen and
+  the SOS is refused. Do not deactivate before a shift the guard will still work.
+* Reassign the guard's planned shifts. Templates generate none while they are inactive (they resume
+  within an hour of reactivation).
 
 **Step 0 — who would see more on older code.** Older releases ignore `client_org`, and a
 user without a `sites` attribute sees the whole realm. From `infra/`, with the new code
@@ -1513,7 +1533,7 @@ appending a false change: that appears as a new chain entry with its origin. The
 | `ops_backup_failed` / `ops_backup_stale` / `BackupStale` | `make logs` (worker) for the `pg_dump` error; MinIO disk space; `BACKUP_TIMEOUT` too short for the database size. |
 | Off-site backup alert | `docker compose logs backup-offsite`; is the disk mounted? `make offsite-backup`. |
 | Tablet "device_pending" | Approve it in *Settings → Devices*. |
-| Tablet "guard_not_allowed" | Guard inactive or assigned to another site. A deactivated guard who is on a shift can still send SOS and clock-out; they stay on that tablet's lock screen without a PIN until the shift ends. After a removal from the site, clock-ins, clock-outs and SOS still send; other queued records wait until the guard is placed there again (7 days at most). |
+| Tablet "guard_not_allowed" | Guard inactive or assigned to another site. A guard deactivated during a shift can still send SOS: see *Deactivating a guard who is on shift*. After a removal from the site, clock-ins, clock-outs and SOS still send; other queued records wait until the guard is placed there again (7 days at most). |
 | Tablet "pin_locked" | Five wrong PINs: wait 15 min, or set a new PIN for the guard in *Guards*. |
 | Many `guard_unverified` records | Tablets unlock offline or the guard token is rejected: check the tablet's connectivity; after changing `GUARD_TOKEN_SECRET` guards must unlock online once. |
 | Scans flagged `qr_invalid` | Sticker printed before *Regenerate QR codes* (or a copied/forged code); reprint the route's QR sheet. `qr_unsigned` = route still uses old plain codes. `qr_stale` = sticker older than `QR_WINDOW` (or printed before time windows existed, or a photo of one): reprint. |

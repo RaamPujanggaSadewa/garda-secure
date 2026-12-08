@@ -1344,12 +1344,20 @@ G(1), answered by the owner on 2026-12-08.
   (for example `VENDOR_REALM` empty) would have received them.
 - Unchanged: staff see IDs in the web and in CSV / XLSX exports; client users do not.
 
-### D-110 - A deactivation never cuts off SOS or clock-out during a shift (TAQ-66)
-- **Date:** 2026-12-08 · **Status:** Accepted. No migration. Supersedes "deactivating refuses everything" of the TAQ-30 design.
+### D-110 - A deactivation never cuts off the SOS of a running shift (TAQ-66)
+- **Date:** 2026-12-09 · **Status:** Accepted. Migration 021. Supersedes "deactivating refuses everything" of the TAQ-30 design.
 - A guard has one status for all sites, set by the home site's admin, who may not see a shift at another site or realm.
 - `POST /sos` and `/attendance/clock-out` accept a deactivated guard on a shift at the tablet's site, now or at the time
   the request was queued. Sign-in, clock-in, selfie and every other record stay refused, as does everything off shift.
-- On a shift: inside a shift's clock window without an earlier clock-out, or clocked in within the last 24 hours.
+- On a shift: inside a shift's clock window that had opened at the deactivation, without an earlier clock-out; or clocked
+  in within the last 24 hours. `guards.deactivated_at` (set by a trigger) holds that moment; guards already inactive at
+  the upgrade get their last change time. Templates generate nothing for an inactive guard; planned shifts are kept.
 - The roster keeps such a guard without a PIN hash, so existing tablet apps show their SOS button on the lock screen.
-- Limit: an SOS uploaded more than 7 days late loses its time (client limit), is judged at the upload time and is then
-  refused unless a shift is running; the tablet keeps it queued.
+- Limits, accepted rather than letting a deactivated guard write more:
+  - The tablet app offers clock-out only when signed in, and signs a deactivated guard out at the next online status
+    check, so an admin usually has to close the open record.
+  - A clock-in still queued at the deactivation is refused; the SOS then passes only until shift end plus clock window.
+  - A shift whose window opens after the deactivation does not count, even if the guard turns up and works it.
+  - An SOS uploaded more than 7 days late loses its time (client limit), is judged at the upload time and is then
+    refused unless a shift counts at that moment; the tablet keeps it queued.
+  - A device with its tablet credential can backdate `fired_at` into an old shift (flagged `late_sync`, unverified).

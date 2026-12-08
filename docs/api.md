@@ -231,10 +231,16 @@ unchanged. `GET /device/status` shows the tablet's own site as the guard's `site
 
 `POST /sos` and `/attendance/clock-out` still accept a deactivated guard from the tablet of a site
 where they are on a shift, either now or at the body's `fired_at` / `clock_out_at`. On a shift means:
-inside a shift's clock window and not clocked out before that time, or clocked in there within the
-24 hours before it and not clocked out before it. While that holds now, `GET /device/roster` keeps
-them listed with `pin_hash: null`, so the lock screen has their SOS button and no sign-in. Everything
-else, and both routes outside a shift, answer 403 `guard_not_allowed`.
+
+- inside a shift's clock window and not clocked out before that time, where the window had already
+  opened when the guard was deactivated (a running or past shift, or one about to start; later ones,
+  one-off or from a template, do not count), or
+- clocked in there within the 24 hours before that time and not clocked out before it.
+
+While that holds now, `GET /device/roster` keeps them listed with `pin_hash: null`, so the lock
+screen has their SOS button and no sign-in. Everything else, and both routes outside a shift, answer
+403 `guard_not_allowed`. Templates generate no shifts for a deactivated guard (`generated_shifts`
+is 0); shifts planned before stay.
 
 ## Devices — `admin`
 
