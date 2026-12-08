@@ -1097,7 +1097,7 @@ machine-specific settings belong in `.env`.
   1. Step 0.
   2. `docker compose stop api notification-worker`
   3. **Before** checking out the old tag (it does not contain them), copy the newer releases'
-     down scripts out: `cp ../backend/migrations/01[78]_*.down.sql /tmp/` (those the old release lacks). Read each one first:
+     down scripts out: `cp ../backend/migrations/01[789]_*.down.sql /tmp/` (those the old release lacks). Read each one first:
      if it drops records you must keep (not just structure), do not run it — fix forward
      with a new release instead.
   4. Run them as the owner role, newest first, and set the version to the last migration the
@@ -1110,6 +1110,15 @@ machine-specific settings belong in `.env`.
      ```
      Only the grouping of sites under client companies and the scorecard targets are lost.
   5. Deploy the old tag.
+
+* **Overlapping shifts from before migration 019** stay until someone edits them. List them:
+  ```sql
+  SELECT a.guard_id, a.id, a.site_id, a.start_time, b.id AS other, b.site_id AS other_site, b.start_time AS other_start
+  FROM shifts a JOIN shifts b ON b.guard_id = a.guard_id AND b.id > a.id
+    AND b.start_time < a.end_time AND a.start_time < b.end_time
+  WHERE a.end_time > now();
+  ```
+  Down script 019 only drops the rule (version 18); it loses nothing.
 
   The dump restore (§5) stays what it is for: lost or damaged data, with the loss accepted.
 

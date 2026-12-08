@@ -35,7 +35,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | 016 | role_append_only (TAQ-57) | `mokhataq/taq-57` | pushed |
 | 017 | client_orgs (TAQ-25 design PR 2) | `mokhataq/taq-25-clients` | pushed |
 | 018 | sla_targets (TAQ-28) | `mikbalt/taq-28-scorecard` | pushed |
-| 019 | shift_no_overlap (TAQ-30) | `mikbalt/taq-30-rostering` | reserved |
+| 019 | shift_no_overlap (TAQ-30) | `mikbalt/taq-30-rostering` | pushed |
 | 020 | guard_sites (TAQ-30) | `mikbalt/taq-30-rostering` | reserved |
 | 021 | *(next free)* | | |
 
@@ -60,7 +60,7 @@ Audit 2026-11-21 (`muhamhad-pc1/claude-verify`; read-only audit by three agents,
 - [ ] **backend test, low** `TestProofPackPrintedCommandRuns` fails on a machine with `pdftotext` (also on a clean `init`, 2026-12-08): it reads page 3, but the pack had 4 pages.
 - [ ] **infra, high** `infra/backup-offsite/offsite.sh:62-70`: `ensure_repo` runs `restic init` whenever the repo is unreadable. With the off-site disk not mounted it silently creates a new repo on the system disk and reports success. Fix: never init during `backup`; fail when `/repo` is not a mountpoint or has no marker. Needs Docker + restic to test.
 - [ ] **mobile, low** follow-up of D-065: the tablet says "SOS acknowledged" for an unverified response too, and sends no event time with the acknowledgement. Show "noted, confirm on the web" when the reply has no `acknowledged_at`.
-- [ ] **backend, medium** `handler/admin.go:322-344`, `repository/attendance.go:220`, `service/shifts.go:148-178`: moving a guard to another site (or deactivating one) leaves the old site's templates and future shifts; they are flagged absent and alert every day, and count as absent in the monthly recap. Fix in the `updateGuard` transaction: deactivate the guard's templates at the old site, delete future shifts without attendance.
+- [ ] **backend, low** deactivating a guard leaves their templates and future shifts (moving one is fixed, D-101).
 - [ ] **infra, medium** `infra/docker-compose.app.yml:236`, `.env.example:129`: default `ADMIN_ALLOW_CIDRS` contains `172.16.0.0/12`, which includes the stack's own bridge gateway; traffic relayed by docker-proxy (IPv6 on an IPv4-only bridge) passes the Keycloak admin allow-list. Fix: `deny <SP_DOCKER_SUBNET>` before the allows, or publish on `0.0.0.0:443` only.
 - [ ] **backend, low** `handler/shifts.go:255-258`: `updateShift` checks for attendance outside the transaction and treats a DB error as "none". Fix: `AND NOT EXISTS (...)` in the `UPDATE`, 0 rows -> 409.
 - [ ] **backend, low** `handler/app.go:96,100`: `POST /sos` passes the per-IP auth-failure limiter and the write limiter before its own exemption; a site behind one NAT IP can get SOS delayed by 429.

@@ -214,6 +214,7 @@ export const id: Dict = {
   'sch.validUntil': 'Berlaku sampai',
   'sch.openEnded': 'tanpa batas',
   'sch.generated': '{n} shift dibuat.',
+  'sch.skipped': '{n} hari dilewati: Satpam memiliki shift lain.',
   'sch.templateDeleted': 'Templat dihapus; shift mendatang tanpa kehadiran ikut dihapus.',
   'sch.confirmDeleteTemplate': 'Hapus templat ini? Shift mendatang tanpa kehadiran akan dihapus.',
   'sch.noTemplates': 'Belum ada templat berulang untuk lokasi ini.',

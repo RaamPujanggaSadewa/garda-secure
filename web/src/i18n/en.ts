@@ -223,6 +223,7 @@ export const en = {
   'sch.validUntil': 'Valid until',
   'sch.openEnded': 'open-ended',
   'sch.generated': '{n} shifts generated.',
+  'sch.skipped': '{n} days skipped: the guard has another shift then.',
   'sch.templateDeleted': 'Template deleted; future shifts without attendance were removed.',
   'sch.confirmDeleteTemplate': 'Delete this template? Future shifts without attendance are removed.',
   'sch.noTemplates': 'No recurring templates for this site.',

@@ -352,7 +352,17 @@ func (h *Handler) updateGuard(c *fiber.Ctx) error {
 	oldSite := g.SiteID
 	g.Name, g.EmployeeID, g.SiteID, g.Role, g.Status, g.KeycloakUserID =
 		b.Name, b.EmployeeID, b.SiteID, b.Role, b.Status, b.KeycloakUserID
-	out, err := repository.UpdateGuard(c.Context(), h.DB, *g)
+	var out *model.Guard
+	err = pgx.BeginFunc(c.Context(), h.DB, func(tx pgx.Tx) error {
+		var err error
+		if out, err = repository.UpdateGuard(c.Context(), tx, *g); err != nil {
+			return err
+		}
+		if oldSite != nil && *oldSite != *out.SiteID {
+			return repository.CloseRoster(c.Context(), tx, out.ID, *out.SiteID, service.Now())
+		}
+		return nil
+	})
 	if err != nil {
 		return h.fail(c, err)
 	}

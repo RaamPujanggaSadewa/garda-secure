@@ -1,0 +1,83 @@
+# TAQ-30 design: a guard on several sites
+
+Goal: a guard can be scheduled at several sites; shifts never overlap; reports split hours per site.
+Assumes choice G(1) of [design-taq-25-multi-client.md](design-taq-25-multi-client.md): guards belong
+to the vendor, staff may place one at several clients' sites, recaps stay per site. No vendor-wide
+payroll recap (TAQ-33).
+
+## 1. Data model
+
+- `guards.site_id` keeps its place and becomes the **home site**: it owns the guard (name, role,
+  status, PIN, employee ID).
+- Migration 020 adds `guard_sites(guard_id, site_id, created_at)`, primary key on both IDs: the
+  **extra** sites. A guard may work at `home ∪ guard_sites`.
+- `shifts`, `shift_templates` and `attendance_records` already carry their own `site_id`. No column
+  and no row of attendance changes.
+
+Only extra sites are stored, so existing guards need no backfill and older code simply ignores the
+table.
+
+## 2. No overlapping shifts (migration 019)
+
+Two shifts of one guard overlap when `a.start < b.end AND b.start < a.end`, over **all** sites. Times
+are `timestamptz`, so time zones and night shifts need no special case, and a shift may start at the
+instant the previous one ends. Travel time between sites is not modelled.
+
+- A trigger on `shifts` enforces it for every writer. It takes a per-guard transaction lock first, so
+  two parallel requests cannot both pass. An exclusion constraint was not used: it cannot be added
+  while old data already overlaps.
+- Existing overlaps stay as they are (runbook query to list them). Editing such a shift must resolve it.
+- API: a one-off shift answers `409 shift_overlap`. A template that collides with another active
+  template of the guard answers the same. A template occurrence that collides with a one-off shift is
+  skipped and counted in `skipped_shifts`: the one-off is the deliberate exception.
+- Moving a guard now deactivates their templates and removes their future shifts without attendance
+  at the site they leave. Migration 019 does the same once for leftovers of earlier moves, which would
+  otherwise block the new roster.
+
+## 3. Tablets, PIN, offline, old app versions
+
+- The tablet of site S accepts an active guard whose home is S or who is placed at S: roster,
+  guard session, `X-Guard-ID`. A guard has **one PIN** for all sites; the server lockout is per guard.
+- The wire format does not change and the roster still carries no site of the guard. **Old tablet apps
+  work unchanged**; there is no mobile change.
+- Offline: a new placement appears after the next roster sync. A removed one stays usable on an
+  offline tablet until it syncs or its roster is too old. What it queued is then refused
+  (`guard_not_allowed`) and stays in the tablet's outbox; placing the guard again and retrying sends
+  it. An SOS keeps retrying. This is what moving or deactivating a guard already does.
+
+## 4. Isolation: no client sees a guard's work elsewhere
+
+- Records, reports, exports, proof packs and notifications are already filtered by the record's
+  `site_id`. A per-guard figure is always computed inside one site.
+- Guard records: **visible** to staff who see any of the guard's sites; **changed** (fields, PIN,
+  placements) only by an admin who sees the home site. A caller gets `site_ids` limited to their
+  `Scope`, and `site_id` and the PIN lock only when the home site is in it. A tablet gets its own
+  site as the guard's `site_id`.
+- Placements need both sites in the caller's `Scope`, so they stay within one realm. Placing across
+  realms waits for TAQ-25 PR 4. Replacing the set never touches sites the caller cannot see.
+- `409 shift_overlap` says only that the guard is busy, never where or when. Only admins can trigger it.
+- Client users in the vendor realm are `client-readonly` and cannot call `/guards`. They see the name
+  and employee ID of a guard on their own site's records, as today.
+
+## 5. Evidence
+
+Nothing hashed or signed is touched: no record row, site ID or `chain_record_hash` input changes.
+Chains, signed heads, bundles and proof packs verify as before; a migration test proves it.
+
+## 6. Reports
+
+Recap, daily, KPI, scorecard and exports are per site and count only that site's shifts, so a guard's
+hours are split by site by construction (tested). A guard who works two sites on one day counts one
+guard-day at **each**; TAQ-33 must not add them up as two paid days.
+
+## 7. Rollback
+
+Down scripts drop the trigger and `guard_sites`. Older code ignores placements: it refuses a placed
+guard at the extra site's tablet and then flags their shifts there absent, so delete those future
+shifts first (runbook §7).
+
+## 8. Build order
+
+1. This design, migration 019, the overlap rule and the move clean-up.
+2. Migration 020, placements, tablet acceptance, isolation tests.
+3. Web: placements in the guard form, demo mode, texts.

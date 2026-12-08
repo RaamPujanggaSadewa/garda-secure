@@ -47,6 +47,13 @@ func IsCheckViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23514"
 }
 
+// IsShiftOverlap reports whether err is the rule that a guard never has two
+// shifts at the same time (migration 019).
+func IsShiftOverlap(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.ConstraintName == "shifts_no_overlap"
+}
+
 // IsInvalidInput reports whether err is a Postgres invalid-text-representation
 // error, e.g. a malformed UUID in a path parameter.
 func IsInvalidInput(err error) bool {

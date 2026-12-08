@@ -132,6 +132,8 @@ export interface ShiftTemplateInput {
 export interface ShiftTemplateResult {
   template: ShiftTemplate
   generated_shifts: number
+  /** Days left out because the guard has another shift then. */
+  skipped_shifts: number
 }
 
 export interface Shift {

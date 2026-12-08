@@ -1210,3 +1210,18 @@ The review queue (`/attendance?tab=review`, `reviewAttendance`) is admin/supervi
   recipient of a site must not receive another site's figures.
 - Aggregates only, no guard names or employee IDs (design choice B is open).
 - The Indonesian monthly recap now says "Satpam" instead of "Petugas".
+
+### D-101 - A guard never has two shifts at once (TAQ-30)
+
+Design: [docs/design-taq-30-rostering.md](docs/design-taq-30-rostering.md).
+
+- `[start, end)` of one guard never overlaps, over all sites, compared as instants. Travel time
+  between sites is not modelled.
+- Enforced by a trigger on `shifts` (migration 019) under a per-guard transaction lock, not by an
+  exclusion constraint, which could not be added to data that already overlaps. Old overlaps stay
+  until edited.
+- API: `409 shift_overlap`, which never says where the other shift is. Two active templates of a
+  guard may not collide. A template day that falls on a one-off shift is skipped and counted
+  (`skipped_shifts`): the one-off is the deliberate exception.
+- Moving a guard deactivates their templates and removes their future shifts without attendance at
+  the site they leave; migration 019 does that once for earlier moves.

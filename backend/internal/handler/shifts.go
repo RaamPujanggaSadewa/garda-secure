@@ -74,7 +74,7 @@ func (h *Handler) createTemplate(c *fiber.Ctx) error {
 	}
 
 	var out *model.ShiftTemplate
-	var generated int
+	var generated, skipped int
 	err = pgx.BeginFunc(c.Context(), h.DB, func(tx pgx.Tx) error {
 		if err := siteClientOpen(c.Context(), tx, site.ID); err != nil {
 			return err
@@ -83,14 +83,17 @@ func (h *Handler) createTemplate(c *fiber.Ctx) error {
 		if out, err = repository.CreateShiftTemplate(c.Context(), tx, t); err != nil {
 			return err
 		}
-		generated, err = service.GenerateTemplateShifts(c.Context(), tx, *out, site.Location())
+		if err := service.CheckTemplateClash(c.Context(), tx, *out, site.Location()); err != nil {
+			return err
+		}
+		generated, skipped, err = service.GenerateTemplateShifts(c.Context(), tx, *out, site.Location())
 		return err
 	})
 	if err != nil {
 		return h.fail(c, err)
 	}
 	markSync(c, &site.ID) // tablets cache the guards' shifts
-	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"template": out, "generated_shifts": generated})
+	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"template": out, "generated_shifts": generated, "skipped_shifts": skipped})
 }
 
 func (h *Handler) templateFor(c *fiber.Ctx) (*model.ShiftTemplate, *model.Site, error) {
@@ -128,7 +131,7 @@ func (h *Handler) updateTemplate(c *fiber.Ctx) error {
 	}
 
 	var out *model.ShiftTemplate
-	var generated int
+	var generated, skipped int
 	err = pgx.BeginFunc(c.Context(), h.DB, func(tx pgx.Tx) error {
 		if t.Active { // an active template generates shifts; disabling one is always allowed
 			if err := siteClientOpen(c.Context(), tx, site.ID); err != nil {
@@ -139,14 +142,14 @@ func (h *Handler) updateTemplate(c *fiber.Ctx) error {
 		if out, err = repository.UpdateShiftTemplate(c.Context(), tx, *t); err != nil {
 			return err
 		}
-		generated, err = service.RegenerateTemplateShifts(c.Context(), tx, *out, site.Location())
+		generated, skipped, err = service.RegenerateTemplateShifts(c.Context(), tx, *out, site.Location())
 		return err
 	})
 	if err != nil {
 		return h.fail(c, err)
 	}
 	markSync(c, &site.ID)
-	return c.JSON(fiber.Map{"template": out, "generated_shifts": generated})
+	return c.JSON(fiber.Map{"template": out, "generated_shifts": generated, "skipped_shifts": skipped})
 }
 
 func (h *Handler) deleteTemplate(c *fiber.Ctx) error {
@@ -190,6 +193,14 @@ func validateShiftTimes(start, end time.Time) error {
 	return nil
 }
 
+// overlapError names the database's refusal of a second shift at one time.
+func overlapError(err error) error {
+	if repository.IsShiftOverlap(err) {
+		return service.ShiftOverlap()
+	}
+	return err
+}
+
 // GET /shifts?site_id=&from=YYYY-MM-DD&to=YYYY-MM-DD&guard_id=
 func (h *Handler) listShifts(c *fiber.Ctx) error {
 	site, err := h.siteFor(c, c.Query("site_id"))
@@ -229,7 +240,7 @@ func (h *Handler) createShift(c *fiber.Ctx) error {
 		}
 		var err error
 		s, err = repository.CreateShift(c.Context(), tx, b.GuardID, site.ID, b.StartTime.UTC(), b.EndTime.UTC())
-		return err
+		return overlapError(err)
 	})
 	if err != nil {
 		return h.fail(c, err)
@@ -278,7 +289,7 @@ func (h *Handler) updateShift(c *fiber.Ctx) error {
 		}
 		var err error
 		out, err = repository.UpdateShift(c.Context(), tx, s.ID, b.GuardID, b.StartTime.UTC(), b.EndTime.UTC())
-		return err
+		return overlapError(err)
 	})
 	if err != nil {
 		return h.fail(c, err)

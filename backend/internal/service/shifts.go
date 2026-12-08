@@ -107,38 +107,118 @@ func Occurrences(t model.ShiftTemplate, loc *time.Location, fromDate, toDate tim
 
 // GenerateTemplateShifts inserts the template's future shifts up to the
 // horizon. Occurrences that already started are skipped so a new template
-// never creates shifts that would be flagged absent immediately.
-func GenerateTemplateShifts(ctx context.Context, db repository.DBTX, t model.ShiftTemplate, loc *time.Location) (int, error) {
+// never creates shifts that would be flagged absent immediately, and so are
+// occurrences while the guard has another shift: skipped counts those.
+func GenerateTemplateShifts(ctx context.Context, db repository.DBTX, t model.ShiftTemplate, loc *time.Location) (added, skipped int, err error) {
 	if !t.Active {
-		return 0, nil
+		return 0, 0, nil
 	}
 	now := Now()
 	today := now.In(loc)
 	occ, err := Occurrences(t, loc, today, today.AddDate(0, 0, GenerationHorizonDays))
 	if err != nil {
-		return 0, fmt.Errorf("expand template %s: %w", t.ID, err)
+		return 0, 0, fmt.Errorf("expand template %s: %w", t.ID, err)
 	}
-	added := 0
 	for _, o := range occ {
 		if !o.Start.After(now) {
 			continue
 		}
 		ok, err := repository.InsertGeneratedShift(ctx, db, t.ID, t.GuardID, t.SiteID, o.Start, o.End)
 		if err != nil {
-			return added, err
+			return added, skipped, err
 		}
 		if ok {
 			added++
+			continue
+		}
+		busy, err := repository.BusyWithoutTemplate(ctx, db, t.GuardID, t.ID, o.Start, o.End)
+		if err != nil {
+			return added, skipped, err
+		}
+		if busy {
+			skipped++
 		}
 	}
-	return added, nil
+	return added, skipped, nil
+}
+
+// TemplatesOverlap reports whether two templates of one guard would ever put
+// them in two places at once. The weekly pattern repeats, so the horizon from
+// the later start of the two shows every collision (sites without DST).
+func TemplatesOverlap(a model.ShiftTemplate, aLoc *time.Location, b model.ShiftTemplate, bLoc *time.Location, now time.Time) (bool, error) {
+	from := now
+	for _, d := range []string{a.ValidFrom, b.ValidFrom} {
+		v, err := time.Parse("2006-01-02", d)
+		if err != nil {
+			return false, err
+		}
+		if v.After(from) {
+			from = v
+		}
+	}
+	// A day either side: the two sites may be on different dates.
+	first, last := from.AddDate(0, 0, -1), from.AddDate(0, 0, GenerationHorizonDays)
+	as, err := Occurrences(a, aLoc, first, last)
+	if err != nil {
+		return false, err
+	}
+	bs, err := Occurrences(b, bLoc, first, last)
+	if err != nil {
+		return false, err
+	}
+	for _, x := range as {
+		for _, y := range bs {
+			if x.Start.Before(y.End) && y.Start.Before(x.End) && x.End.After(now) && y.End.After(now) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// CheckTemplateClash refuses an active template that collides with another
+// active template of the same guard. Call it in the transaction that writes t.
+func CheckTemplateClash(ctx context.Context, db repository.DBTX, t model.ShiftTemplate, loc *time.Location) error {
+	if !t.Active {
+		return nil
+	}
+	others, err := repository.ListGuardTemplates(ctx, db, t.GuardID)
+	if err != nil {
+		return err
+	}
+	for _, o := range others {
+		if o.ID == t.ID {
+			continue
+		}
+		site, err := repository.GetSite(ctx, db, o.SiteID)
+		if err != nil {
+			return err
+		}
+		clash, err := TemplatesOverlap(t, loc, o, site.Location(), Now())
+		if err != nil {
+			return err
+		}
+		if clash {
+			return ShiftOverlap()
+		}
+	}
+	return nil
+}
+
+// ShiftOverlap is the refusal of a second shift at the same time. It never
+// says where the other one is: that site may be outside the caller's view.
+func ShiftOverlap() *Error {
+	return Conflict("shift_overlap", "the guard already has a shift at that time")
 }
 
 // RegenerateTemplateShifts replaces a template's future shifts (those without
 // attendance) after the template was edited.
-func RegenerateTemplateShifts(ctx context.Context, db repository.DBTX, t model.ShiftTemplate, loc *time.Location) (int, error) {
+func RegenerateTemplateShifts(ctx context.Context, db repository.DBTX, t model.ShiftTemplate, loc *time.Location) (added, skipped int, err error) {
 	if _, err := repository.DeleteFutureTemplateShifts(ctx, db, t.ID, Now()); err != nil {
-		return 0, err
+		return 0, 0, err
+	}
+	if err := CheckTemplateClash(ctx, db, t, loc); err != nil {
+		return 0, 0, err
 	}
 	return GenerateTemplateShifts(ctx, db, t, loc)
 }
@@ -164,7 +244,7 @@ func GenerateAllShifts(ctx context.Context, db repository.DBTX) (int, error) {
 			loc = site.Location()
 			sites[t.SiteID] = loc
 		}
-		n, err := GenerateTemplateShifts(ctx, db, t, loc)
+		n, _, err := GenerateTemplateShifts(ctx, db, t, loc)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("template %s: %w", t.ID, err))
 			continue

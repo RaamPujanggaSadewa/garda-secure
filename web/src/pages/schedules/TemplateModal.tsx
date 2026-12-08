@@ -79,7 +79,8 @@ export function TemplateModal({ site, template, onClose }: Props) {
       return res.data
     },
     onSuccess: (res) => {
-      toast.success(`${t('common.saved')} ${t('sch.generated', { n: res.generated_shifts })}`)
+      const skipped = res.skipped_shifts ? ` ${t('sch.skipped', { n: res.skipped_shifts })}` : ''
+      toast.success(`${t('common.saved')} ${t('sch.generated', { n: res.generated_shifts })}${skipped}`)
       qc.invalidateQueries({ queryKey: ['shift-templates', site.id] })
       qc.invalidateQueries({ queryKey: ['shifts', site.id] })
       qc.invalidateQueries({ queryKey: ['attendance-daily', site.id] })
