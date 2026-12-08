@@ -19,3 +19,8 @@ services:
       - --collector.cpu
       - --collector.meminfo
       - --collector.loadavg
+
+  # Docker Desktop shares host paths without mount propagation.
+  backup-offsite:
+    volumes:
+      - ${OFFSITE_BACKUP_REPO:-/mnt/securepatrol-offsite}:/repo

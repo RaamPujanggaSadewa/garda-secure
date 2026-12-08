@@ -2,7 +2,9 @@
 # Dump the app and Keycloak databases to infra/backups/<label>/ (INF-M4).
 # Used before every deploy (migrations cannot be undone otherwise) and by
 # `make backup-db`. Runs pg_dump inside the postgres container over the local
-# socket — no password on any command line. Keeps the newest 10 sets.
+# socket — no password on any command line. Keeps the newest 10 sets; sets of
+# install.sh re-runs (label install-rerun) are neither counted nor removed, so
+# retrying an install cannot push out a pre-deploy dump (delete them by hand).
 #   scripts/backup-db.sh [label]
 set -eu
 . "$(dirname -- "$0")/lib.sh"
@@ -29,7 +31,8 @@ done
 echo "$dest"
 
 # Retention: newest 10 dump sets.
-# shellcheck disable=SC2012
-ls -1d "$root"/*/ 2>/dev/null | sort -r | tail -n +11 | while IFS= read -r old; do
+[ "$label" != install-rerun ] || exit 0
+# shellcheck disable=SC2010,SC2012 # the names are our own: timestamp and checked label
+ls -1d "$root"/*/ 2>/dev/null | grep -v -- '-install-rerun/$' | sort -r | tail -n +11 | while IFS= read -r old; do
   rm -rf "$old"
 done
