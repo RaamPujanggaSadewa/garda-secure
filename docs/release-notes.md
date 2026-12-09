@@ -3,6 +3,21 @@
 What an operator or a user must know before a release is deployed. Newest first;
 the CD workflow does not read this file.
 
+## Next release: SOS during a shift survives a deactivation (TAQ-66, migration 021)
+
+- Deactivating a guard no longer cuts off their SOS for shifts that **start no later than 24 hours
+  after the deactivation** (running, back-to-back, later the same day, also at another location), or
+  while they are clocked in. During such a shift they stay on that site's tablet lock screen,
+  without a PIN; sign-in and all other records are refused as before. No tablet update is needed.
+- **Not covered:** shifts starting later than that, and a tablet that has been offline since before
+  the shift's clock window opened (it may have no name to press).
+- **If they were clocked in, close their attendance by hand once they have left the post**
+  (*Correct attendance*, with a clock-out time). Closing it earlier can remove their SOS. An online
+  tablet signs them out within about a minute, so they usually cannot clock out themselves.
+- Templates stop generating shifts for a deactivated guard. Editing or deleting such a template
+  keeps the shifts inside the 24 hours and removes the later ones. Shifts in the schedule are not
+  flagged absent: give the post to someone else.
+
 ## Next release: client companies and client logins (TAQ-25)
 
 - **With `VENDOR_REALM` set, vendor staff see every client from the moment of the deploy.**

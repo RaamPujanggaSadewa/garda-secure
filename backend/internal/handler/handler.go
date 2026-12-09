@@ -155,7 +155,7 @@ func (h *Handler) Register(api fiber.Router) {
 	att.Get("/:id/history", web(rolesStaff...), h.attendanceHistory)
 	att.Get("/:id/chain", web(rolesStaff...), h.attendanceChain)
 	att.Post("/clock-in", append(duty, h.clockIn)...)
-	att.Post("/clock-out", append(duty, h.clockOut)...)
+	att.Post("/clock-out", middleware.RequireClockOutGuard(h.DB, h.guardTokens), h.clockOut)
 
 	pat := api.Group("/patrol")
 	pat.Get("/routes", web(rolesOpsCli...), h.listRoutes)

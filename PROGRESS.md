@@ -9,6 +9,7 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 
 | Task | Agent | Since | Notes |
 |---|---|---|---|
+| TAQ-66: SOS refused for a guard deactivated while on shift | `mikbalt/taq-66-sos` | 2026-12-08 | PR #127 for review (D-110, migration 021); not yet tried on a real tablet. Merge before #128, which moves its migration to 022 |
 | TAQ-38: managed-hosting decision options (docs only) | `mikbalt/taq-38-hosting` | 2026-12-08 | PR for review: [design-taq-38-hosting.md](docs/design-taq-38-hosting.md); owner choices open, no DECISIONS entry; no migration |
 | TAQ-30: cross-site guard rostering (D-102, D-103; migrations 019, 020) | `mikbalt/taq-30-rostering` | 2026-12-08 | PRs #113, #115, #116 ready for review (review findings fixed; G(1) answered by the owner 2026-12-08). Open: employee IDs are unique only in the home site's realm, so a vendor's cross-realm placement can meet a duplicate; TAQ-33 must not pay two guard-days for two sites on one day; no travel-time gap between sites; offline records of a removed placement other than clock-in, clock-out and SOS stay parked on the tablet |
 | TAQ-25: design PR 4 (vendor staff across realms) and PR 5 (client logins) | `mikbalt/taq-25-logins` | 2026-12-08 | Owner choices answered 2026-12-08 (C2, B2, I2, H2, rest as recommended); PR 4 (#117, D-104, merged) and PR 5 (#119, D-108, D-109: no employee IDs in any monthly recap) ready for review, no migrations; PR 6 and 7 not started. Follow-ups for PR 6: client screens and `client_org` in the web user form, tablet dialog offers other realms' sites |
@@ -40,7 +41,8 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | 018 | sla_targets (TAQ-28) | `mikbalt/taq-28-scorecard` | pushed |
 | 019 | shift_no_overlap (TAQ-30) | `mikbalt/taq-30-rostering` | pushed |
 | 020 | guard_sites (TAQ-30) | `mikbalt/taq-30-rostering` | pushed |
-| 021 | *(next free)* | | |
+| 021 | guard_deactivated_at (TAQ-66) | `mikbalt/taq-66-sos` | PR #127 |
+| 022 | *(next free)* | | |
 
 ## Milestones (PRD §11)
 

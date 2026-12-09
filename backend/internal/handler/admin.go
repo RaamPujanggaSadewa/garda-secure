@@ -572,7 +572,8 @@ func (h *Handler) deviceRoster(c *fiber.Ctx) error {
 	if err != nil {
 		return h.fail(c, err)
 	}
-	roster, err := repository.ListRoster(c.Context(), h.DB, site.ID)
+	roster, err := repository.ListRoster(c.Context(), h.DB, site.ID, time.Now(),
+		time.Duration(site.Config().ClockWindowMinutes)*time.Minute)
 	if err != nil {
 		return h.fail(c, err)
 	}

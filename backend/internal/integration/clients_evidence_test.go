@@ -212,3 +212,40 @@ func TestRosteringMigrationKeepsEvidenceVerifiable(t *testing.T) {
 	}
 	check("up again")
 }
+
+// Migration 021 (TAQ-66): guards already inactive count as deactivated at
+// their last change, the time follows the status from then on, and the down
+// script leaves the evidence as it was.
+func TestDeactivationTimeMigration(t *testing.T) {
+	m, pool, site, check := evidenceAt(t, "deactivation_mig", 20)
+	ctx := context.Background()
+	ownerExec(t, pool, `INSERT INTO guards (name, role, site_id, status, updated_at)
+		VALUES ('gone', 'guard', '`+site+`', 'inactive', '2026-01-02T03:04:05Z')`)
+	if err := m.Migrate(21); err != nil {
+		t.Fatal(err)
+	}
+	check("after 021")
+	is := func(want, what string) {
+		t.Helper()
+		var ok bool
+		if err := pool.QueryRow(ctx, `SELECT `+want+` FROM guards WHERE name = 'gone'`).Scan(&ok); err != nil || !ok {
+			t.Fatalf("%s: %v %v", what, ok, err)
+		}
+	}
+	is(`deactivated_at = '2026-01-02T03:04:05Z'`, "backfill")
+	ownerExec(t, pool, `UPDATE guards SET status = 'active' WHERE name = 'gone'`)
+	is(`deactivated_at IS NULL`, "reactivated")
+	ownerExec(t, pool, `UPDATE guards SET status = 'inactive' WHERE name = 'gone'`)
+	is(`deactivated_at > now() - interval '1 minute'`, "deactivated")
+	ownerExec(t, pool, `UPDATE guards SET deactivated_at = '2026-01-02T03:04:05Z' WHERE name = 'gone'`,
+		`UPDATE guards SET status = 'inactive', name = 'gone' WHERE name = 'gone'`)
+	is(`deactivated_at = '2026-01-02T03:04:05Z'`, "saved again while inactive")
+	if err := m.Migrate(20); err != nil {
+		t.Fatal(err)
+	}
+	check("after the down script")
+	if err := m.Migrate(21); err != nil {
+		t.Fatal(err)
+	}
+	check("up again")
+}

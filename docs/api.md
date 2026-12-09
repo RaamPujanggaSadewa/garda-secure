@@ -131,7 +131,7 @@ tablets, the export log or the audit log, vendor staff are not limited to their 
 |---|---|---|
 | POST | `/device/register` | `{name}` → device (`status: pending`) until an admin approves |
 | GET | `/device/me` | `{device, site?, config?}` — config = site settings incl. `idle_lock_minutes` |
-| GET | `/device/roster` | active device: `{site_id, guards:[{id,name,employee_id,role,pin_hash}], generated_at}` — bcrypt PIN hashes for offline unlock |
+| GET | `/device/roster` | active device: `{site_id, guards:[{id,name,employee_id,role,pin_hash}], generated_at}` — bcrypt PIN hashes for offline unlock; `pin_hash` is `null` for a guard without a PIN and for a deactivated guard on a shift (TAQ-66) |
 | GET | `/device/routes` | active routes of the site (offline cache): `[{id, site_id, name, active, created_at, checkpoints:[{id, name, qr_code, qr_signed, sla_minutes?, order_index, lat?, lng?}]}]` — signed checkpoints have `qr_code: null, qr_signed: true` (the tablet never learns valid payloads; it sends what it scans as `qr_payload`); legacy checkpoints `qr_code: "<text>", qr_signed: false` |
 | GET | `/device/shifts` | field: acting guard's shifts −1 day … +7 days |
 | GET | `/device/status` | field: `{server_time, config, guard, guard_verified (valid X-Guard-Token now), shift? (running or next), shift_attendance?, open_attendance?, session? (progress of the guard's running patrol; signed checkpoints have qr_code ""), patrols_due}` — call after unlock/restart. `patrols_due`: up to 5 scheduled patrols of the site not started yet, due within the next 24 h or overdue (up to 12 h): `[{route_id, route_name, due_at, grace_until, status: pending\|missed}]`, earliest first |
@@ -227,6 +227,24 @@ client timestamps. A clock-in for a shift that had not started at the removal an
 Tablets of every one of the guard's sites accept them with the same PIN; the roster format is
 unchanged. `GET /device/status` shows the tablet's own site as the guard's `site_id`.
 
+### A deactivated guard who is on a shift (TAQ-66)
+
+`POST /sos` and `/attendance/clock-out` still accept a deactivated guard from the tablet of a site
+where they are on a shift, either now or at the body's `fired_at` / `clock_out_at`. On a shift means:
+
+- inside a shift's clock window and not clocked out before that time, where the shift starts no
+  later than 24 hours after the guard was deactivated, or
+- clocked in there within the 24 hours before that time and not clocked out before it.
+
+While that holds now, `GET /device/roster` keeps them listed with `pin_hash: null`, so the lock
+screen has their SOS button and no sign-in. Everything else, and both routes outside a shift, answer
+403 `guard_not_allowed`.
+
+Templates generate no shifts for a deactivated guard (`generated_shifts` is 0). Editing or deleting
+such a template keeps the guard's shifts that start no later than 24 hours after the deactivation
+(they become one-off shifts) and removes the later ones, which are not generated again until the
+guard is reactivated. Shifts not touched by an edit stay in the schedule.
+
 ## Devices — `admin`
 
 | Method | Path | Body |
@@ -241,8 +259,8 @@ unchanged. `GET /device/status` shows the tablet's own site as the guard's `site
 |---|---|---|
 | GET | `/shift-templates?site_id=` | |
 | POST | `/shift-templates` | `{site_id, guard_id, start_time "HH:MM", end_time "HH:MM" (≤ start = next day), weekdays [1=Mon…7=Sun], valid_from "YYYY-MM-DD", valid_until?, active?}` → `{template, generated_shifts, skipped_shifts}`; 409 `shift_overlap` if it collides with another active template of the guard |
-| PUT | `/shift-templates/:id` | same minus site_id → regenerates future shifts; same answer and errors as `POST` |
-| DELETE | `/shift-templates/:id` | removes future shifts without attendance |
+| PUT | `/shift-templates/:id` | same minus site_id → regenerates future shifts; same answer and errors as `POST`. Deactivated guard: see *A deactivated guard who is on a shift* |
+| DELETE | `/shift-templates/:id` | removes future shifts without attendance, except a deactivated guard's shifts that still count (TAQ-66) |
 | GET | `/shifts?site_id=&from=&to=&guard_id=` | max 62 days |
 | POST | `/shifts` | one-off `{site_id, guard_id, start_time, end_time}` (RFC 3339); 409 `shift_overlap` |
 | PUT | `/shifts/:id` | `{guard_id?, start_time, end_time}` — detaches from template; 409 if attendance exists, 409 `shift_overlap` |

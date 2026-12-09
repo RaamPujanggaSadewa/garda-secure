@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -144,14 +145,15 @@ func CreateShift(ctx context.Context, db DBTX, guardID, siteID string, start, en
 }
 
 // InsertGeneratedShift inserts a shift for a template occurrence; it is a
-// no-op when that occurrence already exists or the guard has another shift at
-// that time. Returns whether a row was added.
+// no-op when that occurrence already exists, the guard has another shift at
+// that time or is not active. Returns whether a row was added.
 func InsertGeneratedShift(ctx context.Context, db DBTX, templateID, guardID, siteID string, start, end time.Time) (bool, error) {
 	tag, err := db.Exec(ctx, `
 		INSERT INTO shifts (template_id, guard_id, site_id, start_time, end_time)
 		SELECT $1::uuid, $2::uuid, $3::uuid, $4::timestamptz, $5::timestamptz
 		WHERE NOT EXISTS (SELECT 1 FROM shifts s
 		  WHERE s.guard_id = $2 AND s.start_time < $5 AND s.end_time > $4)
+		  AND EXISTS (SELECT 1 FROM guards g WHERE g.id = $2 AND g.status = 'active')
 		ON CONFLICT (template_id, start_time) WHERE template_id IS NOT NULL DO NOTHING`,
 		templateID, guardID, siteID, start, end)
 	if err != nil {
@@ -217,7 +219,15 @@ func CloseRoster(ctx context.Context, db DBTX, guardID string, after time.Time) 
 
 // DeleteFutureTemplateShifts removes a template's shifts that start after
 // `after` and have no attendance yet, so the template can be regenerated.
+// Shifts that still carry a deactivated guard's SOS (see onShift) are detached
+// from the template and kept: nothing would generate them again.
 func DeleteFutureTemplateShifts(ctx context.Context, db DBTX, templateID string, after time.Time) (int64, error) {
+	if _, err := db.Exec(ctx, `
+		UPDATE shifts s SET template_id = NULL FROM guards g
+		WHERE s.template_id = $1 AND s.start_time > $2 AND g.id = s.guard_id AND g.status <> 'active'
+		  AND s.start_time <= g.deactivated_at + `+afterDeactivation, templateID, after); err != nil {
+		return 0, fmt.Errorf("DeleteFutureTemplateShifts keep: %w", err)
+	}
 	tag, err := db.Exec(ctx, `
 		DELETE FROM shifts s
 		WHERE s.template_id = $1 AND s.start_time > $2
@@ -310,6 +320,46 @@ func OnDuty(ctx context.Context, db DBTX, guardID, siteID string, now time.Time,
 		guardID, siteID, now.Add(window), now.Add(-window), now.Add(-24*time.Hour)).Scan(&on)
 	if err != nil {
 		return false, fmt.Errorf("OnDuty: %w", err)
+	}
+	return on, nil
+}
+
+// afterDeactivation (SQL) is how far past a deactivation a planned shift still
+// counts: back-to-back, split and same-day shifts elsewhere (D-110).
+const afterDeactivation = `interval '24 hours'`
+
+// onShift is the SQL for "guard (an expression) was on a shift at the site at
+// time t": inside a shift's clock window and not clocked out before t, or
+// clocked in within the day before t and not clocked out before it. Without a
+// clock-in, a shift that starts more than afterDeactivation after the guard was
+// deactivated does not count. The four parameters starting at $n are
+// onShiftArgs.
+func onShift(guard string, n int) string {
+	p := func(i int) string { return "$" + strconv.Itoa(n+i) }
+	site, at, startBy, endAfter := p(0), p(1), p(2), p(3)
+	return `(EXISTS (SELECT 1 FROM shifts s WHERE s.guard_id = ` + guard + ` AND s.site_id = ` + site + `
+			AND s.start_time <= ` + startBy + ` AND s.end_time > ` + endAfter + `
+			AND s.start_time <= COALESCE((SELECT d.deactivated_at FROM guards d WHERE d.id = ` + guard + `)
+				+ ` + afterDeactivation + `, 'infinity')
+			AND NOT EXISTS (SELECT 1 FROM attendance_records a WHERE a.shift_id = s.id AND a.clock_out_at < ` + at + `))
+		OR EXISTS (SELECT 1 FROM attendance_records a WHERE a.guard_id = ` + guard + ` AND a.site_id = ` + site + `
+			AND a.clock_in_at <= ` + at + ` AND a.clock_in_at > ` + at + `::timestamptz - interval '24 hours'
+			AND (a.clock_out_at IS NULL OR a.clock_out_at >= ` + at + `)))`
+}
+
+func onShiftArgs(siteID string, at time.Time, window time.Duration) []any {
+	return []any{siteID, at, at.Add(window), at.Add(-window)}
+}
+
+// OnShiftAt reports whether the guard was on a shift at the site at that time
+// (see onShift). It decides what a deactivated guard may still send, so unlike
+// OnDuty it can look back and counts anyone still clocked in.
+func OnShiftAt(ctx context.Context, db DBTX, guardID, siteID string, at time.Time, window time.Duration) (bool, error) {
+	var on bool
+	err := db.QueryRow(ctx, `SELECT `+onShift("$1::uuid", 2),
+		append([]any{guardID}, onShiftArgs(siteID, at, window)...)...).Scan(&on)
+	if err != nil {
+		return false, fmt.Errorf("OnShiftAt: %w", err)
 	}
 	return on, nil
 }

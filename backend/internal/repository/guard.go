@@ -131,13 +131,15 @@ func SetGuardPinHash(ctx context.Context, db DBTX, id, hash string) error {
 }
 
 // ListRoster returns the active guards of a site with their PIN hashes, for
-// offline PIN verification on the site's tablets.
-func ListRoster(ctx context.Context, db DBTX, siteID string) ([]model.RosterGuard, error) {
+// offline PIN verification on the site's tablets. A deactivated guard on a
+// shift there now stays listed without a PIN hash: no sign-in, but the lock
+// screen keeps their SOS button.
+func ListRoster(ctx context.Context, db DBTX, siteID string, now time.Time, window time.Duration) ([]model.RosterGuard, error) {
 	rows, err := db.Query(ctx, `
-		SELECT g.id, g.name, g.employee_id, g.role, g.pin_hash
+		SELECT g.id, g.name, g.employee_id, g.role, CASE WHEN g.status = 'active' THEN g.pin_hash END
 		FROM guards g
-		WHERE `+worksAt("$1")+` AND g.status = 'active'
-		ORDER BY g.name`, siteID)
+		WHERE `+worksAt("$1")+` AND (g.status = 'active' OR `+onShift("g.id", 1)+`)
+		ORDER BY g.name`, onShiftArgs(siteID, now, window)...)
 	if err != nil {
 		return nil, fmt.Errorf("ListRoster: %w", err)
 	}
