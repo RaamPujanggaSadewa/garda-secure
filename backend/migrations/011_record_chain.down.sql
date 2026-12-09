@@ -1,3 +1,5 @@
+-- rollback: lossy
+-- loses: record_chain, record_chain_heads (per-site hash chain over attendance, scan and incident records); chain_* functions
 DROP FUNCTION chain_first_break(UUID);
 DROP FUNCTION chain_unchained_records(UUID);
 DROP FUNCTION chain_append(TEXT, UUID, TEXT);

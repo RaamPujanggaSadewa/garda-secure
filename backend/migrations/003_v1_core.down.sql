@@ -1,3 +1,5 @@
+-- rollback: lossy
+-- loses: devices, shift_templates, patrol_sessions, incident_amendments, sla_breaches, notification_rules, notification_log, system_settings, backups; plus received_at/device_id and review columns on the 001 tables and the shifts.template_id link
 DROP TABLE IF EXISTS backups;
 DROP TABLE IF EXISTS system_settings;
 DROP TABLE IF EXISTS notification_log;

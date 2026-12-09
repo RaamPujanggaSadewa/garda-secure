@@ -1,3 +1,5 @@
+-- rollback: lossy
+-- loses: ops_alert_rules; notification_log columns lane/next_attempt_at/locked_until/request_id; backups.keycloak_object_key/keycloak_size_bytes; devices.online_since; patrol_sessions.sla_checked_at
 ALTER TABLE backups
     DROP COLUMN IF EXISTS keycloak_size_bytes,
     DROP COLUMN IF EXISTS keycloak_object_key;
