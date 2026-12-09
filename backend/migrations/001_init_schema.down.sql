@@ -1,3 +1,5 @@
+-- rollback: lossy
+-- loses: every row in guards, sites, shifts, attendance_records, routes, checkpoint_scans, incidents, defect_reports, visitor_logs, sos_alerts
 DROP TABLE IF EXISTS sos_alerts;
 DROP TABLE IF EXISTS visitor_logs;
 DROP TABLE IF EXISTS defect_reports;

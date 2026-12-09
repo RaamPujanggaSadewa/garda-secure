@@ -1,5 +1,6 @@
--- Roles keep no grants on the dropped objects; default privileges and the
--- runtime grants on older tables are left (harmless, re-applied by 013 up).
+-- rollback: lossy
+-- loses: signed_heads, keyring; role-grant hardening and SECURITY DEFINER on chain_append/chain_first_break
+-- notes: roles keep no grants on the dropped objects; default privileges and the runtime grants on older tables are left (harmless, re-applied by 013 up)
 DROP FUNCTION IF EXISTS garda_apply_role_grants();
 DROP FUNCTION IF EXISTS chain_links_break(UUID, BIGINT);
 ALTER FUNCTION chain_append(TEXT, UUID, TEXT) SECURITY INVOKER RESET search_path;

@@ -1,5 +1,6 @@
--- Reverts 005. Restoring the install-wide employee_id constraint fails if
--- two sites now use the same employee ID; resolve those first.
+-- rollback: lossy
+-- loses: audit_log columns (realm, actor, roles, method, route, resource_type, params, request_id, summary, before_state, after_state); flags and received_at on attendance_records/incidents and flags on sos_alerts/checkpoint_scans; audit_log append-only triggers
+-- notes: restoring the install-wide employee_id UNIQUE fails if two sites now share an employee ID; resolve those first (runbook §7)
 DROP INDEX IF EXISTS uq_guards_site_employee;
 ALTER TABLE guards ADD CONSTRAINT guards_employee_id_key UNIQUE (employee_id);
 

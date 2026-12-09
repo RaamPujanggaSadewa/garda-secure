@@ -1,5 +1,6 @@
--- Reverts 008. Queued push deliveries (channels webpush/fcm) stay in
--- notification_log; delete them first if the worker should not send them.
+-- rollback: lossy
+-- loses: push_users, push_subscriptions; devices.push_token/push_platform/push_token_at/unhealthy_alerted_at; sos_alerts.escalations
+-- notes: queued push deliveries (channels webpush/fcm) stay in notification_log; delete them first if the worker should not send them
 DROP INDEX IF EXISTS idx_sos_escalation;
 ALTER TABLE sos_alerts DROP COLUMN IF EXISTS escalations;
 

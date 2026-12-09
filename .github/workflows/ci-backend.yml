@@ -98,6 +98,48 @@ jobs:
       - name: Run govulncheck
         run: govulncheck ./...
 
+  migrations:
+    name: Migration pair (up -> down -> up)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      # D-116: every *.up.sql has a sibling *.down.sql with a declared
+      # rollback kind. The test below runs up -> down -> up and asserts byte
+      # equality; this grep catches the undeclared-header case before any
+      # database spins up.
+      - name: Check every migration has a reversible-down header
+        working-directory: backend/migrations
+        run: |
+          set -e
+          fail=0
+          for up in *.up.sql; do
+            stem="${up%.up.sql}"
+            down="${stem}.down.sql"
+            if [ ! -f "$down" ]; then
+              echo "::error file=backend/migrations/$up::missing sibling $down (D-116)"
+              fail=1
+              continue
+            fi
+            if ! grep -qE '^-- rollback: (lossy|clean)$' "$down"; then
+              echo "::error file=backend/migrations/$down::header must declare '-- rollback: lossy' or '-- rollback: clean' (D-116)"
+              fail=1
+            fi
+            if grep -qE '^-- rollback: lossy$' "$down" && ! grep -qE '^-- loses: .+$' "$down"; then
+              echo "::error file=backend/migrations/$down::header must declare '-- loses: <what>' when rollback is lossy (D-116)"
+              fail=1
+            fi
+          done
+          exit $fail
+      - name: Run the pair test (embedded Postgres 16)
+        working-directory: backend
+        run: go test -tags integration -count=1 -timeout 5m -run TestMigrationPair ./internal/integration/
+
   docker-build:
     name: Docker Build + Trivy
     runs-on: ubuntu-latest

@@ -1,5 +1,6 @@
--- Reverts 010. Unverified tablet acknowledgements are forgotten; the alerts
--- they belong to are unacknowledged either way.
+-- rollback: lossy
+-- loses: sos_alerts.unverified_ack_by/unverified_ack_at (tablet acknowledgements that were not PIN-verified)
+-- notes: the alerts those columns belong to are unacknowledged either way
 ALTER TABLE sos_alerts
     DROP COLUMN IF EXISTS unverified_ack_by,
     DROP COLUMN IF EXISTS unverified_ack_at;

@@ -1,4 +1,5 @@
--- Back to the 013 grants: the runtime role may update and delete these tables again.
+-- rollback: clean
+-- loses: nothing (restores garda_apply_role_grants to the 013 wording; sp_runtime regains UPDATE/DELETE on flag_reviews and export_audit)
 CREATE OR REPLACE FUNCTION garda_apply_role_grants() RETURNS void
     LANGUAGE plpgsql AS $$
 BEGIN
