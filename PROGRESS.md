@@ -16,7 +16,6 @@ Agent tag format: `<pc-or-user>/<short-name>` — e.g. `muhamhad-pc1/claude`.
 | TAQ-25: design PR 4 (vendor staff across realms) and PR 5 (client logins) | `mikbalt/taq-25-logins` | 2026-12-08 | Owner choices answered 2026-12-08 (C2, B2, I2, H2, rest as recommended); PR 4 (#117, D-104, merged) and PR 5 (#119, D-108, D-109: no employee IDs in any monthly recap) ready for review, no migrations; PR 6 and 7 not started. Follow-ups for PR 6: client screens and `client_org` in the web user form, tablet dialog offers other realms' sites |
 | TAQ-25 PR 6: web client screens + realm-list leak fix (TBD #1 option a) | `mikbalt/taq-25-pr6-web` | 2026-12-09 | PR #134 (D-113; renumbered from D-111 after rebase, see D-112's reference to the closed PR #130); web + i18n only, no migration; `lint/typecheck/test/build` green; follow-ups: manual pass in `dev:demo` + against a real stack before merge |
 | TAQ-36: guided onboarding wizard (web) | `mikbalt/taq-36-wizard` | 2026-12-08 | PR open for review (D-101); not yet run against a real stack or tablet; no migration |
-| TAQ-37 Part 2 PR 6: CI migration up→down→up gate + header enforcement (D-116 proposed); no runtime code change, no migration | `mikbalt/taq-37-part2-pr6-migration-ci` | 2026-12-09 | branch `agent/mikbalt/taq-37-part2-pr6-migration-ci` |
 | TAQ-28: per-client SLA and compliance scorecard | `mikbalt/taq-28-scorecard` | 2026-12-08 | PR ready for review (D-100, migration 018). Open: response-time definition (median vs average, unverified acks, incidents), who of a client may see SOS figures and set targets, `patrol_not_started` e-mail still says "petugas" |
 
 ## Migration numbers
@@ -105,6 +104,7 @@ Mobile (D-024) — open audit items, see docs/audit-2026-10.md
 
 | Task | Agent | Date | Ref |
 |---|---|---|---|
+| TAQ-37 Part 2 PR 6: CI migration `up -> down -> up` gate and `*.down.sql` header enforcement (D-116). Headers added to every existing migration 001-021. Companion host-agent / cosign / private-registry decisions (D-114, D-115) and PRs remain open. No migration, no runtime code change | `mikbalt/taq-37-part2-pr6-migration-ci` | 2026-12-09 | #136 (merged 54bb347) |
 | TAQ-25: PR 7 enable-rollout rehearsal procedure in [docs/rehearsal-taq-25.md](docs/rehearsal-taq-25.md); docs only, no migration. Owner runs the rehearsal on their Macbook and fills the Outcome column in a follow-up | `mikbalt/taq-25-pr7-rehearsal` | 2026-12-09 | #131 (merged 5960cf3) |
 | TAQ-35: one-command installer (`install.sh`) and its CI proof (D-096); no migration. Follow-ups: owner choices (public cert path, licence, support scope, released images) escalated to the CEO. | `mikbalt/taq-35-installer` | 2026-12-08 | #107 (merged ef68a0e) |
 | Web: the first SOS arriving on a quiet Graphite page other than Today (`/patrol`) shows open again, as D-106 intends (SosBanner baseline now includes an empty first response); no migration. Follow-up for the Graphite author: at 360 px the open SOS row's guard line overlaps the timer (already so on `init`). | mikbalt/sos-first-open | 2026-12-08 | this PR |
