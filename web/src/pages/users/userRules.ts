@@ -9,6 +9,15 @@ import type { AssignableRole, ManagedUser, UserUpdateInput } from '../../types'
 /** Roles every realm admin may assign, most privileged first. */
 export const REALM_ROLES: readonly AssignableRole[] = ['admin', 'supervisor', 'hr', 'client-readonly']
 
+/** `['by-client']` means "every location of the bound client" (D-108, I5). */
+export const BY_CLIENT = 'by-client'
+export const isByClient = (sites: readonly string[]) => sites.length === 1 && sites[0] === BY_CLIENT
+
+/** Whether the roles make a user a client-readonly (I4: single role = client-readonly). */
+export function isClientRole(roles: readonly string[]): boolean {
+  return roles.length === 1 && roles[0] === 'client-readonly'
+}
+
 /** Roles that must enrol an authenticator app (OTP) at first login. */
 export const STAFF_ROLES: readonly string[] = ['admin', 'supervisor', 'hr', 'platform-admin']
 
@@ -74,8 +83,8 @@ export function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((x) => b.includes(x))
 }
 
-/** Changed fields only (omitted = unchanged on PUT /users/:id). */
-export function diffUser(before: ManagedUser, next: Required<UserUpdateInput>): UserUpdateInput {
+/** Changed fields only (omitted = unchanged on PUT /users/:id). `client_org` is handled by the caller. */
+export function diffUser(before: ManagedUser, next: Required<Omit<UserUpdateInput, 'client_org'>>): UserUpdateInput {
   const out: UserUpdateInput = {}
   if (next.first_name.trim() !== before.first_name) out.first_name = next.first_name.trim()
   if (next.last_name.trim() !== before.last_name) out.last_name = next.last_name.trim()

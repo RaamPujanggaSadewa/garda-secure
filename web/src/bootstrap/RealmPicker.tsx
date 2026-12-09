@@ -95,11 +95,12 @@ export function RealmPicker({ onChoose }: { onChoose: (realm: string) => void })
   )
 }
 
-/** Centered brand + spinner while Keycloak initialises. */
-export function LoadingScreen({ label }: { label: string }) {
+/** Centered brand + spinner while Keycloak initialises; `hint` names the chosen realm. */
+export function LoadingScreen({ label, hint }: { label: string; hint?: string }) {
   return (
     <main role="status" aria-live="polite" className="flex min-h-full flex-col items-center justify-center gap-5 bg-gray-50">
       <BrandMark size="lg" />
+      {hint && <span className="text-xs font-medium uppercase tracking-wider text-gray-500">{hint}</span>}
       <span className="inline-flex items-center gap-2 text-sm text-gray-600">
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         {label}

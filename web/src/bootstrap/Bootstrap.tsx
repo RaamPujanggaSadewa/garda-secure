@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { App } from '../App'
 import apiClient from '../api/client'
-import { initKeycloak, login, rememberRealm, resolveRealm } from '../keycloak'
+import { initKeycloak, login, realmLabel, rememberRealm, resolveRealm } from '../keycloak'
 import { config } from '../config'
 import { useT } from '../i18n/context'
 import { clearLocalSession, keycloakLogoutUrl, startIntent } from '../lib/session'
@@ -129,11 +129,13 @@ export function Bootstrap() {
     return actions
   }
 
+  const signingInHint = (realm: string) => t('org.signingInTo', { realm: realmLabel(realm) })
+
   switch (phase.kind) {
     case 'pick':
       return <RealmPicker onChoose={choose} />
     case 'auth':
-      return <LoadingScreen label={t('app.loading')} />
+      return <LoadingScreen label={t('app.loading')} hint={signingInHint(phase.realm)} />
     case 'resetting':
       return <LoadingScreen label={t('app.resetting')} />
     case 'stuck':

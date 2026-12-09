@@ -22,6 +22,8 @@ export interface ManagedUser {
   roles: string[]
   /** Allowed sites; empty = the whole realm (D-042). */
   sites: string[]
+  /** Client company bound to a `client-readonly` user in the vendor realm (TAQ-25). */
+  client_org?: string | null
   otp_configured: boolean
   required_actions: RequiredAction[]
   created_at: string
@@ -34,6 +36,8 @@ export interface UserCreateInput {
   last_name?: string
   roles: string[]
   sites: string[]
+  /** Client company id — required for a `client-readonly` user in the vendor realm (TAQ-25). */
+  client_org?: string | null
   send_invite: boolean
   temporary_password?: string
 }
@@ -54,6 +58,8 @@ export interface UserUpdateInput {
   enabled?: boolean
   roles?: string[]
   sites?: string[]
+  /** Change the bound client company; null clears it (TAQ-25). */
+  client_org?: string | null
 }
 
 export type PasswordResetResult = { temporary_password: string; email_sent?: undefined } | { email_sent: true; temporary_password?: undefined }

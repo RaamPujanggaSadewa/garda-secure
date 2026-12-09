@@ -10,14 +10,15 @@ import { useToast } from '../../components/toast/context'
 import { useSite } from '../../context/site'
 import { useI18n } from '../../i18n/context'
 import { ERROR_CODES, errorText } from '../../i18n/errors'
-import type { ManagedUser, PasswordResetResult, UserCreateInput, UserCreateResult } from '../../types'
-import { RolePicker, SiteScopePicker } from './UserFields'
-import { assignableRoles, displayName, emailError, normaliseUsername, sitesError, usernameError } from './userRules'
+import type { ClientOrg, ManagedUser, PasswordResetResult, UserCreateInput, UserCreateResult } from '../../types'
+import { ClientOrgPicker, RolePicker, SiteScopePicker } from './UserFields'
+import { BY_CLIENT, assignableRoles, displayName, emailError, isClientRole, normaliseUsername, sitesError, usernameError } from './userRules'
+import { useClients } from './useClients'
 
-type Errors = Partial<Record<'username' | 'email' | 'roles' | 'sites' | 'temporary_password', string>>
+type Errors = Partial<Record<'username' | 'email' | 'roles' | 'sites' | 'client_org' | 'temporary_password', string>>
 
 /** Fields the API reports in `field` that this form shows inline. */
-const FORM_FIELDS = ['username', 'email', 'roles', 'sites', 'temporary_password'] as const
+const FORM_FIELDS = ['username', 'email', 'roles', 'sites', 'client_org', 'temporary_password'] as const
 
 interface Props {
   callerRoles: readonly string[]
@@ -37,11 +38,15 @@ export function UserCreateModal({ callerRoles, callerRestricted, onClose }: Prop
   const [email, setEmail] = useState('')
   const [roles, setRoles] = useState<string[]>([])
   const [siteIds, setSiteIds] = useState<string[]>([])
+  const [clientOrg, setClientOrg] = useState<string | null>(null)
   const [delivery, setDelivery] = useState<'invite' | 'password'>('invite')
   const [ownPassword, setOwnPassword] = useState('')
   const [errors, setErrors] = useState<Errors>({})
   const [done, setDone] = useState<{ user: ManagedUser; password?: string; inviteFailed?: boolean } | null>(null)
 
+  const clientsQ = useClients()
+  const clients: ClientOrg[] = clientsQ.data ?? []
+  const clientMode = isClientRole(roles) && clients.length > 0 && !callerRestricted
   const msg = (code: string) => ERROR_CODES[code]?.[lang] ?? code
 
   const create = useMutation({
@@ -75,8 +80,13 @@ export function UserCreateModal({ callerRoles, callerRestricted, onClose }: Prop
     const em = emailError(email, delivery === 'invite')
     if (em) next.email = msg(em)
     if (roles.length === 0) next.roles = msg('roles_required')
-    const s = sitesError(siteIds, callerRestricted)
-    if (s) next.sites = msg(s)
+    if (clientMode && !clientOrg) next.client_org = msg('client_org_required')
+    // I5: a client-bound user always has a non-empty `sites`; default to `by-client` if the admin picked "all".
+    const effectiveSites = clientMode && clientOrg && siteIds.length === 0 ? [BY_CLIENT] : siteIds
+    if (!clientMode) {
+      const s = sitesError(effectiveSites, callerRestricted)
+      if (s) next.sites = msg(s)
+    }
     setErrors(next)
     if (Object.keys(next).length) return
     create.mutate({
@@ -85,7 +95,8 @@ export function UserCreateModal({ callerRoles, callerRestricted, onClose }: Prop
       first_name: firstName.trim() || undefined,
       last_name: lastName.trim() || undefined,
       roles,
-      sites: siteIds,
+      sites: effectiveSites,
+      client_org: clientMode ? clientOrg : undefined,
       send_invite: delivery === 'invite',
       temporary_password: delivery === 'password' && ownPassword ? ownPassword : undefined,
     })
@@ -180,7 +191,17 @@ export function UserCreateModal({ callerRoles, callerRestricted, onClose }: Prop
         </div>
 
         <RolePicker available={available} value={roles} onChange={setRoles} error={errors.roles} />
-        <SiteScopePicker sites={sites} value={siteIds} onChange={setSiteIds} restricted={callerRestricted} error={errors.sites} />
+        {clientMode && (
+          <ClientOrgPicker clients={clients} value={clientOrg} onChange={setClientOrg} error={errors.client_org} />
+        )}
+        <SiteScopePicker
+          sites={sites}
+          value={siteIds}
+          onChange={setSiteIds}
+          restricted={callerRestricted}
+          error={errors.sites}
+          allowByClient={clientMode && !!clientOrg}
+        />
 
         <fieldset>
           <legend className="mb-1.5 block text-sm font-medium text-gray-700">{t('acc.usr.delivery')}</legend>

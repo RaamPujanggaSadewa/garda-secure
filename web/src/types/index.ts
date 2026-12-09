@@ -49,9 +49,28 @@ export interface Site {
 export interface SiteInput {
   name: string
   client_id?: string | null
+  /** Client company (TAQ-25); only honoured on POST and only by an unrestricted vendor admin. */
+  client_org_id?: string | null
   address?: string | null
   timezone: string
   config_json: SiteConfig
+}
+
+/** Client company (TAQ-25, D-097). Mirrors model.ClientOrg. */
+export interface ClientOrg {
+  id: string
+  name: string
+  /** Dedicated realm of the client; absent/null = lives in the vendor realm. */
+  home_realm?: string | null
+  active: boolean
+  created_at: string
+}
+
+/** Preview of what grouping a dedicated realm would yield (GET /clients/preview). */
+export interface ClientRealmPreview {
+  realm: string
+  assigned: boolean
+  site_count: number
 }
 
 // ── Guards & devices ─────────────────────────────────────────────────────────

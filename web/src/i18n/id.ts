@@ -98,6 +98,7 @@ export const id: Dict = {
   'org.chooseHint': 'Pilih perusahaan yang ingin Anda masuki.',
   'org.switch': 'Ganti organisasi',
   'org.current': 'Organisasi',
+  'org.signingInTo': 'Masuk ke: {realm}',
   'user.menu': 'Menu pengguna',
   'user.logout': 'Keluar',
 

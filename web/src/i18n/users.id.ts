@@ -247,4 +247,13 @@ export const usersId: Record<keyof typeof usersEn, string> = {
 
   // ── batas lokasi ───────────────────────────────────────────────────────────
   'acc.scope.limited': 'Dibatasi ke {n} lokasi',
+
+  // ── keterikatan perusahaan klien (TAQ-25, I4/I5) ─────────────────────────
+  'acc.usr.clientOrg': 'Perusahaan klien',
+  'acc.usr.clientOrgHint': 'Pengguna klien harus terhubung ke tepat satu perusahaan klien. Pengguna hanya melihat lokasi dan catatan perusahaan itu.',
+  'acc.usr.clientOrgChoose': 'Pilih perusahaan klien…',
+  'acc.usr.unknownClient': 'Klien tidak dikenal',
+  'acc.usr.scopeByClient': 'Semua lokasi klien ini',
+  'acc.usr.scopeByClientHint': 'Termasuk lokasi yang ditambahkan ke klien di kemudian hari.',
+  'acc.usr.scopeAllClientBound': 'Tidak tersedia: pengguna ini terhubung ke perusahaan klien.',
 }

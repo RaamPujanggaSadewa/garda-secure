@@ -123,6 +123,8 @@ export const adminEn = {
   'adm.set.logDesc': 'Every message sent, and the ones that failed',
   'adm.set.backups': 'Data backups',
   'adm.set.backupsDesc': 'Daily database backup and manual backups',
+  'adm.set.clients': 'Client companies',
+  'adm.set.clientsDesc': 'Group locations by client; create and deactivate client companies',
 
   'adm.site.intro': 'Each location has its own time zone and attendance rules. Guards, schedules, routes and tablets always belong to one location.',
   'adm.site.new': 'Add location',
@@ -301,4 +303,40 @@ export const adminEn = {
   'adm.bk.manual': 'Manual',
   'adm.bk.emptyTitle': 'No backups yet',
   'adm.bk.empty': 'The first automatic backup runs tonight. You can also make one right now.',
+
+  // ── Client companies (TAQ-25) ──────────────────────────────────────────────
+  'adm.clt.title': 'Client companies',
+  'adm.clt.intro': 'Group locations by the client they serve. A client company can share the vendor organisation or have its own Keycloak realm for a dedicated sign-in.',
+  'adm.clt.new': 'Add client',
+  'adm.clt.newTitle': 'Add a client company',
+  'adm.clt.editTitle': 'Edit {name}',
+  'adm.clt.name': 'Client name',
+  'adm.clt.nameHint': 'Shown on reports and in the location settings.',
+  'adm.clt.homeRealm': 'Dedicated organisation (Keycloak realm)',
+  'adm.clt.homeRealmHint': 'Leave empty to share the vendor organisation. Pick a realm to give this client its own sign-in; locations of that realm are grouped under the client.',
+  'adm.clt.homeRealmNone': 'Shared with the vendor',
+  'adm.clt.ownRealm': 'Own organisation: {realm}',
+  'adm.clt.sharedRealm': 'Shared with the vendor',
+  'adm.clt.createdAt': 'Created {when}',
+  'adm.clt.created': 'Client company created.',
+  'adm.clt.disabled': 'Client companies are not enabled on this installation. Ask the operator to set VENDOR_REALM.',
+  'adm.clt.forbidden': 'Only an administrator of the vendor organisation who is not limited to some locations can manage client companies.',
+  'adm.clt.emptyTitle': 'No client companies yet',
+  'adm.clt.empty': 'Create the first client to group its locations and give its users a scoped view of the dashboard.',
+  'adm.clt.deactivate': 'Deactivate',
+  'adm.clt.activate': 'Activate',
+  'adm.clt.deactivateTitle': 'Deactivate {name}?',
+  'adm.clt.activateTitle': 'Activate {name}?',
+  'adm.clt.deactivateBody': 'Deactivate every location of this client first. While deactivated, the client cannot receive new work or SOS; existing records are kept.',
+  'adm.clt.activateBody': 'The client can receive new work again. Users bound to it can sign in.',
+  'adm.clt.deactivated': 'Client deactivated.',
+  'adm.clt.activated': 'Client activated.',
+
+  // Site modal: group a new location under a client (TAQ-25)
+  'adm.site.clientOrg': 'Client company',
+  'adm.site.clientOrgHint': 'Optional — only an unrestricted vendor administrator sees this. It cannot be changed after the location has records.',
+  'adm.site.clientOrgNone': 'No client company',
+
+  // Tablet picker: cross-realm sites are disabled (I3, D-104)
+  'adm.dev.otherRealm': 'another organisation',
 } as const

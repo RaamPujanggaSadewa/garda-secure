@@ -99,6 +99,7 @@ export const en = {
   'org.chooseHint': 'Select the company you want to sign in to.',
   'org.switch': 'Switch organisation',
   'org.current': 'Organisation',
+  'org.signingInTo': 'Signing in to: {realm}',
   'user.menu': 'User menu',
   'user.logout': 'Log out',
 

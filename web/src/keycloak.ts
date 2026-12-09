@@ -5,18 +5,46 @@ import { readStored, STORAGE_KEYS, writeStored } from './lib/storage'
 /**
  * One Keycloak realm per client company (D-005). The realm is chosen before
  * Keycloak is initialised; with a single configured realm it is implicit.
+ *
+ * Realm list leak (D-113 / TAQ-25): after enabling client companies, operators
+ * trim KEYCLOAK_REALMS to the vendor realm only so the login picker does not
+ * enumerate every customer. Dedicated-realm customers reach their own login by
+ * deep link `?realm=<id>`; Keycloak enforces authentication for that realm, so
+ * accepting an unlisted id here is safe.
  */
 
 let keycloak: Keycloak | null = null
 let currentRealm = ''
 
+/** URL-safe realm id (Keycloak accepts letters, digits, dashes and underscores). */
+const REALM_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$/
+
+/** Realm id from `?realm=<id>` in the current URL, or null when absent or malformed. */
+export function realmFromURL(search: string = typeof window === 'undefined' ? '' : window.location.search): string | null {
+  try {
+    const raw = new URLSearchParams(search).get('realm')
+    if (!raw) return null
+    const id = raw.trim()
+    return REALM_ID_RE.test(id) ? id : null
+  } catch {
+    return null
+  }
+}
+
 /** Realm to use without asking, or null when the user must choose. */
 export function resolveRealm(): string | null {
   if (config.demo) return 'demo'
+  const deepLink = realmFromURL()
+  if (deepLink) return deepLink
   const stored = readStored(STORAGE_KEYS.realm)
   if (stored && config.realms.some((r) => r.id === stored)) return stored
   if (config.realms.length === 1) return config.realms[0].id
   return null
+}
+
+/** Human label for a realm: the configured label, else the id itself. */
+export function realmLabel(id: string): string {
+  return config.realms.find((r) => r.id === id)?.label ?? id
 }
 
 export function rememberRealm(realm: string | null): void {

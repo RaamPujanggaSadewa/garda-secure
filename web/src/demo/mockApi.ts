@@ -278,10 +278,27 @@ on('POST', '/clients', ({ body }) => {
   const name = String(body.name ?? '').trim()
   if (!name) throw bad('name_required', 'name is required')
   if (w.clients?.some((c) => c.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, 'client_name_taken', 'a client company with this name already exists')
-  const c = { id: uid(), name, active: true, created_at: iso(now()) }
+  const homeRealm = body.home_realm == null ? null : String(body.home_realm).trim() || null
+  const c = { id: uid(), name, home_realm: homeRealm, active: true, created_at: iso(now()) }
   ;(w.clients ??= []).push(c)
   return c
 })
+on('PUT', '/clients/:id', ({ params, body }) => {
+  const c = byId((w.clients ??= []), params.id)
+  const name = String(body.name ?? '').trim()
+  if (!name) throw bad('name_required', 'name is required')
+  if (w.clients.some((x) => x.id !== c.id && x.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, 'client_name_taken', 'a client company with this name already exists')
+  c.name = name
+  return c
+})
+on('PATCH', '/clients/:id/deactivate', ({ params }) => {
+  const c = byId((w.clients ??= []), params.id)
+  const active = w.sites.filter((s) => s.client_org_id === c.id && s.active !== false)
+  if (active.length > 0) throw new HttpError(409, 'client_has_active_sites', `${active.length} active location(s) remain`)
+  c.active = false
+  return c
+})
+on('PATCH', '/clients/:id/activate', ({ params }) => Object.assign(byId((w.clients ??= []), params.id), { active: true }))
 
 on('PUT', '/sites/:id/client', ({ params, body }) => Object.assign(byId(w.sites, params.id), { client_org_id: body.client_org_id ?? undefined }))
 

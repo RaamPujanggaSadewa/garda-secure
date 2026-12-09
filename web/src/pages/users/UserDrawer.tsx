@@ -14,9 +14,10 @@ import { ERROR_CODES, errorText } from '../../i18n/errors'
 import { formatDateTime } from '../../lib/time'
 import { Avatar } from '../guards/PeopleKit'
 import { Switch } from '../settings/kit'
-import type { ManagedUser } from '../../types'
-import { RolePicker, SiteScopePicker } from './UserFields'
-import { assignableRoles, diffUser, displayName, emailError, isManageable, lockedOwnRoles, otpMissing, pendingActions, requiredActionLabel, selfUpdateError, sitesError } from './userRules'
+import type { ClientOrg, ManagedUser } from '../../types'
+import { ClientOrgPicker, ClientOrgSummary, RolePicker, SiteScopePicker } from './UserFields'
+import { BY_CLIENT, assignableRoles, diffUser, displayName, emailError, isClientRole, isManageable, lockedOwnRoles, otpMissing, pendingActions, requiredActionLabel, selfUpdateError, sitesError } from './userRules'
+import { useClients } from './useClients'
 
 export type UserAction = 'reset-password' | 'reset-otp' | 'logout'
 
@@ -53,8 +54,13 @@ export function UserDrawer({ user, isSelf, callerRoles, callerRestricted, onClos
   const [enabled, setEnabled] = useState(user.enabled)
   const [roles, setRoles] = useState<string[]>(user.roles)
   const [siteIds, setSiteIds] = useState<string[]>(user.sites)
-  const [errors, setErrors] = useState<Partial<Record<'email' | 'roles' | 'sites', string>>>({})
+  const [clientOrg, setClientOrg] = useState<string | null>(user.client_org ?? null)
+  const [errors, setErrors] = useState<Partial<Record<'email' | 'roles' | 'sites' | 'client_org', string>>>({})
   const msg = (code: string) => ERROR_CODES[code]?.[lang] ?? code
+
+  const clientsQ = useClients()
+  const clients: ClientOrg[] = clientsQ.data ?? []
+  const clientMode = isClientRole(roles) && clients.length > 0 && !callerRestricted
 
   const available = assignableRoles(callerRoles)
   // Roles the user holds but the caller cannot grant stay visible (read-only).
@@ -69,7 +75,7 @@ export function UserDrawer({ user, isSelf, callerRoles, callerRestricted, onClos
     },
     onError: (err) => {
       const f = apiErrorField(err)
-      if (f === 'email' || f === 'roles' || f === 'sites') setErrors({ [f]: errorText(err, lang) })
+      if (f === 'email' || f === 'roles' || f === 'sites' || f === 'client_org') setErrors({ [f]: errorText(err, lang) })
     },
   })
   const enable = useMutation({
@@ -87,11 +93,20 @@ export function UserDrawer({ user, isSelf, callerRoles, callerRestricted, onClos
     const em = emailError(email, false)
     if (em) next.email = msg(em)
     if (roles.length === 0) next.roles = msg('roles_required')
-    const s = sitesError(siteIds, callerRestricted)
-    if (s) next.sites = msg(s)
+    if (clientMode && !clientOrg) next.client_org = msg('client_org_required')
+    // I5: a client-bound user always has a non-empty `sites`; default to `by-client` if the admin picked "all".
+    const effectiveSites = clientMode && clientOrg && siteIds.length === 0 ? [BY_CLIENT] : siteIds
+    if (!clientMode) {
+      const s = sitesError(effectiveSites, callerRestricted)
+      if (s) next.sites = msg(s)
+    }
     setErrors(next)
     if (Object.keys(next).length) return
-    const patch = diffUser(user, { first_name: firstName, last_name: lastName, email, enabled, roles, sites: siteIds })
+    const patch = diffUser(user, { first_name: firstName, last_name: lastName, email, enabled, roles, sites: effectiveSites })
+    // client_org is outside diffUser; include it when it changed.
+    const before = user.client_org ?? null
+    const after = clientMode ? clientOrg : null
+    if (before !== after) patch.client_org = after
     if (Object.keys(patch).length === 0) return onClose()
     if (selfUpdateError(user, patch, isSelf)) {
       setErrors({ roles: msg('cannot_modify_self') })
@@ -100,7 +115,7 @@ export function UserDrawer({ user, isSelf, callerRoles, callerRestricted, onClos
     save.mutate(patch)
   }
 
-  const general = save.error && !['email', 'roles', 'sites'].includes(apiErrorField(save.error) ?? '') ? errorText(save.error, lang) : null
+  const general = save.error && !['email', 'roles', 'sites', 'client_org'].includes(apiErrorField(save.error) ?? '') ? errorText(save.error, lang) : null
   const actions = pendingActions(user)
   const name = displayName(user)
 
@@ -141,6 +156,11 @@ export function UserDrawer({ user, isSelf, callerRoles, callerRestricted, onClos
               {user.email ? ` · ${user.email}` : ''}
             </p>
             <p className="mt-0.5 text-xs text-gray-600">{t('acc.usr.createdAt', { when: formatDateTime(user.created_at, tz, lang) })}</p>
+            {user.client_org && (
+              <p className="mt-0.5 text-xs">
+                <ClientOrgSummary clients={clients} clientOrg={user.client_org} sites={user.sites} />
+              </p>
+            )}
           </div>
         </div>
 
@@ -175,6 +195,15 @@ export function UserDrawer({ user, isSelf, callerRoles, callerRestricted, onClos
 
           <Section title={t('acc.usr.access')}>
             <RolePicker available={shownRoles} value={roles} onChange={setRoles} locked={lockedOwnRoles(user, isSelf)} disabled={!manageable} error={errors.roles} />
+            {clientMode && (
+              <ClientOrgPicker
+                clients={clients}
+                value={clientOrg}
+                onChange={setClientOrg}
+                disabled={!manageable || isSelf}
+                error={errors.client_org}
+              />
+            )}
             <SiteScopePicker
               sites={sites}
               value={siteIds}
@@ -182,6 +211,7 @@ export function UserDrawer({ user, isSelf, callerRoles, callerRestricted, onClos
               restricted={callerRestricted}
               disabled={!manageable || isSelf}
               error={errors.sites}
+              allowByClient={clientMode && !!clientOrg}
             />
             {isSelf && <p className="text-xs text-gray-500">{t('acc.usr.ownSitesHint')}</p>}
             <div className="flex items-start justify-between gap-4 rounded-xl border border-gray-200 p-3.5">

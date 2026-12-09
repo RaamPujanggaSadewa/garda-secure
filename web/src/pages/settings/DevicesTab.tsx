@@ -22,6 +22,11 @@ import type { Device, DeviceAccount } from '../../types'
 
 const byName = (a: Device, b: Device) => a.name.localeCompare(b.name)
 
+/** Whether a site is in another organisation than the tablet (D-104 I3). */
+function otherRealm(device: Device, site: { keycloak_realm?: string }): boolean {
+  return !!device.keycloak_realm && !!site.keycloak_realm && site.keycloak_realm !== device.keycloak_realm
+}
+
 /** Rename / move an active tablet, or re-activate a revoked one. */
 function DeviceModal({ device, onClose }: { device: Device; onClose: () => void }) {
   const { t, lang } = useI18n()
@@ -63,11 +68,15 @@ function DeviceModal({ device, onClose }: { device: Device; onClose: () => void 
         <Field label={t('common.site')} required hint={t('adm.dev.siteHint')}>
           <Select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
             <option value="">—</option>
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
+            {sites.map((s) => {
+              const otherOrg = otherRealm(device, s)
+              return (
+                <option key={s.id} value={s.id} disabled={otherOrg}>
+                  {s.name}
+                  {otherOrg ? ` — ${t('adm.dev.otherRealm')}` : ''}
+                </option>
+              )
+            })}
           </Select>
         </Field>
       </div>
@@ -111,11 +120,15 @@ export function PendingRow({ device, onReject }: { device: Device; onReject?: ()
         </label>
         <Select id={selectId} value={siteId} onChange={(e) => setSiteId(e.target.value)} className="min-w-0 flex-1 sm:w-52 sm:flex-none">
           <option value="">{t('adm.dev.chooseSite')}</option>
-          {sites.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
+          {sites.map((s) => {
+            const otherOrg = otherRealm(device, s)
+            return (
+              <option key={s.id} value={s.id} disabled={otherOrg}>
+                {s.name}
+                {otherOrg ? ` — ${t('adm.dev.otherRealm')}` : ''}
+              </option>
+            )
+          })}
         </Select>
         <Button onClick={() => approve.mutate()} loading={approve.isPending} disabled={!siteId} aria-label={`${t('dev.approve')} — ${device.name}`}>
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />

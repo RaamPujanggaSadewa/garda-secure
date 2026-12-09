@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { Activity, BellRing, Building2, DatabaseBackup, History, Send, ServerCog, Settings2, Siren, Tablet, type LucideIcon } from 'lucide-react'
+import { Activity, BellRing, Briefcase, Building2, DatabaseBackup, History, Send, ServerCog, Settings2, Siren, Tablet, type LucideIcon } from 'lucide-react'
 import { apiGet } from '../api/client'
 import { PageHeader } from '../components/ui/States'
 import { useAuth } from '../hooks/useAuth'
 import { useTabParam } from '../hooks/useTabParam'
 import { useI18n, type Key } from '../i18n/context'
 import { SitesTab } from './settings/SitesTab'
+import { ClientsTab } from './settings/ClientsTab'
 import { DevicesTab } from './settings/DevicesTab'
 import { RulesTab } from './settings/RulesTab'
 import { ChannelsTab } from './settings/ChannelsTab'
@@ -18,7 +19,7 @@ import { OpsRulesTab } from './settings/OpsRulesTab'
 import { PlatformInfo } from './settings/PlatformInfo'
 import type { Device, NotificationLogEntry } from '../types'
 
-type TabKey = 'sites' | 'devices' | 'rules' | 'log' | 'channels' | 'ops' | 'opslog' | 'backups' | 'system' | 'platform'
+type TabKey = 'sites' | 'clients' | 'devices' | 'rules' | 'log' | 'channels' | 'ops' | 'opslog' | 'backups' | 'system' | 'platform'
 
 const PLATFORM_KEYS: TabKey[] = ['channels', 'ops', 'opslog', 'backups', 'system']
 
@@ -36,6 +37,7 @@ interface Section {
 
 const SECTIONS: Section[] = [
   { key: 'sites', icon: Building2, label: 'adm.set.sites', desc: 'adm.set.sitesDesc', group: 'adm.set.groupSetup', audience: 'realm' },
+  { key: 'clients', icon: Briefcase, label: 'adm.set.clients', desc: 'adm.set.clientsDesc', group: 'adm.set.groupSetup', audience: 'realm' },
   { key: 'devices', icon: Tablet, label: 'adm.set.devices', desc: 'adm.set.devicesDesc', group: 'adm.set.groupSetup', audience: 'realm' },
   { key: 'rules', icon: BellRing, label: 'adm.set.rules', desc: 'adm.set.rulesDesc', group: 'adm.set.groupNotif', audience: 'realm' },
   { key: 'log', icon: History, label: 'adm.set.log', desc: 'adm.set.logDesc', group: 'adm.set.groupNotif', audience: 'realm' },
@@ -193,6 +195,7 @@ export default function Settings() {
         <SettingsNav sections={sections} active={tab} onChange={setTab} badges={badges} />
         <div className="min-w-0">
           {tab === 'sites' && <SitesTab />}
+          {tab === 'clients' && <ClientsTab />}
           {tab === 'devices' && <DevicesTab />}
           {tab === 'rules' && <RulesTab />}
           {tab === 'log' && <LogTab />}

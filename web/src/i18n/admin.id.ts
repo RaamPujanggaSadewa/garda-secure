@@ -125,6 +125,8 @@ export const adminId: Record<keyof typeof adminEn, string> = {
   'adm.set.logDesc': 'Semua pesan terkirim, termasuk yang gagal',
   'adm.set.backups': 'Cadangan data',
   'adm.set.backupsDesc': 'Pencadangan database harian dan manual',
+  'adm.set.clients': 'Perusahaan klien',
+  'adm.set.clientsDesc': 'Kelompokkan lokasi berdasarkan klien; buat dan nonaktifkan perusahaan klien',
 
   'adm.site.intro': 'Setiap lokasi punya zona waktu dan aturan absensi sendiri. Satpam, jadwal, rute, dan tablet selalu terikat pada satu lokasi.',
   'adm.site.new': 'Tambah lokasi',
@@ -303,4 +305,40 @@ export const adminId: Record<keyof typeof adminEn, string> = {
   'adm.bk.manual': 'Manual',
   'adm.bk.emptyTitle': 'Belum ada cadangan',
   'adm.bk.empty': 'Cadangan otomatis pertama berjalan malam ini. Anda juga bisa membuatnya sekarang.',
+
+  // ── Perusahaan klien (TAQ-25) ──────────────────────────────────────────────
+  'adm.clt.title': 'Perusahaan klien',
+  'adm.clt.intro': 'Kelompokkan lokasi berdasarkan klien yang dilayani. Perusahaan klien bisa berbagi organisasi vendor atau punya realm Keycloak sendiri untuk login khusus.',
+  'adm.clt.new': 'Tambah klien',
+  'adm.clt.newTitle': 'Tambah perusahaan klien',
+  'adm.clt.editTitle': 'Ubah {name}',
+  'adm.clt.name': 'Nama klien',
+  'adm.clt.nameHint': 'Tampil di laporan dan pada pengaturan lokasi.',
+  'adm.clt.homeRealm': 'Organisasi khusus (realm Keycloak)',
+  'adm.clt.homeRealmHint': 'Kosongkan untuk berbagi organisasi vendor. Pilih realm agar klien ini punya login sendiri; lokasi di realm itu otomatis masuk ke klien.',
+  'adm.clt.homeRealmNone': 'Berbagi dengan vendor',
+  'adm.clt.ownRealm': 'Organisasi sendiri: {realm}',
+  'adm.clt.sharedRealm': 'Berbagi dengan vendor',
+  'adm.clt.createdAt': 'Dibuat {when}',
+  'adm.clt.created': 'Perusahaan klien dibuat.',
+  'adm.clt.disabled': 'Perusahaan klien belum diaktifkan di instalasi ini. Minta operator mengatur VENDOR_REALM.',
+  'adm.clt.forbidden': 'Hanya administrator organisasi vendor yang tidak dibatasi ke lokasi tertentu yang dapat mengelola perusahaan klien.',
+  'adm.clt.emptyTitle': 'Belum ada perusahaan klien',
+  'adm.clt.empty': 'Buat klien pertama untuk mengelompokkan lokasinya dan memberi pengguna klien tampilan dashboard yang terbatas.',
+  'adm.clt.deactivate': 'Nonaktifkan',
+  'adm.clt.activate': 'Aktifkan',
+  'adm.clt.deactivateTitle': 'Nonaktifkan {name}?',
+  'adm.clt.activateTitle': 'Aktifkan {name}?',
+  'adm.clt.deactivateBody': 'Nonaktifkan semua lokasi klien ini terlebih dahulu. Saat nonaktif, klien tidak bisa menerima pekerjaan baru atau SOS; catatan lama tetap tersimpan.',
+  'adm.clt.activateBody': 'Klien bisa menerima pekerjaan baru kembali. Pengguna yang terhubung ke klien bisa masuk lagi.',
+  'adm.clt.deactivated': 'Klien dinonaktifkan.',
+  'adm.clt.activated': 'Klien diaktifkan.',
+
+  // Modal lokasi: kelompokkan lokasi baru di bawah klien (TAQ-25)
+  'adm.site.clientOrg': 'Perusahaan klien',
+  'adm.site.clientOrgHint': 'Opsional — hanya administrator vendor tanpa batasan lokasi yang melihatnya. Tidak bisa diubah setelah lokasi memiliki catatan.',
+  'adm.site.clientOrgNone': 'Tanpa perusahaan klien',
+
+  // Pemilih lokasi tablet: lokasi beda realm dinonaktifkan (I3, D-104)
+  'adm.dev.otherRealm': 'organisasi lain',
 }

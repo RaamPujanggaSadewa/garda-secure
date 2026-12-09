@@ -1,9 +1,10 @@
 import { useId } from 'react'
-import { Building2, Lock, ShieldCheck } from 'lucide-react'
+import { Briefcase, Building2, Lock, ShieldCheck } from 'lucide-react'
 import { Badge } from '../../components/ui/Badge'
+import { Field, Select } from '../../components/ui/Form'
 import { useI18n, type Key } from '../../i18n/context'
-import type { Site } from '../../types'
-import { sortRoles } from './userRules'
+import type { ClientOrg, Site } from '../../types'
+import { BY_CLIENT, isByClient, sortRoles } from './userRules'
 
 const ROLE_TONE: Record<string, 'purple' | 'blue' | 'green' | 'gray' | 'orange'> = {
   'platform-admin': 'orange',
@@ -122,8 +123,10 @@ export function RolePicker({
 }
 
 /**
- * Site scope: "all locations" (empty list, also future sites) or a subset.
- * Site-scoped admins must pick from their own sites (`restricted`).
+ * Site scope: "all locations" (empty list, also future sites), "all of this
+ * client's locations" (`['by-client']`, D-108) or a subset. Site-scoped admins
+ * must pick from their own sites (`restricted`). `allowByClient` adds the
+ * middle option when the user is bound to a client company.
  */
 export function SiteScopePicker({
   sites,
@@ -132,6 +135,7 @@ export function SiteScopePicker({
   restricted,
   disabled,
   error,
+  allowByClient = false,
 }: {
   sites: readonly Site[]
   value: readonly string[]
@@ -139,40 +143,64 @@ export function SiteScopePicker({
   restricted: boolean
   disabled?: boolean
   error?: string
+  allowByClient?: boolean
 }) {
   const { t } = useI18n()
   const name = useId()
   const errId = useId()
-  const limited = value.length > 0 || restricted
+  const byClient = isByClient(value)
+  const limited = !byClient && (value.length > 0 || restricted)
+  const all = !byClient && !limited
   // Selecting "only these" starts with the current site list empty; keep a
   // remembered selection so toggling back and forth is harmless.
-  const setMode = (only: boolean) => onChange(only ? (value.length ? [...value] : sites.slice(0, 1).map((s) => s.id)) : [])
+  const setMode = (mode: 'all' | 'byClient' | 'some') => {
+    if (mode === 'all') return onChange([])
+    if (mode === 'byClient') return onChange([BY_CLIENT])
+    onChange(value.length && !byClient ? [...value] : sites.slice(0, 1).map((s) => s.id))
+  }
   const toggle = (id: string, on: boolean) => onChange(on ? [...value, id] : value.filter((x) => x !== id))
   return (
     <fieldset aria-describedby={error ? errId : undefined} disabled={disabled}>
       <legend className="mb-1.5 block text-sm font-medium text-gray-700">{t('acc.usr.sites')}</legend>
       <div className="space-y-2">
-        <label className={`flex items-start gap-2.5 text-sm ${restricted ? 'opacity-60' : 'cursor-pointer'}`}>
+        <label className={`flex items-start gap-2.5 text-sm ${restricted || allowByClient ? 'opacity-60' : 'cursor-pointer'}`}>
           <input
             type="radio"
             name={name}
             className="mt-0.5 h-4 w-4 border-gray-300 text-primary-600 focus:ring-2 focus:ring-primary-500"
-            checked={!limited}
-            disabled={restricted}
-            onChange={() => setMode(false)}
+            checked={all}
+            disabled={restricted || allowByClient}
+            onChange={() => setMode('all')}
           />
           <span>
             <span className="font-medium text-gray-900">{t('acc.usr.scopeAll')}</span>
-            <span className="block text-xs text-gray-600">{restricted ? t('acc.usr.scopeAllRestricted') : t('acc.usr.scopeAllHint')}</span>
+            <span className="block text-xs text-gray-600">
+              {allowByClient ? t('acc.usr.scopeAllClientBound') : restricted ? t('acc.usr.scopeAllRestricted') : t('acc.usr.scopeAllHint')}
+            </span>
           </span>
         </label>
+        {allowByClient && (
+          <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+            <input
+              type="radio"
+              name={name}
+              className="mt-0.5 h-4 w-4 border-gray-300 text-primary-600 focus:ring-2 focus:ring-primary-500"
+              checked={byClient}
+              onChange={() => setMode('byClient')}
+            />
+            <span>
+              <span className="font-medium text-gray-900">{t('acc.usr.scopeByClient')}</span>
+              <span className="block text-xs text-gray-600">{t('acc.usr.scopeByClientHint')}</span>
+            </span>
+          </label>
+        )}
         <label className="flex cursor-pointer items-start gap-2.5 text-sm">
           <input
             type="radio"
             name={name}
             className="mt-0.5 h-4 w-4 border-gray-300 text-primary-600 focus:ring-2 focus:ring-primary-500"
             checked={limited}
-            onChange={() => setMode(true)}
+            onChange={() => setMode('some')}
           />
           <span>
             <span className="font-medium text-gray-900">{t('acc.usr.scopeSome')}</span>
@@ -202,5 +230,54 @@ export function SiteScopePicker({
         </p>
       )}
     </fieldset>
+  )
+}
+
+/**
+ * Client company picker for `client-readonly` users on the vendor realm (TAQ-25,
+ * I4). Hidden when `/clients` is not available to the caller — a site-limited
+ * admin cannot grant it, the server refuses.
+ */
+export function ClientOrgPicker({
+  clients,
+  value,
+  onChange,
+  disabled,
+  error,
+}: {
+  clients: readonly ClientOrg[]
+  value: string | null
+  onChange: (id: string | null) => void
+  disabled?: boolean
+  error?: string
+}) {
+  const { t } = useI18n()
+  const active = clients.filter((c) => c.active || c.id === value)
+  return (
+    <Field label={t('acc.usr.clientOrg')} required hint={t('acc.usr.clientOrgHint')} error={error}>
+      <Select value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} disabled={disabled}>
+        <option value="">{t('acc.usr.clientOrgChoose')}</option>
+        {active.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+            {!c.active ? ` · ${t('common.inactive')}` : ''}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  )
+}
+
+/** Summary "Acme Corp · All its locations" for the row / drawer badge. */
+export function ClientOrgSummary({ clients, clientOrg, sites }: { clients: readonly ClientOrg[]; clientOrg?: string | null; sites: readonly string[] }) {
+  const { t } = useI18n()
+  if (!clientOrg) return null
+  const c = clients.find((x) => x.id === clientOrg)
+  return (
+    <span className="inline-flex items-center gap-1 text-gray-700" title={c?.name ?? clientOrg}>
+      <Briefcase className="h-3.5 w-3.5 text-gray-500" aria-hidden="true" />
+      {c?.name ?? t('acc.usr.unknownClient')}
+      {isByClient(sites) && <span className="text-gray-500"> · {t('acc.usr.scopeByClient')}</span>}
+    </span>
   )
 }

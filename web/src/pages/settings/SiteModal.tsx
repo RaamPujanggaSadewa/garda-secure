@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import apiClient from '../../api/client'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import apiClient, { apiErrorCode, apiGet } from '../../api/client'
 import { Button } from '../../components/ui/Button'
 import { Field, FormError, Input, Select } from '../../components/ui/Form'
 import { Modal } from '../../components/ui/Modal'
@@ -9,7 +9,7 @@ import { useSite } from '../../context/site'
 import { useI18n, type Key } from '../../i18n/context'
 import { errorText } from '../../i18n/errors'
 import { siteConfigForSave, type SiteConfigNumber } from '../../lib/siteConfig'
-import type { Site, SiteConfig, SiteInput } from '../../types'
+import type { ClientOrg, Site, SiteConfig, SiteInput } from '../../types'
 
 const DEFAULTS: SiteConfig = {
   clock_window_minutes: 15,
@@ -66,7 +66,19 @@ export function SiteModal({
     return Object.fromEntries(NUM_FIELDS.map((f) => [f.key, String(c[f.key])])) as Record<NumKey, string>
   })
   const [language, setLanguage] = useState<SiteConfig['language']>(site?.config_json?.language ?? 'id')
+  const [clientOrg, setClientOrg] = useState<string>(site ? site.client_org_id ?? '' : clientOrgId ?? '')
   const [formError, setFormError] = useState('')
+
+  // GET /clients — hidden silently when the feature is not enabled for this caller.
+  const clientsQ = useQuery({
+    queryKey: ['clients'],
+    queryFn: () => apiGet<ClientOrg[]>('/clients'),
+    retry: false,
+    staleTime: 60_000,
+  })
+  const clientsErrCode = clientsQ.error ? apiErrorCode(clientsQ.error) : undefined
+  const clientsAvailable = !!clientsQ.data && clientsErrCode !== 'clients_disabled' && clientsErrCode !== 'vendor_admin_required'
+  const activeClients = (clientsQ.data ?? []).filter((c) => c.active)
 
   const save = useMutation({
     mutationFn: async () => {
@@ -78,7 +90,8 @@ export function SiteModal({
         timezone: timezone.trim(),
         config_json,
       }
-      const res = site ? await apiClient.put<Site>(`/sites/${site.id}`, body) : await apiClient.post<Site>('/sites', clientOrgId ? { ...body, client_org_id: clientOrgId } : body)
+      // client_org_id is accepted on POST only (server ignores it on PUT; use PUT /sites/:id/client to move).
+      const res = site ? await apiClient.put<Site>(`/sites/${site.id}`, body) : await apiClient.post<Site>('/sites', clientOrg ? { ...body, client_org_id: clientOrg } : body)
       return res.data
     },
     onSuccess: (saved) => {
@@ -139,6 +152,18 @@ export function SiteModal({
           <Field label={t('site.address')} optional className="sm:col-span-2">
             <Input value={address} onChange={(e) => setAddress(e.target.value)} />
           </Field>
+          {clientsAvailable && !site && (
+            <Field label={t('adm.site.clientOrg')} optional hint={t('adm.site.clientOrgHint')} className="sm:col-span-2">
+              <Select value={clientOrg} onChange={(e) => setClientOrg(e.target.value)}>
+                <option value="">{t('adm.site.clientOrgNone')}</option>
+                {activeClients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
         </div>
         <fieldset className="rounded-xl border border-gray-200 p-4">
           <legend className="px-1 text-sm font-semibold text-gray-900">{t('site.operational')}</legend>

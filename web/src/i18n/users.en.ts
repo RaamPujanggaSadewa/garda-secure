@@ -249,4 +249,13 @@ export const usersEn = {
 
   // ── site scoping ───────────────────────────────────────────────────────────
   'acc.scope.limited': 'Limited to {n} location(s)',
+
+  // ── client company binding (TAQ-25, I4/I5) ────────────────────────────────
+  'acc.usr.clientOrg': 'Client company',
+  'acc.usr.clientOrgHint': 'A client-only user must belong to exactly one client company. The user can only see that company\'s locations and records.',
+  'acc.usr.clientOrgChoose': 'Choose a client company…',
+  'acc.usr.unknownClient': 'Unknown client',
+  'acc.usr.scopeByClient': 'All locations of this client',
+  'acc.usr.scopeByClientHint': 'Including locations added to the client later.',
+  'acc.usr.scopeAllClientBound': 'Not available: this user is tied to a client company.',
 } as const
