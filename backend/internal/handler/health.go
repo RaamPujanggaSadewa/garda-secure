@@ -11,10 +11,8 @@ import (
 	"github.com/securepatrol/backend/internal/storage"
 )
 
-const version = "1.0.0"
-
 // Health returns a handler that checks DB and Redis liveness.
-func Health(pool *pgxpool.Pool, rdb *redis.Client) fiber.Handler {
+func Health(pool *pgxpool.Pool, rdb *redis.Client, appVersion string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
@@ -41,14 +39,14 @@ func Health(pool *pgxpool.Pool, rdb *redis.Client) fiber.Handler {
 			"status":  overall,
 			"db":      dbStatus,
 			"redis":   redisStatus,
-			"version": version,
+			"version": appVersion,
 		})
 	}
 }
 
 // Ready returns a readiness handler: 200 only when Postgres, Redis and MinIO
 // (photos bucket) are all reachable, else 503 with per-dependency status.
-func Ready(pool *pgxpool.Pool, rdb *redis.Client, stg *storage.Client, photosBucket string) fiber.Handler {
+func Ready(pool *pgxpool.Pool, rdb *redis.Client, stg *storage.Client, photosBucket, appVersion string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
@@ -67,7 +65,7 @@ func Ready(pool *pgxpool.Pool, rdb *redis.Client, stg *storage.Client, photosBuc
 				results <- result{name, check(ctx) == nil}
 			}(name, check)
 		}
-		body := fiber.Map{"version": version}
+		body := fiber.Map{"version": appVersion}
 		ready := true
 		for range checks {
 			r := <-results
