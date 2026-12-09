@@ -119,7 +119,7 @@ not_called() { ! grep -qE -- "$1" "$log" || bad "must not call: $1"; }
 untouched() { [ ! -e "$root" ] || bad "$root was created"; not_called '^(make|apt-get)'; }
 
 envfile() { echo "$root/infra/.env"; }
-install_ok() { run -- --host patrol.example.co.id --offsite "$case_dir/offsite"; }
+install_ok() { run -- --host patrol.example.co.id --ghcr-token test-pat --offsite "$case_dir/offsite"; }
 
 # ── host checks: explain, change nothing ────────────────────────────────────
 new_case "healthy host, --check"
@@ -192,6 +192,23 @@ run -- --host patrol.example.co.id
 status 1; says 'FAIL.*not a GARDA checkout'; not_called '^(make|apt-get)'
 [ "$(cat "$root/file")" = keep ] || bad "file changed"
 
+# ── TAQ-37 Part 2 PR 3 (D-117): GHCR token flow ─────────────────────────────
+# Non-interactive without --ghcr-token fails actionably once create_env runs.
+# `setsid` detaches the stubbed shell from the harness's controlling terminal
+# so install.sh's /dev/tty open fails as it would in curl | sh.
+new_case "non-interactive install without --ghcr-token: fail actionable"
+if command -v setsid >/dev/null 2>&1; then
+  rc=0
+  setsid -w env -i PATH="$case_dir/bin:$tools" HOME="$case_dir" TMPDIR="$case_dir" \
+    STUB_LOG="$log" STUB_BIN="$case_dir/bin" STUB_DOCKER="$stubs/docker" \
+    GARDA_OS_RELEASE="$tmp/ubuntu" GARDA_MEMINFO="$tmp/mem16g" GARDA_RETRY_SECONDS=0 GARDA_APT_DIR="$case_dir/apt" \
+    sh -s -- --repo "$src" --dir "$root" --host patrol.example.co.id --offsite "$case_dir/offsite" \
+    < "$repo/install.sh" > "$out" 2>&1 || rc=$?
+  status 1; says 'ERROR.*--ghcr-token is required'
+else
+  echo "skip: $name (no setsid)"
+fi
+
 # ── fresh install ───────────────────────────────────────────────────────────
 new_case "fresh install"
 install_ok
@@ -201,6 +218,7 @@ called 'curl .*https://patrol\.example\.co\.id/ready'
 says 'https://patrol\.example\.co\.id'; says 'securepatrol-ca\.crt'
 [ -f "$(envfile)" ] || bad ".env missing"
 grep -qx "OFFSITE_BACKUP_REPO=$case_dir/offsite" "$(envfile)" || bad "--offsite not written to .env"
+grep -qx 'GHCR_TOKEN=test-pat' "$(envfile)" || bad "--ghcr-token not written to .env"
 case $(ls -l "$(envfile)") in -rw-------*) ;; *) bad ".env is not mode 600" ;; esac
 grep -E '(PASSWORD|SECRET|_KEY)=.{20,}' "$(envfile)" | cut -d= -f2- > "$case_dir/secrets"
 [ "$(wc -l < "$case_dir/secrets")" -ge 10 ] || bad "expected generated secrets in .env"
@@ -227,6 +245,12 @@ run -- --host other.example.co.id
 status 1; says 'FAIL.*patrol\.example\.co\.id'; not_called '^make'
 cmp -s "$(envfile)" "$fresh_case/env.before" || bad ".env changed"
 
+name="re-run with --ghcr-token is warned and ignored (D-117)"
+: > "$log"
+run STUB_RUNNING=1 STUB_STACK_DIR="$root/infra" -- --ghcr-token rotated-pat-should-not-stick
+status 0; says 'WARN.*--ghcr-token'
+grep -qx 'GHCR_TOKEN=test-pat' "$(envfile)" || bad "re-run with --ghcr-token rewrote the token (must go through the web UI)"
+
 name="a failed pre-update dump stops the run"
 : > "$log"
 run STUB_RUNNING=1 STUB_STACK_DIR="$root/infra" STUB_DUMP_FAIL=1 --
@@ -234,16 +258,16 @@ status 1; not_called '^make up$'
 
 # ── failures explain themselves ─────────────────────────────────────────────
 new_case "make up fails"
-run STUB_MAKE_FAIL=up -- --host patrol.example.co.id --offsite "$case_dir/offsite"
+run STUB_MAKE_FAIL=up -- --host patrol.example.co.id --ghcr-token test-pat --offsite "$case_dir/offsite"
 status 1; says 'boom from up'; says 'FAILED.*start of the stack'; says 'safe to run again'; says 'docker compose ps'
 quiet 'GARDA is running'
 
 new_case "stack starts but does not answer"
-run STUB_HEALTH=no -- --host patrol.example.co.id --offsite "$case_dir/offsite"
+run STUB_HEALTH=no -- --host patrol.example.co.id --ghcr-token test-pat --offsite "$case_dir/offsite"
 status 1; says 'FAILED.*health'; quiet 'GARDA is running'
 
 new_case "IP address behind NAT: health checks go through localhost"
-run -- --host 203.0.113.7 --offsite "$case_dir/offsite"
+run -- --host 203.0.113.7 --ghcr-token test-pat --offsite "$case_dir/offsite"
 status 0
 called 'curl .*--connect-to ::127\.0\.0\.1: .*https://203\.0\.113\.7/ready'
 
@@ -312,7 +336,7 @@ status 1; says "with --dir $fresh_case/opt"
 
 leftovers() { for f in "$root" "$root".partial.*; do [ ! -e "$f" ] || bad "left behind: $f"; done; }
 new_case "--ref installs that commit; re-running the same command is fine"
-install_ok_ref() { run -- --host patrol.example.co.id --offsite "$case_dir/offsite" --ref "$old_ref"; }
+install_ok_ref() { run -- --host patrol.example.co.id --ghcr-token test-pat --offsite "$case_dir/offsite" --ref "$old_ref"; }
 install_ok_ref
 status 0; quiet 'WARN.*--ref'
 [ "$(git -C "$root" rev-parse HEAD)" = "$old_ref" ] || bad "wrong commit checked out"
@@ -352,7 +376,7 @@ status 1; says 'FAIL.*buildx'; untouched
 new_case "stack subnet clashes with a route"
 run STUB_ROUTES=default,172.28.0.0/16 -- --host patrol.example.co.id
 status 1; says 'FAIL.*172\.28\.0\.0/24.*--subnet'; untouched
-run STUB_ROUTES=default,172.28.0.0/16 -- --host patrol.example.co.id --offsite "$case_dir/offsite" --subnet 10.231.7.0/24
+run STUB_ROUTES=default,172.28.0.0/16 -- --host patrol.example.co.id --ghcr-token test-pat --offsite "$case_dir/offsite" --subnet 10.231.7.0/24
 status 0
 grep -qx 'SP_DOCKER_SUBNET=10.231.7.0/24' "$(envfile)" || bad "--subnet not written to .env"
 
@@ -384,7 +408,7 @@ status 1; says 'FAILED.*Docker'; quiet 'docker compose ps'
 [ ! -e "$case_dir/apt/sources.list.d/docker.list" ] || bad "docker.list left behind"
 
 new_case "re-run after a half-failed first run"
-run STUB_MAKE_FAIL=certs -- --host patrol.example.co.id --offsite "$case_dir/offsite"
+run STUB_MAKE_FAIL=certs -- --host patrol.example.co.id --ghcr-token test-pat --offsite "$case_dir/offsite"
 status 1
 cp "$(envfile)" "$case_dir/env.first"
 : > "$log"

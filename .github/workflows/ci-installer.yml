@@ -73,7 +73,7 @@ jobs:
           # both downloaded from GitHub (--repo only differs for a fork)
           curl -fsSL "https://raw.githubusercontent.com/$HEAD_REPO/$HEAD_SHA/install.sh" \
             | sudo timeout 1800 sh -s -- --ref "$HEAD_SHA" --host "$ip" --offsite /mnt/garda-ci-offsite \
-                --repo "https://github.com/$HEAD_REPO.git" 2>&1 | tee "$RUNNER_TEMP/install.log"
+                --ghcr-token ci-dummy-pat --repo "https://github.com/$HEAD_REPO.git" 2>&1 | tee "$RUNNER_TEMP/install.log"
           took=$(($(date +%s) - start))
           echo "First install: $((took / 60)) min $((took % 60)) s (limit 30 min)" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$took" -lt 1800

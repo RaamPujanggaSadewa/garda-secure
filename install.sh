@@ -18,9 +18,12 @@ LOCAL_PORTS="5432 6379 9000 9001 8081 9090 9093 3001"
 
 usage() {
   cat <<EOF
-Usage: sudo sh install.sh --host <dns-name-or-ip> [options]
+Usage: sudo sh install.sh --host <dns-name-or-ip> --ghcr-token <token> [options]
   --host NAME     address browsers and tablets use to reach this server
                   (needed on the first run; kept in infra/.env afterwards)
+  --ghcr-token T  per-customer GHCR read:packages PAT, written to .env mode
+                  600 (first run only, required non-interactively; rotation
+                  goes through the web UI, D-117)
   --offsite DIR   mounted second disk or NAS share for the off-site backup
                   (first run only; default /mnt/securepatrol-offsite)
   --dir DIR       where to install (default $DEFAULT_DIR)
@@ -419,14 +422,35 @@ create_env() {
     info "keeping the existing $envfile (secrets are not changed)"
     [ -z "$offsite" ] || warn "--offsite is ignored: edit OFFSITE_BACKUP_REPO in $envfile instead"
     [ -z "$subnet" ] || warn "--subnet is ignored: edit SP_DOCKER_SUBNET in $envfile instead"
+    [ -z "$ghcr_token" ] || warn "--ghcr-token is ignored: rotate via the web UI (Settings -> System status, D-117)"
     return 0
   fi
   # Again: Docker may only just have been installed over an old data directory.
   orphans=$(orphaned_data)
   [ -z "$orphans" ] || { echo "$orphans" >&2; return 1; }
+  # TAQ-37 Part 2 PR 3 (D-117): the GHCR read:packages PAT is required at
+  # first install so docker pull can reach the private registry. A missing
+  # flag prompts /dev/tty (interactive = controlling terminal writable; a
+  # bare `-e /dev/tty` is not enough because CI runners pass that check but
+  # the open fails). Non-interactive without the flag is a fail-closed die.
+  if [ -z "$ghcr_token" ]; then
+    # Parens (subshell) — a failed > /dev/tty inside `{ }` terminates a
+    # non-interactive dash under `set -e` (POSIX "redirect error" rule),
+    # bypassing the if-condition's -e exemption; a subshell contains it.
+    if ( : > /dev/tty ) 2>/dev/null; then
+      printf 'GHCR read:packages token (one line, hidden): ' > /dev/tty
+      stty -echo < /dev/tty 2>/dev/null || true
+      IFS= read -r ghcr_token < /dev/tty || ghcr_token=''
+      stty echo < /dev/tty 2>/dev/null || true
+      printf '\n' > /dev/tty
+    fi
+    [ -n "$ghcr_token" ] || die "--ghcr-token is required on a first non-interactive install: the per-customer GHCR read:packages PAT (D-117). Pass it on the command line (installers via curl | sudo sh can also use -s -- --ghcr-token <token>)."
+  fi
   make -C "$root/infra" env SERVER_HOST="$host" >/dev/null || return 1
   [ -z "$offsite" ] || set_env OFFSITE_BACKUP_REPO "$offsite" || return 1
   [ -z "$subnet" ] || set_env SP_DOCKER_SUBNET "$subnet" || return 1
+  set_env GHCR_TOKEN "$ghcr_token" || return 1
+  chmod 600 "$envfile" || return 1
   mkdir -p "$(env_value OFFSITE_BACKUP_REPO)"
 }
 
@@ -488,12 +512,12 @@ EOF
 
 main() {
   umask 022 # the containers must be able to read the cloned files
-  host='' offsite='' dir='' repo=$REPO_URL ref='' subnet='' check_only=0
+  host='' offsite='' dir='' repo=$REPO_URL ref='' subnet='' ghcr_token='' check_only=0
   while [ $# -gt 0 ]; do
     case $1 in
       --check) check_only=1; shift; continue ;;
       -h|--help) usage; exit 0 ;;
-      --host|--offsite|--dir|--repo|--ref|--subnet) [ $# -ge 2 ] || die "$1 needs a value" ;;
+      --host|--offsite|--dir|--repo|--ref|--subnet|--ghcr-token) [ $# -ge 2 ] || die "$1 needs a value" ;;
       *) usage >&2; die "unknown option $1" ;;
     esac
     case $1 in
@@ -503,6 +527,7 @@ main() {
       --repo) repo=$2 ;;
       --ref) ref=$2 ;;
       --subnet) subnet=$2 ;;
+      --ghcr-token) ghcr_token=$2 ;;
     esac
     shift 2
   done

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -41,6 +42,10 @@ const (
 	StateFailedVerify State = "failed_verify"
 	StateFailedBackup State = "failed_backup"
 	StateNeedsHuman   State = "needs_human"
+	// StateTokenRotate is the brief in-flight state during a GHCR token
+	// rotation (design 2.3.4). It reloads GHCR_TOKEN from .env and runs
+	// `docker login` WITHOUT an agent restart, then returns to StateIdle.
+	StateTokenRotate State = "token_rotate"
 )
 
 // errNotImplemented is returned by every transition stub so PR 4 can wire
@@ -51,6 +56,9 @@ type agent struct {
 	mu          sync.Mutex
 	state       State
 	requestsDir string
+	// registry is the GHCR login client; nil disables the TokenRotate
+	// transition (unit tests that do not exercise it leave it unset).
+	registry *RegistryClient
 }
 
 func newAgent(requestsDir string) *agent {
@@ -71,6 +79,37 @@ func (a *agent) apply(requestID string) error { return errNotImplemented }
 
 // rollback drives the Rolling_Back branch of the state machine. Skeleton: not implemented (PR 4).
 func (a *agent) rollback(requestID string) error { return errNotImplemented }
+
+// rotateToken is the TokenRotate transition of the state machine (design
+// 2.3.4): reload GHCR_TOKEN from infra/.env and refresh `docker login`
+// WITHOUT an agent restart. It must be called only after the API has already
+// written the new token to .env (platform-admin + fresh OTP gate on the API
+// side, PR 4); this method is the loader side.
+//
+// Only Idle -> TokenRotate -> Idle is allowed. A rotation during an in-flight
+// update is refused (409-equivalent at the API) and here surfaces as
+// errBusy so the state machine stays whole.
+func (a *agent) rotateToken(ctx context.Context) error {
+	a.mu.Lock()
+	if a.state != StateIdle {
+		state := a.state
+		a.mu.Unlock()
+		return fmt.Errorf("rotate_token: refused in state %s", state)
+	}
+	if a.registry == nil {
+		a.mu.Unlock()
+		return errors.New("rotate_token: registry client not configured")
+	}
+	a.state = StateTokenRotate
+	a.mu.Unlock()
+
+	err := a.registry.Login(ctx)
+
+	a.mu.Lock()
+	a.state = StateIdle
+	a.mu.Unlock()
+	return err
+}
 
 // handleRequest is called for every new file under requestsDir. PR 4 parses
 // the request and calls plan/apply; the skeleton just records that one landed.
