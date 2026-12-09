@@ -1433,12 +1433,25 @@ G(1), answered by the owner on 2026-12-08.
 - **Date:** 2026-12-09 · **Status:** Proposed. No migration.
 - **Context.** Owner lock on TAQ-37 item 15 picked option 2 of `docs/design-taq-37-update-restore.md:76` (web-triggered via host-agent) against the design-recommended option 0. The admin-only *Settings -> System status* page (D-099) gains a **Prepare update** -> **Apply update** flow.
 - **Decision.** A new `garda-host-agent` runs as a dedicated non-root system user on the Ubuntu host under systemd, member of the `docker` group only, with `NoNewPrivileges=yes`, `ProtectSystem=strict`, empty `CapabilityBoundingSet`, an empty shell, and a hardcoded workdir of `/opt/securepatrol`. The API container and the agent speak REST over a Unix domain socket at `/run/garda-host-agent.sock` (0660), with SSE for progress. Illegal states are made unrepresentable by a single `in-progress/` file on `/srv/garda-agent/`. A second concurrent update request is refused 409. Platform-admin + a fresh OTP sign-in is required at the API before any plan or apply. State machine: `Idle -> Planned -> Pulling -> Verifying -> Backing_Up -> Applying -> Applied | Rolling_Back -> {Rolled_Back | Needs_Human}`. Audit logs: journald + an append-only `/var/lib/garda-host-agent/journal.jsonl`, plus the API-side audit log for the human action.
+- **Note.** socket inode owned by systemd via socket activation; agent runs non-root and receives the fd via LISTEN_FDS.
 - **Alternatives considered.** (a) **sidecar container with `docker.sock`**: rejected -- an API bug becomes host takeover (same reason as the "option 3" row of `docs/design-taq-37-update-restore.md:38`). (b) **exec-in-container via SSH or a privileged helper**: rejected -- needs a listener on the host at least as privileged as option 2 with none of its auditability.
 - **Consequences.**
   - *Easier*: single operator can trigger an update from the browser without SSH; audit trail per-update; failure rollback is codified not verbal.
   - *Harder*: one more component to version and sign; the installer gains an agent-install step; the agent itself is a new privileged target and must be reviewed as such.
 - **References.** `install.sh` (install path), `infra/scripts/deploy.sh:1`, `backend/internal/handler/system.go:13` (status page), `docs/design-taq-37-update-restore.md:37-39, 54-58`.
-- **Related.** D-099 (status page is the entry point), D-032 (`PLATFORM_ADMIN_REALMS`), D-112 (`/health` reports the real `APP_VERSION`, PR #133), D-113 (prior tail), D-116 (migration pair gate this agent's `Rolling_Back` state consumes).
+- **Related.** D-099 (status page is the entry point), D-032 (`PLATFORM_ADMIN_REALMS`), D-112 (`/health` reports the real `APP_VERSION`, PR #133), D-113 (prior tail), D-115 (cosign keyless verify this agent's `Verifying` state consumes), D-116 (migration pair gate this agent's `Rolling_Back` state consumes).
+
+### D-115 - Release images: cosign keyless signatures + fail-closed verify by the host-agent (TAQ-37 Part 2)
+
+- **Date:** 2026-12-09 · **Status:** Proposed. No migration.
+- **Context.** TAQ-70 subsumed: installed hosts will pull images without the CD workflow's short-lived token in-session. Verification at pull time must be strong enough that a compromised registry alone does not deliver a backdoor.
+- **Decision.** `cd-deploy.yml` adds a cosign sign-and-attest step for each of the three images (api, web, backup-offsite), using **keyless** GitHub Actions OIDC against Fulcio and Rekor. The host-agent runs `cosign verify` for each image against a compiled-in certificate-identity regex (`^https://github.com/mikbalt/garda-secure/\.github/workflows/cd-deploy\.yml@refs/tags/v.*$`) and OIDC issuer (`https://token.actions.githubusercontent.com`) before `docker compose up`. If any image fails to verify, the update transitions to `Failed_Verify` and never runs `up`. The existing `provenance: mode=max` and `sbom: true` attestations (`cd-deploy.yml` build steps) stay and are checked to exist.
+- **Alternatives considered.** (a) **GPG-signed git tags**: rejected -- signs the commit, not the image; doesn't survive a compromised registry. (b) **Keyed cosign** (long-lived hardware-held key): kept as a documented fallback (design note SS9 TBD-1), but default is keyless because it eliminates key-custody as a failure mode and matches the owner's cadence (one developer, infrequent releases).
+- **Consequences.**
+  - *Easier*: a compromised registry alone cannot push a new release; forensics are automatic via Rekor.
+  - *Harder*: Fulcio and Rekor must be reachable from each customer host at update time (Rekor is CDNed, but a strict-egress site needs an allow-list added to its firewall runbook).
+- **References.** `.github/workflows/cd-deploy.yml` (cosign sign steps on tag push), `backend/cmd/garda-host-agent/verify.go` (keyless verify), `infra/scripts/deploy.sh:53-62` (digest verify today).
+- **Related.** D-096 (installer trust), D-099 (status page), D-114 (agent executes the verify).
 
 ### D-116 - Every migration ships a reversible down; CI enforces up -> down -> up (TAQ-37 Part 2)
 - **Date:** 2026-12-09 - **Status:** Proposed (this PR). No migration.
@@ -1466,7 +1479,7 @@ G(1), answered by the owner on 2026-12-08.
     irreversible migration appears.
 - **References.** `backend/migrations/001_init_schema.down.sql` through `021_guard_deactivated_at.down.sql` (headers added),
   `backend/internal/integration/migrations_pair_test.go` (the pair test), `.github/workflows/ci-backend.yml` (`migrations` job).
-- **Related.** D-097 (introduced the "run the down script" rollback rule), D-071 (why "restore pre-deploy dump" is unsafe), D-112 (owner choice that this gate pays for), D-114 (host-agent `Rolling_Back` is the consumer). D-115 is reserved for the companion cosign / private-registry decision (design note SS3).
+- **Related.** D-097 (introduced the "run the down script" rollback rule), D-071 (why "restore pre-deploy dump" is unsafe), D-112 (owner choice that this gate pays for), D-114 (host-agent `Rolling_Back` is the consumer), D-115 (cosign keyless verify), D-117 (private GHCR token loader).
 
 ### D-117 - Private GHCR, per-customer long-lived registry token in `.env` (TAQ-37 Part 2, resolves TAQ-70 "Released images")
 
@@ -1518,4 +1531,4 @@ G(1), answered by the owner on 2026-12-08.
   `(*agent).rotateToken`), `backend/cmd/garda-host-agent/token_test.go`, `infra/scripts/test-install.sh` (fail-closed +
   warn-ignored cases), `.github/workflows/ci-installer.yml` (passes `--ghcr-token`).
 - **Related.** D-096 (installer trust), D-112 (owner choices), D-114 (host-agent architecture, consumer of this loader),
-  D-115 (reserved for the companion cosign verify, parallel PR 2), D-116 (migration pair gate).
+  D-115 (cosign keyless verify, parallel PR 2), D-116 (migration pair gate).

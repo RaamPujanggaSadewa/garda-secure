@@ -93,6 +93,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write  # keyless cosign OIDC (D-115)
     outputs:
       image_repo: ${{ steps.repo.outputs.image_repo }}
       api_digest: ${{ steps.api.outputs.digest }}
@@ -162,6 +163,24 @@ jobs:
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+      # Keyless cosign (D-115): sign each image by digest with the GitHub Actions
+      # OIDC identity `cd-deploy.yml@refs/tags/v*`. Fulcio issues the short-lived
+      # cert, Rekor records the entry. The host-agent fails closed at verify.
+      - name: Install cosign
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: cosign sign api, web, backup-offsite
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -eu
+          cosign sign --yes "${IMAGE_REPO}/api@${API_DIGEST}"
+          cosign sign --yes "${IMAGE_REPO}/web@${WEB_DIGEST}"
+          cosign sign --yes "${IMAGE_REPO}/backup-offsite@${OFFSITE_DIGEST}"
+        env:
+          IMAGE_REPO: ${{ steps.repo.outputs.image_repo }}
+          API_DIGEST: ${{ steps.api.outputs.digest }}
+          WEB_DIGEST: ${{ steps.web.outputs.digest }}
+          OFFSITE_DIGEST: ${{ steps.offsite.outputs.digest }}
 
   deploy:
     name: Deploy to production
