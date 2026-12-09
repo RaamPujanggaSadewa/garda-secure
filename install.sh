@@ -356,6 +356,39 @@ install_docker() {
   systemctl enable --now docker
 }
 
+# TAQ-37 Part 2 PR 1: install the host-agent (design 2.1.1). Idempotent;
+# a second run rebuilds the binary from the current checkout and re-installs
+# the units. The toolchain runs in a container so the host needs no Go.
+install_host_agent() {
+  # In the stubbed test harness (infra/scripts/test-install.sh) there is no
+  # useradd on PATH; the real install is exercised by ci-installer.yml.
+  if ! command -v useradd >/dev/null 2>&1; then
+    info "useradd not available; skipping host-agent install (stubbed harness)"
+    return 0
+  fi
+  mkdir -p "$root/dist" || return 1
+  docker run --rm \
+    -v "$root:/src" -w /src/backend \
+    docker.io/library/golang:1.26-alpine \
+    go build -o /src/dist/garda-host-agent ./cmd/garda-host-agent || return 1
+  install -m 0755 "$root/dist/garda-host-agent" /usr/local/bin/garda-host-agent || return 1
+
+  getent passwd garda-host-agent >/dev/null 2>&1 || \
+    useradd --system --no-create-home --home-dir /var/lib/garda-host-agent \
+      --shell /usr/sbin/nologin garda-host-agent || return 1
+  usermod -aG docker garda-host-agent || return 1
+  install -d -o garda-host-agent -g garda-host-agent -m 0750 \
+    /srv/garda-agent /srv/garda-agent/requests /srv/garda-agent/results \
+    /srv/garda-agent/in-progress /var/lib/garda-host-agent || return 1
+
+  install -m 0644 "$root/infra/systemd/garda-host-agent.service" \
+    /etc/systemd/system/garda-host-agent.service || return 1
+  install -m 0644 "$root/infra/systemd/garda-host-agent.socket" \
+    /etc/systemd/system/garda-host-agent.socket || return 1
+  systemctl daemon-reload || return 1
+  systemctl enable --now garda-host-agent.socket garda-host-agent.service
+}
+
 # Clone next to the target and rename, so a failed clone leaves nothing behind.
 fetch_source() {
   is_garda "$root" && return 0
@@ -509,6 +542,7 @@ main() {
   step "creating the TLS certificate" create_certificates
   step "preflight checks" make -C "$root/infra" preflight
   backup_before_update
+  step "installing the host agent" install_host_agent
   step "building and start of the stack (first run: several minutes)" make -C "$root/infra" up
   step "health checks" check_health
   summary

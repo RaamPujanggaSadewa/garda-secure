@@ -1,0 +1,30 @@
+# GARDA host agent (TAQ-37 Part 2, design note sections 2.1.4 and 2.1.5).
+# The agent drives web-triggered updates from a dedicated non-root user,
+# member of the docker group only. Started by its paired .socket unit.
+[Unit]
+Description=GARDA host agent (web-triggered updates)
+Documentation=https://github.com/mikbalt/garda-secure
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service garda-host-agent.socket
+
+[Service]
+Type=simple
+User=garda-host-agent
+Group=garda-host-agent
+SupplementaryGroups=docker
+ExecStart=/usr/local/bin/garda-host-agent
+Restart=on-failure
+RestartSec=5s
+
+# Hardening (design 2.1.4).
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+SystemCallFilter=@system-service @network-io
+ReadWritePaths=/opt/securepatrol /srv/garda-agent /var/lib/garda-host-agent
+
+[Install]
+WantedBy=multi-user.target

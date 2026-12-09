@@ -1,0 +1,14 @@
+# Socket activation lets systemd create /run/garda-host-agent.sock as root
+# with the right ownership so the non-root agent can serve from fd 3.
+[Unit]
+Description=GARDA host-agent Unix domain socket
+PartOf=garda-host-agent.service
+
+[Socket]
+ListenStream=/run/garda-host-agent.sock
+SocketUser=garda-host-agent
+SocketGroup=garda-host-agent
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target
