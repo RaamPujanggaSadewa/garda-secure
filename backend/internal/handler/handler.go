@@ -251,6 +251,16 @@ func (h *Handler) Register(api fiber.Router) {
 	// Version and backup status of the whole install (TAQ-37).
 	api.Get("/system/status", platform, h.systemStatus)
 
+	// Web-triggered update via the host-agent (TAQ-37 Part 2, D-118): plan /
+	// apply / SSE stream. The gate is stricter than /system/status —
+	// platform-admin + a fresh OTP sign-in — so an XSS-exfiltrated bearer
+	// cannot trigger an update, and an install that left PLATFORM_ADMIN_REALMS
+	// empty stays closed (design §2.1.3).
+	freshOTP := middleware.RequirePlatformAdminFreshOTP(h.Cfg.PlatformAdminRealms, h.Cfg.UpdateFreshOTPWindow)
+	api.Post("/system/update/plan", freshOTP, h.systemUpdatePlan)
+	api.Post("/system/update/apply", freshOTP, h.systemUpdateApply)
+	api.Get("/system/update/stream", freshOTP, h.systemUpdateStream)
+
 	api.Get("/audit", web(rolesAdmin...), h.listAudit)
 
 	// Fraud-signal dashboard (TAQ-21): plausibility flags and their review marks.

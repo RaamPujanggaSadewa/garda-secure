@@ -44,6 +44,10 @@ type Principal struct {
 	Realm    string
 	ClientID string
 	Roles    []string
+	// AuthTime is the "auth_time" claim: when the user last primary-authenticated
+	// at Keycloak. Used by fresh-OTP gates on destructive ops (TAQ-37 Part 2).
+	// Zero when the token carries no auth_time claim.
+	AuthTime time.Time
 	// Sites lists the site IDs a web user is limited to (Keycloak user
 	// attribute "sites" mapped into the access-token claim "sites", D-035).
 	// SitesRestricted is false when the claim is absent or empty: the user
@@ -316,6 +320,9 @@ func (v *Validator) Parse(tokenStr string) (*Principal, error) {
 		return nil, fmt.Errorf("token issued to client %q is not accepted", p.ClientID)
 	}
 	p.Roles = v.bindRoles(p.ClientID, extractRoles(claims))
+	if at, ok := claims["auth_time"].(float64); ok && at > 0 {
+		p.AuthTime = time.Unix(int64(at), 0)
+	}
 	if p.ClientID == v.webClient {
 		org, has := claims["client_org"]
 		p.SetAccessClaims(claims["sites"], org, has)
@@ -427,6 +434,30 @@ func RequirePlatformAdmin(realms []string) fiber.Handler {
 		if p == nil || !p.HasRole(RolePlatformAdmin) || (len(realms) > 0 && !slices.Contains(realms, p.Realm)) {
 			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
 				"error": "install-wide settings need the platform-admin role", "code": "platform_admin_required",
+			})
+		}
+		return c.Next()
+	}
+}
+
+// RequirePlatformAdminFreshOTP guards install-wide destructive ops
+// (TAQ-37 Part 2 PR 4): platform-admin role AND a primary auth within
+// `window` minutes AND a non-empty PLATFORM_ADMIN_REALMS. The auth_time
+// claim is set by Keycloak on sign-in (including OTP), so a token older
+// than `window` fails even if the bearer re-fetches it. Nothing unlocks
+// the gate when realms is empty: an install that never configured it
+// must stay closed to web-triggered updates (design §2.1.3).
+func RequirePlatformAdminFreshOTP(realms []string, window time.Duration) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		p := GetPrincipal(c)
+		if p == nil || !p.HasRole(RolePlatformAdmin) || len(realms) == 0 || !slices.Contains(realms, p.Realm) {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+				"error": "platform-admin + a fresh OTP sign-in required", "code": "platform_admin_required",
+			})
+		}
+		if p.AuthTime.IsZero() || time.Since(p.AuthTime) > window {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+				"error": "sign in again with your OTP to continue", "code": "fresh_otp_required",
 			})
 		}
 		return c.Next()

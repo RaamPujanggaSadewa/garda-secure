@@ -58,10 +58,16 @@ const (
 	EventOpsBackupStale    = "ops_backup_stale"    // no successful backup for > 26 h
 	EventOpsSOSUndelivered = "ops_sos_undelivered" // an SOS delivery gave up, or a site has no SOS recipients
 	EventOpsJobFailing     = "ops_job_failing"     // a scheduled job keeps failing
+	// EventOpsUpdateStuck fires when the host-agent's update state machine
+	// (TAQ-37 Part 2, D-114 §2.1.5) lands in the Needs_Human terminal state —
+	// rollback itself failed or a lossy-down migration refused auto-rollback.
+	// The alert is raised by the agent; this constant lets operators add an
+	// ops_alert_rule to route it. Resolves Architect TBD #3 (D-118).
+	EventOpsUpdateStuck = "ops_update_stuck"
 )
 
 // OpsEventTypes lists every ops event an ops rule can subscribe to.
-var OpsEventTypes = []string{EventOpsBackupFailed, EventOpsBackupStale, EventOpsSOSUndelivered, EventOpsJobFailing}
+var OpsEventTypes = []string{EventOpsBackupFailed, EventOpsBackupStale, EventOpsSOSUndelivered, EventOpsJobFailing, EventOpsUpdateStuck}
 
 // IsOpsEvent reports whether t is an install-wide operations event.
 func IsOpsEvent(t string) bool { return strings.HasPrefix(t, "ops_") }
@@ -351,6 +357,8 @@ var templates = map[string]map[string]template{
 			"SOS dari {guard} di {site} ({time}) tidak terkirim ke {recipient}: {reason}. Hubungi lokasi secara langsung dan periksa pengaturan notifikasi."},
 		EventOpsJobFailing: {"[OPS] Job {job} terus gagal",
 			"Job terjadwal {job} gagal {failures} kali berturut-turut. Error terakhir: {error}."},
+		EventOpsUpdateStuck: {"[OPS] Pembaruan macet — perlu intervensi",
+			"Pembaruan ke {target} berhenti pada status {state} pada {time}: {reason}. Operator harus menyelesaikannya secara manual (runbook §7)."},
 	},
 	"en": {
 		EventSOS: {"[SOS] {guard} at {site}",
@@ -389,6 +397,8 @@ var templates = map[string]map[string]template{
 			"SOS from {guard} at {site} ({time}) could not be delivered to {recipient}: {reason}. Contact the site directly and check the notification settings."},
 		EventOpsJobFailing: {"[OPS] Job {job} keeps failing",
 			"Scheduled job {job} failed {failures} times in a row. Last error: {error}."},
+		EventOpsUpdateStuck: {"[OPS] Update stuck — needs a human",
+			"The update to {target} halted at state {state} at {time}: {reason}. An operator must finish it manually (runbook §7)."},
 	},
 }
 

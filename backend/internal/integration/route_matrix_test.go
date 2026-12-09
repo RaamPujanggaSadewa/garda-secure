@@ -65,6 +65,10 @@ var unscopedRoutes = map[string][]string{
 		"GET /api/v1/settings/channels", "PUT /api/v1/settings/channels", "POST /api/v1/settings/channels/test",
 		"GET /api/v1/backups", "POST /api/v1/backups",
 		"GET /api/v1/system/status",
+		// Web-triggered update API (TAQ-37 Part 2, D-118). Stricter still:
+		// platform-admin + fresh OTP; carries no site/record id of a tenant.
+		"POST /api/v1/system/update/plan", "POST /api/v1/system/update/apply",
+		"GET /api/v1/system/update/stream",
 	},
 	// No tenant data without a ticket from the scoped POST /ws/ticket.
 	"public": {"GET /api/v1/ws/patrol"},

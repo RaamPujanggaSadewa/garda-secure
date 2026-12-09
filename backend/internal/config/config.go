@@ -47,6 +47,15 @@ type Config struct {
 	AppVersion        string
 	UpdateCheckURL    string
 	OffsiteStatusFile string
+	// UpdateRequestsDir, UpdateResultsDir, UpdateFreshOTPWindow configure the
+	// web-triggered update API (TAQ-37 Part 2, D-118). The API drops request
+	// files under UpdateRequestsDir (bind-mounted into the host-agent) and
+	// tails per-run progress lines from UpdateResultsDir for SSE. The
+	// platform-admin + fresh-OTP gate on /system/update/* rejects tokens
+	// whose auth_time is older than UpdateFreshOTPWindow.
+	UpdateRequestsDir    string
+	UpdateResultsDir     string
+	UpdateFreshOTPWindow time.Duration
 	// VendorRealm (VENDOR_REALM) is the security company's own realm; empty =
 	// client companies are off (TAQ-25).
 	VendorRealm string
@@ -153,6 +162,8 @@ func Load() (*Config, error) {
 		AppVersion:              os.Getenv("APP_VERSION"),
 		UpdateCheckURL:          updateCheckURL(os.Getenv("UPDATE_CHECK_URL")),
 		OffsiteStatusFile:       envOrDefault("OFFSITE_STATUS_FILE", "/status/offsite/securepatrol_offsite.prom"),
+		UpdateRequestsDir:       envOrDefault("UPDATE_REQUESTS_DIR", "/srv/garda-agent/requests"),
+		UpdateResultsDir:        envOrDefault("UPDATE_RESULTS_DIR", "/srv/garda-agent/results"),
 		VendorRealm:             strings.TrimSpace(os.Getenv("VENDOR_REALM")),
 		TrustedProxies:          splitList(envOrDefault("TRUSTED_PROXIES", DefaultTrustedProxies)),
 		WhatsAppAPIURLAllowlist: splitList(envOrDefault("WHATSAPP_API_URL_ALLOWLIST", "https://graph.facebook.com/")),
@@ -200,6 +211,12 @@ func Load() (*Config, error) {
 		}
 		*l.dst = n
 	}
+
+	window, err := envDuration("UPDATE_FRESH_OTP_WINDOW", 10*time.Minute)
+	if err != nil {
+		return nil, err
+	}
+	cfg.UpdateFreshOTPWindow = window
 
 	hour, err := strconv.Atoi(envOrDefault("BACKUP_HOUR", "2"))
 	if err != nil || hour < 0 || hour > 23 {
