@@ -30,13 +30,16 @@ void main() {
 
   for (final dark in [false, true]) {
     final mode = dark ? 'dark' : 'light';
+    // A bare PinPanel follows the app theme (Buku Jaga); the PinScreen is
+    // a Night Desk screen, always Graphite dark (D-122).
     final c = dark ? BukuColors.dark : BukuColors.light;
+    const g = BukuColors.graphiteDark;
 
     testWidgets('supervisor label: readable, at least 16, with an icon ($mode)', (tester) async {
       await open(tester, dark: dark);
       final label = find.text('Supervisor');
       expect(label, findsWidgets);
-      expect(contrast(colorOf(tester, label), c.surface), greaterThanOrEqualTo(4.5));
+      expect(contrast(colorOf(tester, label), g.surface), greaterThanOrEqualTo(4.5));
       expect(sizeOf(tester, label), greaterThanOrEqualTo(16));
       expect(find.byIcon(AppIcons.shieldCheck), findsWidgets, reason: 'a supervisor looks different without relying on colour');
     });
@@ -67,14 +70,17 @@ void main() {
     testWidgets('SOS strip text is sosFg on sos ($mode)', (tester) async {
       await open(tester, dark: dark);
       await tester.runAsync(() async => h.session.sosAlerts = [SosAlert(id: 'a', guardId: 'g-1', guardName: 'Budi', firedAt: DateTime.now())]);
+      // sosAlerts is a plain field here (the app notifies after a fetch):
+      // mount the screen afresh so it reads the new list.
+      await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(wrap(h, const PinScreen(), dark: dark));
       await tester.pump();
       final hint = find.descendant(of: find.byType(PinScreen), matching: find.text('Pilih nama Anda lalu masukkan PIN.'));
       final strip = find.textContaining('·');
       expect(strip, findsWidgets);
       for (final f in [strip, if (hint.evaluate().isNotEmpty) hint]) {
-        expect(colorOf(tester, f), c.sosFg);
-        expect(contrast(colorOf(tester, f), c.sos), greaterThanOrEqualTo(4.5));
+        expect(colorOf(tester, f), g.sosFg);
+        expect(contrast(colorOf(tester, f), g.sos), greaterThanOrEqualTo(4.5));
       }
     });
 
@@ -83,7 +89,7 @@ void main() {
       await tester.tap(find.text('Agus Pratama'));
       await tester.pump();
       final box = find.descendant(of: find.byWidgetPredicate((w) => w is SizedBox && w.width == 380), matching: find.byType(Container)).first;
-      expect((tester.widget<Container>(box).decoration! as BoxDecoration).color, c.surface);
+      expect((tester.widget<Container>(box).decoration! as BoxDecoration).color, g.surface);
     });
   }
 }

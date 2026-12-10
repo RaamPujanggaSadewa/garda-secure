@@ -36,6 +36,12 @@ const patrolStringsId = <String, String>{
   'pat2.photoHint': 'Foto harus memperlihatkan titik patroli dengan jelas, misalnya papan atau stiker QR yang rusak.',
   'pat2.manualSubmit': 'Simpan check-in',
   'pat2.photoFailed': 'Kamera tidak tersedia. Coba lagi.',
+  // Night Desk screens (D-122)
+  'nd.live': 'Live',
+  'nd.shift': 'Shift',
+  'nd.sos': 'Darurat',
+  'nd.queue': 'Antrean',
+  'nd.noPin': 'Tanpa PIN',
 };
 
 const patrolStringsEn = <String, String>{
@@ -75,4 +81,10 @@ const patrolStringsEn = <String, String>{
   'pat2.photoHint': 'The photo must clearly show the checkpoint, e.g. the damaged sign or QR sticker.',
   'pat2.manualSubmit': 'Save check-in',
   'pat2.photoFailed': 'Camera not available. Please try again.',
+  // Night Desk screens (D-122)
+  'nd.live': 'Live',
+  'nd.shift': 'Shift',
+  'nd.sos': 'Emergency',
+  'nd.queue': 'Queue',
+  'nd.noPin': 'No PIN needed',
 };

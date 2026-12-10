@@ -10,6 +10,8 @@ import '../../shared/widgets/sos_button.dart';
 import '../../shared/widgets/sync_indicator.dart';
 import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/graphite.dart';
+import '../../theme/night_desk.dart';
 import '../field_actions.dart';
 import 'manual_checkin_sheet.dart';
 import 'patrol_widgets.dart';
@@ -76,7 +78,7 @@ class _ActivePatrolViewState extends State<ActivePatrolView> {
         title: Text(title, textAlign: TextAlign.center),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: Text(body, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, height: 1.45, color: context.buku.muted)),
+          child: Text(body, textAlign: TextAlign.center, style: BukuText.ui(context.buku, size: 16, height: 1.45, color: context.buku.muted)),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
         actions: [
@@ -197,8 +199,18 @@ class _ActivePatrolViewState extends State<ActivePatrolView> {
 
     return Scaffold(
       key: _scaffold,
+      backgroundColor: context.buku.paper,
       appBar: AppBar(
-        title: Text(patrol.route.name, overflow: TextOverflow.ellipsis),
+        backgroundColor: Nd.shell,
+        toolbarHeight: 68,
+        shape: const Border(bottom: BorderSide(color: Nd.hair2)),
+        title: Row(children: [
+          if (MediaQuery.sizeOf(context).width >= 600) ...[CutTag(s.t('nd.live')), const SizedBox(width: 14)],
+          Flexible(
+              child: Text(patrol.route.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: BukuText.ui(context.buku, size: MediaQuery.sizeOf(context).width < 600 ? 17 : 20, weight: FontWeight.w600, heading: true))),
+        ]),
         actions: [
           const Center(child: SyncIndicator()),
           PopupMenuButton<String>(
@@ -215,7 +227,7 @@ class _ActivePatrolViewState extends State<ActivePatrolView> {
                 child: Row(children: [
                   Icon(AppIcons.circleX, color: context.buku.danger),
                   const SizedBox(width: 12),
-                  Text(s.t('pat.abandon'), style: TextStyle(color: context.buku.danger, fontWeight: FontWeight.w600)),
+                  Text(s.t('pat.abandon'), style: BukuText.ui(context.buku, color: context.buku.danger, weight: FontWeight.w600)),
                 ]),
               ),
             ],
@@ -262,40 +274,43 @@ class _ProgressHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final tt = Theme.of(context).textTheme;
-    return SectionCard(
+    final c = context.buku;
+    return NdCard(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(s.t('pat2.progressLabel'), style: tt.bodySmall),
-                    const SizedBox(height: 2),
-                    Text(s.t('pat.progress', {'a': progress.scanned, 'n': progress.total}), style: tt.titleLarge),
-                  ],
-                ),
+          Row(children: [
+            Expanded(child: NdLabel(s.t('pat2.progressLabel'))),
+            Text(s.t('pat2.startedAt', {'time': hhmm(patrol.startedAt)}), style: BukuText.ui(c, size: 14, color: c.muted)),
+          ]),
+          const SizedBox(height: 10),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text.rich(TextSpan(children: [
+              TextSpan(text: '${progress.scanned}', style: BukuText.mono(c, size: 44, weight: FontWeight.w600, color: c.text)),
+              TextSpan(text: ' / ${progress.total}', style: BukuText.mono(c, size: 24, weight: FontWeight.w400, color: c.muted)),
+            ])),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  Icon(AppIcons.timer, size: 18, color: c.muted),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(s.t('pat2.elapsed', {'t': durationText(s, now.difference(patrol.startedAt))}),
+                        overflow: TextOverflow.ellipsis, style: BukuText.ui(c, size: 16, weight: FontWeight.w600)),
+                  ),
+                ]),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(s.t('pat2.startedAt', {'time': hhmm(patrol.startedAt)}), style: tt.bodySmall),
-                  const SizedBox(height: 2),
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(AppIcons.timer, size: 18, color: context.buku.muted),
-                    const SizedBox(width: 4),
-                    Text(s.t('pat2.elapsed', {'t': durationText(s, now.difference(patrol.startedAt))}), style: tt.titleMedium),
-                  ]),
-                ],
-              ),
-            ],
+            ),
+          ]),
+          const SizedBox(height: 18),
+          PatrolLineBig(
+            progress: progress,
+            labels: true,
+            timeOf: (st) => st.scannedAt != null ? hhmm(st.scannedAt!) : (st.dueAt != null ? hhmm(st.dueAt!) : '—'),
           ),
-          const SizedBox(height: 14),
-          SegmentedProgress(progress: progress),
         ],
       ),
     );
@@ -319,39 +334,49 @@ class _NextCard extends StatelessWidget {
     final left = due == null ? null : minutesLeft(due, now);
     final soon = !overdue && left != null && left <= 3;
 
-    final Color dueColor = overdue ? context.buku.overdue : (soon ? context.buku.warn : context.buku.muted);
+    final Tone dueTone = overdue ? Tone.bad : (soon ? Tone.warn : Tone.mute);
     final String dueText = due == null
         ? s.t('pat2.noSla')
         : overdue
             ? s.t('pat.overdue', {'n': minutesOver(due, now)})
             : s.t('pat.dueIn', {'n': left});
 
-    return SectionCard(
-      padding: const EdgeInsets.all(22),
-      color: overdue ? context.buku.overdueBg : null,
-      borderColor: overdue ? context.buku.overdue.withValues(alpha: 0.55) : context.buku.border,
+    final c = context.buku;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(
+          top: const BorderSide(color: Nd.hair2),
+          right: const BorderSide(color: Nd.hair2),
+          bottom: const BorderSide(color: Nd.hair2),
+          left: BorderSide(color: overdue ? toneColors(Tone.bad).fg : Colors.white, width: 3),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Pill(text: s.t('pat.next'), color: overdue ? context.buku.overdue : context.buku.action, dot: true),
-              const SizedBox(width: 10),
-              Text(s.t('pat2.nextOf', {'i': progress.nextIndex! + 1, 'n': progress.total}), style: Theme.of(context).textTheme.bodySmall),
+              CutTag(s.t('pat.next')),
+              const SizedBox(width: 12),
+              Flexible(
+                child: NdLabel(s.t('pat2.nextOf', {'i': progress.nextIndex! + 1, 'n': progress.total})),
+              ),
             ],
           ),
+          const SizedBox(height: 16),
+          Text(st.checkpoint.name,
+              style:
+                  BukuText.ui(c, size: MediaQuery.sizeOf(context).width < 600 ? 28 : 34, weight: FontWeight.w700, spacing: -0.5, height: 1.1, heading: true)),
           const SizedBox(height: 14),
-          Text(st.checkpoint.name, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.5, height: 1.15, color: context.buku.text)),
-          const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Icon(overdue ? AppIcons.triangleAlert : AppIcons.clock, color: dueColor, size: 24),
-              const SizedBox(width: 8),
-              Flexible(child: Text(dueText, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: dueColor))),
-              if (due != null) ...[
-                const SizedBox(width: 10),
-                Text('· ${s.t('pat.due', {'time': hhmm(due)})}', style: TextStyle(fontSize: 16, color: context.buku.muted)),
-              ],
+              StatusBadge(dueText, tone: dueTone, size: 16),
+              if (due != null) Text(s.t('pat.due', {'time': hhmm(due)}), style: BukuText.mono(c, size: 15, color: c.muted)),
             ],
           ),
           const SizedBox(height: 22),
@@ -359,9 +384,10 @@ class _NextCard extends StatelessWidget {
             height: 76,
             child: FilledButton.icon(
               onPressed: onScan,
+              // The screen's one main action: cut corner on Graphite.
               style: FilledButton.styleFrom(
-                textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                textStyle: BukuText.ui(context.buku, size: 22, weight: FontWeight.w700, heading: true),
+                shape: context.buku.graphite ? const CutCornerBorder() : RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               icon: const Icon(AppIcons.scanQrCode, size: 32),
               label: Text(s.t('pat.scan')),
@@ -372,7 +398,7 @@ class _NextCard extends StatelessWidget {
             height: 56,
             child: OutlinedButton.icon(
               onPressed: onManual,
-              style: OutlinedButton.styleFrom(backgroundColor: context.buku.surface),
+              style: OutlinedButton.styleFrom(side: const BorderSide(color: Nd.faint)),
               icon: const Icon(AppIcons.camera),
               label: Text(s.t('pat.manual')),
             ),
@@ -400,7 +426,7 @@ class _AllDoneCard extends StatelessWidget {
         children: [
           Icon(AppIcons.circleCheck, color: context.buku.ok, size: 56),
           const SizedBox(height: 12),
-          Text(s.t('pat2.allDone'), textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: context.buku.text)),
+          Text(s.t('pat2.allDone'), textAlign: TextAlign.center, style: BukuText.ui(context.buku, size: 24, weight: FontWeight.w700, heading: true)),
           const SizedBox(height: 6),
           Text(s.t('pat2.allDoneSub'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.buku.muted)),
           const SizedBox(height: 20),
@@ -408,7 +434,7 @@ class _AllDoneCard extends StatelessWidget {
             height: 64,
             child: FilledButton.icon(
               onPressed: onFinish,
-              style: FilledButton.styleFrom(textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+              style: mainActionStyle(context.buku, textStyle: BukuText.ui(context.buku, size: 19, weight: FontWeight.w700, heading: true)),
               icon: const Icon(AppIcons.flag, size: 26),
               label: Text(s.t('pat.finish')),
             ),
@@ -436,12 +462,12 @@ class _CheckpointList extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
       child: Row(
         children: [
-          Expanded(child: Text(s.t('pat2.checkpoints'), style: Theme.of(context).textTheme.titleMedium)),
-          Text(s.t('pat.points', {'n': progress.total}), style: Theme.of(context).textTheme.bodySmall),
+          Expanded(child: Text(s.t('pat2.checkpoints'), style: BukuText.ui(context.buku, size: 18, weight: FontWeight.w600, heading: true))),
+          Text(s.t('pat.points', {'n': progress.total}), style: BukuText.mono(context.buku, size: 14, color: context.buku.muted)),
         ],
       ),
     );
-    return SectionCard(
+    return NdCard(
       padding: EdgeInsets.zero,
       child: Column(
         mainAxisSize: scroll ? MainAxisSize.max : MainAxisSize.min,
@@ -477,32 +503,45 @@ class _CheckpointRow extends StatelessWidget {
       if (due != null) s.t('pat.due', {'time': hhmm(due)}) else if (!state.scanned) s.t('pat2.noSla'),
       if (overdue && due != null) s.t('pat.overdue', {'n': minutesOver(due, now)}),
     ];
-    final color = state.status == CpStatus.pending ? context.buku.muted : statusColor(context.buku, state.status);
-    final pills = [
-      if (state.method == 'manual') Pill(text: s.t('pat2.manualBadge'), color: context.buku.muted, icon: AppIcons.camera),
-      Pill(text: statusLabel(s, state.status), color: color),
+    final c = context.buku;
+    final pills = <Widget>[
+      if (state.method == 'manual') CutTag(s.t('pat2.manualBadge'), light: false, size: 11),
+      StatusBadge(statusLabel(s, state.status), tone: state.scanned && state.status == CpStatus.onTime ? Tone.ok : toneOf(state.status)),
     ];
-    return LayoutBuilder(builder: (context, c) {
+    return LayoutBuilder(builder: (context, box) {
       // Narrow screens put the status under the name so names don't wrap.
-      final narrow = c.maxWidth < 480;
+      final narrow = box.maxWidth < 480;
       return Container(
-        color: next ? (overdue ? context.buku.overdueBg : context.buku.paper) : null,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        decoration: BoxDecoration(
+          color: next ? Nd.raised : null,
+          border: Border(left: BorderSide(color: next ? (overdue ? toneColors(Tone.bad).fg : Colors.white) : Colors.transparent, width: 3)),
+        ),
+        padding: const EdgeInsets.fromLTRB(15, 14, 18, 14),
         constraints: const BoxConstraints(minHeight: 72),
         child: Row(
           children: [
-            CheckpointMarker(index: index, state: state, next: next),
+            SizedBox(
+              width: 34,
+              child: Text((index + 1).clamp(0, 99).toString().padLeft(2, '0'), style: BukuText.mono(c, size: 15, weight: FontWeight.w600, color: next ? c.text : c.muted)),
+            ),
+            CustomPaint(
+              size: const Size(22, 18),
+              painter: ParallelogramPainter(
+                fill: state.scanned ? (state.status == CpStatus.late ? toneColors(Tone.warn).fg : Nd.scanned) : (next ? c.paper : null),
+                stroke: state.scanned ? null : (next ? Colors.white : Nd.faint),
+                strokeWidth: next ? 2 : 1.5,
+              ),
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(state.checkpoint.name, style: TextStyle(fontSize: 16.5, fontWeight: next ? FontWeight.w700 : FontWeight.w600, color: context.buku.text)),
+                  Text(state.checkpoint.name, style: BukuText.ui(context.buku, size: 16.5, weight: next ? FontWeight.w700 : FontWeight.w600)),
                   const SizedBox(height: 3),
                   Text(
                     parts.join(' · '),
-                    style: TextStyle(
-                        fontSize: 14, color: overdue ? context.buku.overdue : context.buku.muted, fontWeight: overdue ? FontWeight.w600 : FontWeight.w400),
+                    style: BukuText.ui(c, size: 14, color: overdue ? toneColors(Tone.bad).fg : c.muted, weight: overdue ? FontWeight.w600 : FontWeight.w400),
                   ),
                   if (narrow) ...[
                     const SizedBox(height: 8),
@@ -532,7 +571,7 @@ class _BottomBar extends StatelessWidget {
     final finish = allDone
         ? FilledButton.icon(
             onPressed: onFinish,
-            style: FilledButton.styleFrom(),
+            style: mainActionStyle(context.buku),
             icon: const Icon(AppIcons.flag),
             label: Text(s.t('pat.finish')),
           )
@@ -551,10 +590,10 @@ class PatrolBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final hint = Text(s.t('sos.hold'), style: TextStyle(fontSize: 14, color: context.buku.muted, fontWeight: FontWeight.w500));
+    final hint = Text(s.t('sos.hold'), style: BukuText.ui(context.buku, size: 14, color: context.buku.muted, weight: FontWeight.w500));
     return Material(
-      color: context.buku.surface,
-      shape: Border(top: BorderSide(color: context.buku.border)),
+      color: context.buku.graphite ? Nd.shell : context.buku.surface,
+      shape: Border(top: BorderSide(color: context.buku.graphite ? Nd.hair2 : context.buku.border)),
       child: SafeArea(
         top: false,
         child: Padding(

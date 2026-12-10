@@ -9,6 +9,7 @@ import '../../shared/models/models.dart';
 import '../../shared/widgets/sync_indicator.dart';
 import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/graphite.dart';
 import '../field_actions.dart';
 import 'active_patrol_view.dart';
 import 'progress.dart';
@@ -18,11 +19,12 @@ import '../../theme/app_icons.dart';
 
 /// Patrol (FR-PAT-02..05), pushed full screen from home: the route picker
 /// when no patrol runs, otherwise the running patrol, then a short summary.
+/// Night Watch · Graphite (D-121).
 class PatrolScreen extends StatelessWidget {
   const PatrolScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const _PatrolFlow();
+  Widget build(BuildContext context) => const GraphiteScope(alwaysDark: true, child: _PatrolFlow());
 }
 
 class _Summary {
@@ -217,11 +219,14 @@ class _RouteCard extends StatelessWidget {
                     width: 26,
                     height: 26,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: context.buku.border, width: 1.5)),
-                    child: Text('${i + 1}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.buku.muted)),
+                    decoration: BoxDecoration(
+                        shape: context.buku.graphite ? BoxShape.rectangle : BoxShape.circle, border: Border.all(color: context.buku.border, width: 1.5)),
+                    child: context.buku.graphite
+                        ? Text('${i + 1}', style: BukuText.mono(context.buku, size: 14, weight: FontWeight.w600, color: context.buku.muted))
+                        : Text('${i + 1}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.buku.muted)),
                   ),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(cps[i].name, style: TextStyle(fontSize: 15, color: context.buku.text), overflow: TextOverflow.ellipsis)),
+                  Expanded(child: Text(cps[i].name, style: BukuText.ui(context.buku, size: 15), overflow: TextOverflow.ellipsis)),
                   if (cps[i].slaMinutes != null) Text(s.t('common.minutes', {'n': cps[i].slaMinutes}), style: tt.bodySmall),
                 ],
               ),
@@ -236,7 +241,7 @@ class _RouteCard extends StatelessWidget {
             height: 60,
             child: FilledButton.icon(
               onPressed: disabled ? null : onStart,
-              style: FilledButton.styleFrom(textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              style: FilledButton.styleFrom(textStyle: BukuText.ui(context.buku, size: 18, weight: FontWeight.w700, heading: true)),
               icon: busy
                   ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: context.buku.actionFg))
                   : const Icon(AppIcons.play, size: 28),
@@ -334,7 +339,7 @@ class _CompletedViewState extends State<_CompletedView> {
                     child: Container(
                       width: 96,
                       height: 96,
-                      decoration: BoxDecoration(color: context.buku.okBg, shape: BoxShape.circle),
+                      decoration: BoxDecoration(color: context.buku.okBg, shape: context.buku.graphite ? BoxShape.rectangle : BoxShape.circle),
                       child: Icon(AppIcons.badgeCheck, color: context.buku.ok, size: 60),
                     ),
                   ),

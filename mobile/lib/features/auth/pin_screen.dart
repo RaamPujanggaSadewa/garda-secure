@@ -14,6 +14,8 @@ import '../../shared/widgets/sos_button.dart';
 import '../../shared/widgets/sync_indicator.dart';
 import '../../shared/widgets/ui.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/graphite.dart';
+import '../../theme/night_desk.dart';
 import '../device/device_info_screen.dart';
 import '../../theme/app_icons.dart';
 
@@ -21,14 +23,22 @@ import '../../theme/app_icons.dart';
 /// The PIN is checked locally against the synced bcrypt hash, so switching
 /// guards works offline, and by the server when it is reachable (D-035).
 /// After picking a name, SOS can be held without a PIN (MOB-3).
-class PinScreen extends StatefulWidget {
+/// Night Desk layout of Night Watch · Graphite, always dark (D-122).
+class PinScreen extends StatelessWidget {
   const PinScreen({super.key});
 
   @override
-  State<PinScreen> createState() => _PinScreenState();
+  Widget build(BuildContext context) => const GraphiteScope(alwaysDark: true, child: _PinView());
 }
 
-class _PinScreenState extends State<PinScreen> {
+class _PinView extends StatefulWidget {
+  const _PinView();
+
+  @override
+  State<_PinView> createState() => _PinViewState();
+}
+
+class _PinViewState extends State<_PinView> {
   RosterGuard? _selected;
   String _query = '';
 
@@ -37,8 +47,13 @@ class _PinScreenState extends State<PinScreen> {
     if (wide) {
       setState(() => _selected = g);
     } else {
+      // A new route does not inherit the scope: wrap it again.
       Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => Scaffold(backgroundColor: context.buku.paper, body: SafeArea(child: PinPanel(guard: g, onCancel: () => Navigator.pop(context))))));
+          builder: (_) => GraphiteScope(
+              alwaysDark: true,
+              child: Builder(
+                  builder: (context) =>
+                      Scaffold(backgroundColor: context.buku.paper, body: SafeArea(child: PinPanel(guard: g, onCancel: () => Navigator.pop(context))))))));
     }
   }
 
@@ -52,10 +67,16 @@ class _PinScreenState extends State<PinScreen> {
     final picker = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(s.t('lock.title'), style: TextStyle(color: context.buku.text, fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -0.4)),
-        const SizedBox(height: 6),
-        Text(s.t('lock.subtitle'), style: TextStyle(color: context.buku.muted, fontSize: 15)),
-        const SizedBox(height: 20),
+        Row(children: [
+          CutTag(s.t('nd.shift')),
+          const SizedBox(width: 12),
+          Expanded(child: NdLabel((wide ? session.device?.name : session.site?.name) ?? '')),
+        ]),
+        const SizedBox(height: 14),
+        Text(s.t('lock.title'), style: BukuText.ui(context.buku, size: wide ? 40 : 30, weight: FontWeight.w700, spacing: -0.4, height: 1.1, heading: true)),
+        const SizedBox(height: 8),
+        Text(s.t('lock.subtitle'), style: BukuText.ui(context.buku, size: 16, color: context.buku.muted)),
+        const SizedBox(height: 24),
         if (session.roster.length > 8)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -68,9 +89,10 @@ class _PinScreenState extends State<PinScreen> {
                 prefixIcon: Icon(AppIcons.search, color: context.buku.muted),
                 filled: true,
                 fillColor: context.buku.surface,
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(BukuRadius.card), borderSide: BorderSide(color: context.buku.border)),
+                enabledBorder:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(context.buku.cardRadius), borderSide: BorderSide(color: context.buku.border)),
                 focusedBorder:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(BukuRadius.card), borderSide: BorderSide(color: context.buku.borderStrong)),
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(context.buku.cardRadius), borderSide: BorderSide(color: context.buku.borderStrong)),
               ),
             ),
           ),
@@ -79,7 +101,7 @@ class _PinScreenState extends State<PinScreen> {
               ? _EmptyRoster(onSync: session.syncReference)
               : GridView.builder(
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: wide ? 220 : 200, mainAxisExtent: 148, crossAxisSpacing: 14, mainAxisSpacing: 14),
+                      maxCrossAxisExtent: wide ? 230 : 200, mainAxisExtent: 148, crossAxisSpacing: 12, mainAxisSpacing: 12),
                   itemCount: roster.length,
                   itemBuilder: (_, i) => _GuardCard(guard: roster[i], selected: roster[i].id == _selected?.id, onTap: () => _select(roster[i])),
                 ),
@@ -91,39 +113,41 @@ class _PinScreenState extends State<PinScreen> {
       backgroundColor: context.buku.paper,
       body: ColoredBox(
         color: context.buku.paper,
-        child: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.all(wide ? 32 : 20),
-            child: Column(
-              children: [
-                const _LockTopBar(),
-                if (session.sosAlerts.isNotEmpty) ...[const SizedBox(height: 16), _SosStrip(count: session.sosAlerts.length)],
-                if (session.lockNotice != null) ...[const SizedBox(height: 16), _LockNotice(notice: session.lockNotice!, onClose: session.clearLockNotice)],
-                SizedBox(height: wide ? 28 : 20),
-                Expanded(
-                  child: wide
-                      ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Expanded(flex: 3, child: picker),
-                          const SizedBox(width: 28),
-                          SizedBox(
-                            width: 380,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                  color: context.buku.surface,
-                                  borderRadius: BorderRadius.circular(BukuRadius.card),
-                                  border: Border.all(color: context.buku.border)),
-                              child: _selected == null
-                                  ? _PickHint()
-                                  : PinPanel(key: ValueKey(_selected!.id), guard: _selected!, onCancel: () => setState(() => _selected = null)),
-                            ),
-                          ),
-                        ])
-                      : picker,
+        child: Column(children: [
+          const _LockTopBar(),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(wide ? 32 : 20, wide ? 12 : 4, wide ? 32 : 20, wide ? 32 : 20),
+                child: Column(
+                  children: [
+                    if (session.sosAlerts.isNotEmpty) ...[const SizedBox(height: 16), _SosStrip(count: session.sosAlerts.length)],
+                    if (session.lockNotice != null) ...[const SizedBox(height: 16), _LockNotice(notice: session.lockNotice!, onClose: session.clearLockNotice)],
+                    SizedBox(height: wide ? 28 : 20),
+                    Expanded(
+                      child: wide
+                          ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              Expanded(flex: 3, child: picker),
+                              const SizedBox(width: 28),
+                              SizedBox(
+                                width: 380,
+                                child: Container(
+                                  decoration: BoxDecoration(color: context.buku.surface, border: Border.all(color: Nd.hair2)),
+                                  child: _selected == null
+                                      ? _PickHint()
+                                      : PinPanel(key: ValueKey(_selected!.id), guard: _selected!, onCancel: () => setState(() => _selected = null)),
+                                ),
+                              ),
+                            ])
+                          : picker,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
+        ]),
       ),
     );
   }
@@ -135,26 +159,50 @@ class _LockTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = context.watch<DeviceSession>();
-    return Row(
-      children: [
-        const BrandMark(size: 40),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(session.site?.name ?? 'GARDA',
-                style: TextStyle(color: context.buku.text, fontSize: 17, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
-            Text(session.device?.name ?? '', style: TextStyle(color: context.buku.muted, fontSize: 14), overflow: TextOverflow.ellipsis),
-          ]),
+    final c = context.buku;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    return CutTexture(
+      child: Container(
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Nd.hair2))),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(narrow ? 16 : 32, 14, narrow ? 8 : 24, 14),
+            child: Row(
+              children: [
+                // Graphite: the GARDA wordmark, then a hairline, then the post.
+                if (c.graphite) ...[
+                  Wordmark(height: narrow ? 15 : 18),
+                  if (!narrow) Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 20), color: Nd.hair2),
+                ] else ...[
+                  const BrandMark(size: 40),
+                  const SizedBox(width: 14),
+                ],
+                if (narrow)
+                  const Spacer()
+                else
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(session.site?.name ?? 'GARDA', style: BukuText.ui(c, size: 17, weight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+                      Text(session.device?.name ?? '', style: BukuText.ui(c, size: 14, color: c.muted), overflow: TextOverflow.ellipsis),
+                    ]),
+                  ),
+                if (MediaQuery.sizeOf(context).width >= 600) ...[
+                  const _Clock(),
+                  Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 18), color: Nd.hair2),
+                ],
+                const SyncIndicator(),
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: S.of(context).t('dev.title'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DeviceInfoScreen())),
+                  icon: Icon(AppIcons.settings, color: context.buku.muted),
+                ),
+              ],
+            ),
+          ),
         ),
-        if (MediaQuery.sizeOf(context).width >= 600) ...[const _Clock(), const SizedBox(width: 16)],
-        const SyncIndicator(),
-        const SizedBox(width: 4),
-        IconButton(
-          tooltip: S.of(context).t('dev.title'),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DeviceInfoScreen())),
-          icon: Icon(AppIcons.settings, color: context.buku.muted),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -180,8 +228,8 @@ class _ClockState extends State<_Clock> {
     final now = AppClock.siteNow();
     final lang = S.of(context).lang;
     return Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-      Text(DateFormat.Hm().format(now), style: BukuText.mono(context.buku, size: 22, weight: FontWeight.w600)),
-      Text(DateFormat('EEE, d MMM', lang).format(now), style: TextStyle(color: context.buku.muted, fontSize: 14)),
+      Text(DateFormat.Hm().format(now), style: BukuText.mono(context.buku, size: 30, weight: FontWeight.w600)),
+      Text(DateFormat('EEE, d MMM', lang).format(now), style: BukuText.ui(context.buku, size: 13, color: context.buku.muted)),
     ]);
   }
 }
@@ -197,12 +245,12 @@ class _SosStrip extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(color: context.buku.sos, borderRadius: BorderRadius.circular(BukuRadius.card)),
+      decoration: BoxDecoration(color: context.buku.sos, border: Border(left: BorderSide(color: context.buku.sosFg, width: 4))),
       child: Row(children: [
         Icon(AppIcons.siren, color: context.buku.sosFg),
         const SizedBox(width: 10),
-        Expanded(child: Text('${s.t('sos.alertsTitle')} · $count', style: TextStyle(color: context.buku.sosFg, fontWeight: FontWeight.w600))),
-        Text(s.t('lock.subtitle'), style: TextStyle(color: context.buku.sosFg, fontSize: 14)),
+        Expanded(child: Text('${s.t('sos.alertsTitle')} · $count', style: BukuText.ui(context.buku, color: context.buku.sosFg, weight: FontWeight.w600))),
+        Text(s.t('lock.subtitle'), style: BukuText.ui(context.buku, color: context.buku.sosFg, size: 14)),
       ]),
     );
   }
@@ -226,7 +274,7 @@ class _LockNotice extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
-      decoration: BoxDecoration(color: context.buku.warnBg, borderRadius: BorderRadius.circular(BukuRadius.card)),
+      decoration: BoxDecoration(color: context.buku.warnBg, borderRadius: BorderRadius.circular(context.buku.cardRadius)),
       child: Row(children: [
         Icon(AppIcons.shieldAlert, color: context.buku.warn),
         const SizedBox(width: 10),
@@ -236,7 +284,7 @@ class _LockNotice extends StatelessWidget {
               s.t('sec.lockedByServer', {'name': notice['name'] ?? ''}),
               if (detail != null) detail
             ].join(' '),
-            style: TextStyle(color: context.buku.warn, fontWeight: FontWeight.w500),
+            style: BukuText.ui(context.buku, color: context.buku.warn, weight: FontWeight.w500),
           ),
         ),
         IconButton(onPressed: onClose, tooltip: s.t('common.close'), icon: Icon(AppIcons.x, color: context.buku.muted)),
@@ -255,42 +303,41 @@ class _GuardCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final c = context.buku;
+    // Night Desk: flat Graphite 900 tiles with a hairline; the selected guard
+    // is raised with a white edge, not a tint.
     return Material(
-      color: selected ? context.buku.paper : context.buku.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(BukuRadius.card),
-        side: BorderSide(color: selected ? context.buku.borderStrong : context.buku.border, width: selected ? 2 : 1),
-      ),
+      color: selected ? Nd.raised : c.surface,
+      shape: Border.fromBorderSide(BorderSide(color: selected ? c.text : Nd.hair2, width: selected ? 2 : 1)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(BukuRadius.card),
         onTap: onTap,
         child: Opacity(
           opacity: guard.hasPin ? 1 : 0.55,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Avatar(initials: guard.initials, size: 54),
-                const SizedBox(height: 10),
-                Flexible(
-                  child: Text(guard.name,
-                      maxLines: 2,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: context.buku.text, fontWeight: FontWeight.w600, height: 1.2)),
-                ),
-                const SizedBox(height: 4),
-                if (guard.isSupervisor)
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(AppIcons.shieldCheck, size: 18, color: context.buku.text),
-                    const SizedBox(width: 4),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Avatar(initials: guard.initials, size: 48),
+                  const Spacer(),
+                  if (guard.employeeId != null)
                     Flexible(
-                        child: Text(s.t('lock.supervisor'),
-                            overflow: TextOverflow.ellipsis, style: TextStyle(color: context.buku.text, fontSize: 16, fontWeight: FontWeight.w600))),
-                  ])
-                else if (guard.employeeId != null)
-                  Text(guard.employeeId!, style: BukuText.mono(context.buku, size: 14, color: context.buku.muted)),
+                      flex: 3,
+                      child: Text(guard.employeeId!, overflow: TextOverflow.ellipsis, style: BukuText.mono(c, size: 13, color: c.muted)),
+                    ),
+                ]),
+                const Spacer(),
+                Text(guard.name,
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: BukuText.ui(c, size: 17, weight: FontWeight.w600, height: 1.2, heading: true)),
+                if (guard.isSupervisor) ...[
+                  const SizedBox(height: 4),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(AppIcons.shieldCheck, size: 18, color: c.text),
+                    const SizedBox(width: 6),
+                    Flexible(child: Text(s.t('lock.supervisor'), overflow: TextOverflow.ellipsis, style: BukuText.ui(c, size: 16, weight: FontWeight.w600))),
+                  ]),
+                ],
               ],
             ),
           ),
@@ -308,7 +355,7 @@ class _PickHint extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(AppIcons.pointer, size: 44, color: context.buku.muted),
             const SizedBox(height: 12),
-            Text(S.of(context).t('lock.subtitle'), textAlign: TextAlign.center, style: TextStyle(color: context.buku.muted)),
+            Text(S.of(context).t('lock.subtitle'), textAlign: TextAlign.center, style: BukuText.ui(context.buku, color: context.buku.muted)),
           ]),
         ),
       );
@@ -328,7 +375,7 @@ class _EmptyRoster extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(AppIcons.userX, size: 48, color: context.buku.muted),
           const SizedBox(height: 14),
-          Text(s.t('lock.empty'), textAlign: TextAlign.center, style: TextStyle(color: context.buku.muted, fontSize: 15, height: 1.45)),
+          Text(s.t('lock.empty'), textAlign: TextAlign.center, style: BukuText.ui(context.buku, color: context.buku.muted, size: 15, height: 1.45)),
           const SizedBox(height: 18),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: context.buku.text, side: BorderSide(color: context.buku.borderStrong)),
@@ -427,29 +474,34 @@ class _PinPanelState extends State<PinPanel> {
       return _PanelFrame(
           guard: g,
           onCancel: widget.onCancel,
-          child: Text(s.t('lock.noPin'), textAlign: TextAlign.center, style: TextStyle(color: context.buku.warn, fontSize: 16, height: 1.45)));
+          child: Text(s.t('lock.noPin'), textAlign: TextAlign.center, style: BukuText.ui(context.buku, color: context.buku.warn, size: 16, height: 1.45)));
     }
     final stale = context.select<DeviceSession, bool>((x) => x.rosterStale);
     return _PanelFrame(
       guard: g,
       onCancel: widget.onCancel,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(s.t('lock.enterPin'), style: TextStyle(color: context.buku.muted)),
+        NdLabel(s.t('lock.enterPin')),
         const SizedBox(height: 14),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             for (var i = 0; i < 6; i++)
+              // Night Desk: one square cell per digit; the filled cells get a
+              // white block, the next one a white edge, digits 5-6 are faint.
               AnimatedContainer(
                 duration: const Duration(milliseconds: 120),
-                margin: const EdgeInsets.symmetric(horizontal: 6),
-                width: 14,
-                height: 14,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                width: 38,
+                height: 46,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: i < _pin.length ? context.buku.text : Colors.transparent,
-                  border: Border.all(color: i < 4 ? context.buku.muted : context.buku.borderStrong, width: 1.5),
+                  color: context.buku.graphite ? context.buku.paper : null,
+                  shape: context.buku.graphite ? BoxShape.rectangle : BoxShape.circle,
+                  border: Border.all(
+                      color: i == _pin.length ? context.buku.text : (i < 4 ? context.buku.borderStrong : context.buku.border), width: i == _pin.length ? 2 : 1),
                 ),
+                child: i < _pin.length ? Container(width: 12, height: 12, color: context.buku.text) : null,
               ),
           ],
         ),
@@ -460,12 +512,12 @@ class _PinPanelState extends State<PinPanel> {
                 ? Row(mainAxisSize: MainAxisSize.min, children: [
                     SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: context.buku.muted)),
                     const SizedBox(width: 10),
-                    Text(s.t('lock.checking'), style: TextStyle(color: context.buku.muted)),
+                    Text(s.t('lock.checking'), style: BukuText.ui(context.buku, color: context.buku.muted)),
                   ])
                 : Text(
                     wait > 0 ? s.t('lock.tooMany', {'s': wait}) : (_error ?? (stale ? s.t('sec.rosterStale') : '')),
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: context.buku.danger, fontSize: 16, fontWeight: FontWeight.w500),
+                    style: BukuText.ui(context.buku, color: context.buku.danger, size: 16, weight: FontWeight.w500),
                   ),
           ),
         ),
@@ -496,18 +548,20 @@ class _PanelFrame extends StatelessWidget {
             label: Text(s.t('common.back')),
           ),
           const Spacer(),
-          // MOB-3: an emergency never waits for a PIN — always in view.
-          Flexible(
-            flex: 3,
-            child: Text(s.t('sec.sosLockHint'), textAlign: TextAlign.right, style: TextStyle(color: context.buku.muted, fontSize: 14, height: 1.3)),
+          // MOB-3: an emergency never waits for a PIN — always in view. A
+          // short caption under the button; the full hint is read out.
+          Semantics(
+            hint: s.t('sec.sosLockHint'),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SosButton(compact: true, asGuard: guard),
+              const SizedBox(height: 6),
+              Text(s.t('nd.noPin'), style: BukuText.ui(context.buku, color: context.buku.muted, size: 14, weight: FontWeight.w600)),
+            ]),
           ),
-          const SizedBox(width: 10),
-          SosButton(compact: true, asGuard: guard),
         ]),
         const SizedBox(height: 4),
-        Avatar(initials: guard.initials, size: 64),
-        const SizedBox(height: 12),
-        Text(s.t('lock.hello', {'name': guard.name.split(' ').first}), style: TextStyle(color: context.buku.text, fontSize: 20, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Text(s.t('lock.hello', {'name': guard.name.split(' ').first}), style: BukuText.ui(context.buku, size: 26, weight: FontWeight.w700, heading: true)),
         const SizedBox(height: 20),
         child,
       ]),
@@ -525,19 +579,27 @@ class _Keypad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget key(Widget child, VoidCallback? onTap, {Color? bg}) => Padding(
+    final c = context.buku;
+    // Graphite: sharp square keys with a hairline; the OK key is the panel's
+    // one filled action and gets the cut corner.
+    ShapeBorder shape(Color? bg, {bool ok = false}) => !c.graphite
+        ? const CircleBorder()
+        : ok
+            ? const CutCornerBorder()
+            : (bg == Colors.transparent ? const RoundedRectangleBorder() : RoundedRectangleBorder(side: BorderSide(color: c.border)));
+    Widget key(Widget child, VoidCallback? onTap, {Color? bg, bool ok = false}) => Padding(
           padding: const EdgeInsets.all(6),
           child: Material(
-            color: bg ?? context.buku.surface,
-            shape: const CircleBorder(),
+            color: bg ?? (c.graphite ? c.paper : c.surface),
+            shape: shape(bg, ok: ok),
             child: InkWell(
-              customBorder: const CircleBorder(),
+              customBorder: shape(bg, ok: ok),
               onTap: enabled ? onTap : null,
-              child: SizedBox(width: 74, height: 74, child: Center(child: child)),
+              child: SizedBox(width: 72, height: 72, child: Center(child: child)),
             ),
           ),
         );
-    Text digit(String d) => Text(d, style: TextStyle(color: context.buku.text, fontSize: 28, fontWeight: FontWeight.w500));
+    Text digit(String d) => Text(d, style: c.graphite ? BukuText.mono(c, size: 30) : TextStyle(color: c.text, fontSize: 28, fontWeight: FontWeight.w500));
     return Column(mainAxisSize: MainAxisSize.min, children: [
       for (final row in const [
         ['1', '2', '3'],
@@ -549,7 +611,7 @@ class _Keypad extends StatelessWidget {
         key(Icon(AppIcons.delete, color: context.buku.muted), onBack, bg: Colors.transparent),
         key(digit('0'), () => onDigit('0')),
         key(Icon(AppIcons.arrowRight, color: onOk == null ? context.buku.borderStrong : context.buku.actionFg, size: 30), onOk,
-            bg: onOk == null ? Colors.transparent : context.buku.action),
+            bg: onOk == null ? Colors.transparent : context.buku.action, ok: onOk != null),
       ]),
     ]);
   }

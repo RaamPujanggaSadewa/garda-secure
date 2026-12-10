@@ -3,7 +3,7 @@
 Append-only. To change a decision, add a new entry that supersedes the old one
 and mark the old one `Superseded by D-xxx`. Product-level questions also appear
 in PRD §9 (OQ-x). New entries go at the bottom with the next free number
-(currently D-086). D-054 to D-057 were never used (numbers skipped when work was
+(currently D-123). D-054 to D-057 were never used (numbers skipped when work was
 renumbered); nothing in the repo refers to them.
 
 ---
@@ -1746,3 +1746,25 @@ G(1), answered by the owner on 2026-12-08.
 - **Related.** D-114 (host-agent architecture; this PR completes its deployment surface), D-117 (shares
   the same bind directory for the `token-rotate.json` request), D-118 (writer of the request files),
   D-119 (web UI that drives the plan/apply flow).
+### D-121 - Tablet: Night Watch · Graphite brand (v1.1) as an example on lock, home, patrol and SOS
+- Status: accepted 2026-12-08. Display only: no change to behaviour, API, outbox, i18n keys or touch sizes. Mobile counterpart of the web example (D-106).
+- **Tokens.** `BukuColors.graphiteLight` and `graphiteDark` sit next to Buku Jaga with the same fields and the web's `.theme-graphite` values: gray from the logo's Garda Slate, no blue; graphite (light) or white (dark) marks active and live; colour is status only; SOS `#D92D30` with white (4.8:1). `BukuColors` gained `radius`/`cardRadius` (Buku Jaga 6/10, Graphite 0), `sans` and a `graphite` flag; shared widgets read them, so they follow either brand.
+- **Scope.** As on the web, screen by screen: `GraphiteScope` (`lib/theme/graphite.dart`) puts the Graphite theme of the current brightness on the lock/PIN screen, home, the patrol flow (route picker, running patrol, summary) and the SOS delivery strip (app-wide). Dialogs and sheets opened there follow it. Every other screen keeps Buku Jaga.
+- **Both themes, dark first.** The tablet follows the system mode (D-083) and is used outdoors by day and on night shifts, so both are designed: dark (Graphite 925/900, the brand's "Night Watch") keeps glare low at night; light (paper and white, graphite text) stays readable in sunlight. Every text, status and SOS pair is at least 4.5:1 in both (`theme_test.dart`).
+- **Shape and type.** Corners are sharp. The one filled main action of a screen (home "Mulai/Lanjutkan patroli", patrol "Pindai QR" and "Selesaikan", the PIN OK key, the SOS "Tanggapi") has a 10 dp 55 degree cut on its top-right (`CutCornerBorder`). Status dots, avatars, PIN dots, keypad keys and checkpoint markers are squares. Archivo is self-hosted as the same latin variable file as the web (`assets/fonts/Archivo-Variable.ttf`, converted from woff2; OFL in `OFL-Archivo.txt`); Flutter maps `fontWeight` to its weight axis, so only headings set a width variation (112). IBM Plex Mono stays for times, codes and counts.
+- **Screens.** Lock: GARDA wordmark (`assets/brand/garda-wordmark.png` from the design repo, tinted with the text colour), selected guard outlined in the active colour. Home: the SOS alert is a red-tinted card with a red edge and a red cut-corner action, like the web's docked card; report actions have neutral icons; uppercase section label. Patrol: the Patrol Line replaces the segmented bar (55 degree parallelogram nodes: on time neutral gray, late amber, overdue orange outline, missed red, next outlined in the active colour); on-time checkpoints are gray, not green. SOS button: a red square whose hold fills a white bar along the bottom edge (still 2 s, at least 64 dp). The SOS strip now has its own `Material`, so its text no longer falls back to the debug style above the navigator.
+- **Screenshots.** `screenshots/catalog_shots_test.dart` renders all 25 screens (tablet and phone, light and dark); the before/after images live outside the repo (only D-122's three screens are kept, in `mobile/docs/before-after/night-desk/`). The report screens' submit button now uses the theme font (it fell back to the system font). `loadAppFonts` (test harness) loads Plex, Archivo and Lucide again (it still looked for the removed Inter files).
+- **Not done.** Clock-in, incident, defect, visitors, outbox, SOS alerts, device info and setup screens are still Buku Jaga. The SOS alerts screen opened from the home card is therefore Buku Jaga. Not seen on a device or emulator (widget renders only). When every screen has moved, make Graphite the app theme, drop `GraphiteScope` and update D-083.
+
+### D-122 - Tablet: Night Desk layout on lock/PIN, home and patrol running
+- Status: accepted 2026-12-10.
+
+Builds on D-121 (Graphite palette, Archivo, sharp corners). D-121 changed colour, shape and type but kept the old layouts, so the change was hard to see. The three screens a guard uses most now follow the "Night Desk" components of the design system (garda-design `index.html` / `brand.html`).
+
+- **Always dark.** These three screens (and the patrol flow they open) use Graphite dark whatever the device setting: `GraphiteScope(alwaysDark: true)`. The design system is dark-first and most rounds are at night. Trade-off: no light version in bright daylight on these screens; revisit if guards report glare.
+- **Kit.** `mobile/lib/theme/night_desk.dart`: Cut Tag (parallelogram label), status badge (square dot + tint), number tile, cut texture (55 degree hairlines on the header band), notch marker, header clock, and a full-size Patrol Line (`PatrolLineBig`) with numbered, named and timed nodes.
+- **Lock/PIN.** Textured header with the wordmark and a big mono clock; extended Archivo headline; flat guard tiles with mono employee IDs, the selected one raised with a light edge; six square PIN cells; square mono keypad with the cut-corner OK.
+- **Home.** Textured header (guard, verified badge, clock, sync, lock); the live round as a hero with LIVE tag, Patrol Line, next checkpoint and the one cut-corner action; shift / checkpoints / send-queue number tiles; today's ledger with mono times, notch markers and QR/manual tags; report actions as tiles; SOS in a dark rail. Open SOS alerts show as the design system's red banner with a big mono time.
+- **Patrol running.** LIVE tag in a dark app bar; progress card with a big mono count and the labelled Patrol Line; next-checkpoint card with a light (red when overdue) edge, a big extended name, a status badge and the cut-corner "Pindai QR"; checkpoint rows with mono numbers, slanted nodes and status badges.
+- **Kept.** Behaviour, all i18n (four new keys `nd.*` in both languages), 56 dp touch targets and the 64 dp SOS / scan buttons. Tests updated for the always-dark palette and `PatrolLineBig`.
+- **Screenshots.** `mobile/docs/before-after/night-desk/` (tablet and phone, before = current app, after = Night Desk).

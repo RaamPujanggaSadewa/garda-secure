@@ -20,7 +20,7 @@ class SectionCard extends StatelessWidget {
     final body = Padding(padding: padding, child: child);
     return Material(
       color: color ?? context.buku.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BukuRadius.card), side: BorderSide(color: borderColor ?? context.buku.border)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(context.buku.cardRadius), side: BorderSide(color: borderColor ?? context.buku.border)),
       clipBehavior: Clip.antiAlias,
       child: onTap == null ? body : InkWell(onTap: onTap, child: body),
     );
@@ -84,7 +84,8 @@ class ActionTile extends StatelessWidget {
       borderColor: highlight ? context.buku.action : null,
       child: Row(
         children: [
-          IconTile(icon: icon, color: color, size: 52),
+          // Graphite: an action is not a status, so its icon is neutral.
+          IconTile(icon: icon, color: context.buku.graphite ? context.buku.text : color, size: 52),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -120,22 +121,24 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = statusTone(context.buku, color);
+    final c = context.buku;
+    final tone = statusTone(c, color);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(BukuRadius.small)),
+      decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(c.radius)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (dot) ...[
-            Container(width: 8, height: 8, decoration: BoxDecoration(color: tone.fg, shape: BoxShape.circle)),
+            // Graphite status dots are squares.
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: tone.fg, shape: c.graphite ? BoxShape.rectangle : BoxShape.circle)),
             const SizedBox(width: 6),
           ],
           if (icon != null) ...[
             Icon(icon, size: 16, color: tone.fg),
             const SizedBox(width: 4),
           ],
-          Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tone.fg))),
+          Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: BukuText.ui(c, size: 14, weight: FontWeight.w600, color: tone.fg))),
         ],
       ),
     );
@@ -153,15 +156,17 @@ class Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.buku;
+    // Graphite: a sharp square in one neutral tone (colour is status only).
+    final tint = c.graphite ? null : color;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-          color: color == null ? c.paper : color!.withValues(alpha: 0.12),
-          shape: BoxShape.circle,
-          border: color == null ? Border.all(color: c.borderStrong) : null),
-      child: Text(initials, style: TextStyle(fontSize: size * 0.36, fontWeight: FontWeight.w600, color: color ?? c.text)),
+          color: tint == null ? c.paper : tint.withValues(alpha: 0.12),
+          shape: c.graphite ? BoxShape.rectangle : BoxShape.circle,
+          border: tint == null ? Border.all(color: c.graphite ? c.border : c.borderStrong) : null),
+      child: Text(initials, style: BukuText.ui(c, size: size * 0.36, weight: FontWeight.w600, color: tint ?? c.text, heading: c.graphite)),
     );
   }
 }
@@ -231,7 +236,7 @@ class PhotoThumb extends StatelessWidget {
             child: Material(
               color: has ? Colors.black : c.paper,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(BukuRadius.card),
+                borderRadius: BorderRadius.circular(c.cardRadius),
                 side: BorderSide(color: has ? c.border : c.borderStrong),
               ),
               clipBehavior: Clip.antiAlias,
@@ -299,7 +304,7 @@ class ChoiceRow<T> extends StatelessWidget {
             selectedColor: c.action,
             backgroundColor: c.surface,
             side: BorderSide(color: o == value ? Colors.transparent : c.borderStrong),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BukuRadius.small)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(c.radius)),
             showCheckmark: false,
             materialTapTargetSize: MaterialTapTargetSize.padded,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),

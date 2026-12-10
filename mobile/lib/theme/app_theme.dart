@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -27,10 +29,26 @@ class BukuColors extends ThemeExtension<BukuColors> {
     required this.dangerBg,
     required this.sos,
     required this.sosFg,
+    this.radius = BukuRadius.small,
+    this.cardRadius = BukuRadius.card,
+    this.sans = BukuText.sans,
+    this.graphite = false,
   });
 
   final Color paper, surface, text, muted, border, borderStrong, action, actionFg, focus;
   final Color ok, okBg, warn, warnBg, overdue, overdueBg, danger, dangerBg, sos, sosFg;
+
+  /// Corner radius of inputs, buttons and chips, and of cards and dialogs.
+  /// Buku Jaga: 6 and 10. Graphite: 0 (every corner sharp).
+  final double radius, cardRadius;
+
+  /// UI font family: IBM Plex Sans (Buku Jaga) or Archivo (Graphite).
+  final String sans;
+
+  /// True for the Night Watch · Graphite brand (D-121): widgets with a
+  /// brand-specific form (cut-corner main action, square status marks, the
+  /// Patrol Line) read this instead of comparing colours.
+  final bool graphite;
 
   static const light = BukuColors(
     paper: Color(0xFFF5F2EA),
@@ -76,6 +94,64 @@ class BukuColors extends ThemeExtension<BukuColors> {
     sosFg: Color(0xFFFFFFFF),
   );
 
+  /// "Night Watch · Graphite" v1.1 (D-121; same values as the web's
+  /// `.theme-graphite`, D-106): gray from
+  /// the logo's Garda Slate with the blue pulled back, graphite marks active
+  /// and live, colour is status only, SOS red #D92D30 with white (4.8:1).
+  static const graphiteLight = BukuColors(
+    paper: Color(0xFFF6F7F8),
+    surface: Color(0xFFFFFFFF),
+    text: Color(0xFF16191E),
+    muted: Color(0xFF686F7B),
+    border: Color(0xFFE2E5EA),
+    borderStrong: Color(0xFF7E8591),
+    action: Color(0xFF16191E),
+    actionFg: Color(0xFFFFFFFF),
+    focus: Color(0xFF16191E),
+    ok: Color(0xFF1E6B4A),
+    okBg: Color(0xFFE4F1E9),
+    warn: Color(0xFF7A4F00),
+    warnBg: Color(0xFFF8EAC8),
+    overdue: Color(0xFF9A3D0C),
+    overdueBg: Color(0xFFFAE6D8),
+    danger: Color(0xFFA4191F),
+    dangerBg: Color(0xFFF9DFDE),
+    sos: Color(0xFFD92D30),
+    sosFg: Color(0xFFFFFFFF),
+    radius: 0,
+    cardRadius: 0,
+    sans: BukuText.archivo,
+    graphite: true,
+  );
+
+  /// Graphite at night: Graphite 925 page, 900 cards, Frost text, white marks
+  /// active and live (the main action is white with graphite text).
+  static const graphiteDark = BukuColors(
+    paper: Color(0xFF1C1F25),
+    surface: Color(0xFF23272E),
+    text: Color(0xFFE2E9F1),
+    muted: Color(0xFF959BA6),
+    border: Color(0xFF333840),
+    borderStrong: Color(0xFF747B87),
+    action: Color(0xFFFFFFFF),
+    actionFg: Color(0xFF16191E),
+    focus: Color(0xFFFFFFFF),
+    ok: Color(0xFF5BD08E),
+    okBg: Color(0xFF162C21),
+    warn: Color(0xFFF5B547),
+    warnBg: Color(0xFF302612),
+    overdue: Color(0xFFF08A4B),
+    overdueBg: Color(0xFF321F12),
+    danger: Color(0xFFFF7A7C),
+    dangerBg: Color(0xFF34181A),
+    sos: Color(0xFFD92D30),
+    sosFg: Color(0xFFFFFFFF),
+    radius: 0,
+    cardRadius: 0,
+    sans: BukuText.archivo,
+    graphite: true,
+  );
+
   @override
   BukuColors copyWith() => this;
 
@@ -103,6 +179,10 @@ class BukuColors extends ThemeExtension<BukuColors> {
       dangerBg: l(dangerBg, other.dangerBg),
       sos: l(sos, other.sos),
       sosFg: l(sosFg, other.sosFg),
+      radius: lerpDouble(radius, other.radius, t)!,
+      cardRadius: lerpDouble(cardRadius, other.cardRadius, t)!,
+      sans: t < 0.5 ? sans : other.sans,
+      graphite: t < 0.5 ? graphite : other.graphite,
     );
   }
 }
@@ -117,6 +197,33 @@ extension BukuContext on BuildContext {
 class BukuText {
   static const sans = 'IBM Plex Sans';
   static const monoFamily = 'IBM Plex Mono';
+
+  /// UI font of the Graphite brand (D-121): one variable file.
+  static const archivo = 'Archivo';
+
+  /// Width of Graphite headings: 112-125 % echoes the logo's extended
+  /// letterforms (`--font-stretch-display` in garda-tokens.css).
+  static const double headingWidth = 112;
+
+  /// Variable-font axes for Archivo. Flutter maps `fontWeight` to the `wght`
+  /// axis itself (and an explicit `wght` would override a child's
+  /// fontWeight), so only the width is set, and only when it is not 100.
+  static List<FontVariation>? axes(String family, {double width = 100}) =>
+      family == archivo && width != 100 ? [FontVariation.width(width)] : null;
+
+  /// A UI text style in the theme's font: Plex Sans for Buku Jaga, Archivo
+  /// (with its weight and width axes) for Graphite. [heading] widens Archivo.
+  static TextStyle ui(BukuColors c,
+          {double size = 16, FontWeight weight = FontWeight.w400, Color? color, double? height, double? spacing, bool heading = false}) =>
+      TextStyle(
+        fontFamily: c.sans,
+        fontSize: size,
+        fontWeight: weight,
+        fontVariations: axes(c.sans, width: heading ? headingWidth : 100),
+        color: color ?? c.text,
+        height: height,
+        letterSpacing: spacing,
+      );
 
   static TextStyle mono(BukuColors c, {double size = 16, FontWeight weight = FontWeight.w500, Color? color}) => TextStyle(
         fontFamily: monoFamily,
@@ -174,6 +281,11 @@ class AppTheme {
   static ThemeData light() => _build(BukuColors.light, Brightness.light);
   static ThemeData dark() => _build(BukuColors.dark, Brightness.dark);
 
+  /// Night Watch · Graphite (D-121), used inside a `GraphiteScope`.
+  static ThemeData graphiteLight() => _graphiteLight ??= _build(BukuColors.graphiteLight, Brightness.light);
+  static ThemeData graphiteDark() => _graphiteDark ??= _build(BukuColors.graphiteDark, Brightness.dark);
+  static ThemeData? _graphiteLight, _graphiteDark;
+
   static ThemeData _build(BukuColors c, Brightness b) {
     final scheme = ColorScheme(
       brightness: b,
@@ -195,29 +307,29 @@ class AppTheme {
       surfaceContainerHigh: c.surface,
       surfaceContainerHighest: c.paper,
     );
-    final small = BorderRadius.circular(BukuRadius.small);
-    final card = BorderRadius.circular(BukuRadius.card);
+    final small = BorderRadius.circular(c.radius);
+    final card = BorderRadius.circular(c.cardRadius);
     final base = ThemeData(
       useMaterial3: true,
       brightness: b,
       colorScheme: scheme,
-      fontFamily: BukuText.sans,
+      fontFamily: c.sans,
       scaffoldBackgroundColor: c.paper,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       splashFactory: NoSplash.splashFactory,
       extensions: [c],
     );
-    TextStyle ts(double size, FontWeight w, {Color? color, double height = 1.4, double spacing = 0}) =>
-        TextStyle(fontFamily: BukuText.sans, fontSize: size, fontWeight: w, color: color ?? c.text, height: height, letterSpacing: spacing);
+    TextStyle ts(double size, FontWeight w, {Color? color, double height = 1.4, double spacing = 0, bool heading = false}) =>
+        BukuText.ui(c, size: size, weight: w, color: color, height: height, spacing: spacing, heading: heading);
     const minBtn = WidgetStatePropertyAll(Size(64, kMinTouch));
     final btnShape = WidgetStatePropertyAll<OutlinedBorder>(RoundedRectangleBorder(borderRadius: small));
     final btnText = WidgetStatePropertyAll(ts(16, FontWeight.w600));
     final focusSide = BorderSide(color: c.focus, width: 2);
 
     return base.copyWith(
-      textTheme: base.textTheme.apply(fontFamily: BukuText.sans, bodyColor: c.text, displayColor: c.text).copyWith(
-            headlineMedium: ts(28, FontWeight.w600, height: 1.2),
-            titleLarge: ts(20, FontWeight.w600, height: 1.3),
+      textTheme: base.textTheme.apply(fontFamily: c.sans, bodyColor: c.text, displayColor: c.text).copyWith(
+            headlineMedium: ts(28, FontWeight.w600, height: 1.2, heading: true, spacing: c.graphite ? -0.4 : 0),
+            titleLarge: ts(20, FontWeight.w600, height: 1.3, heading: true),
             titleMedium: ts(16, FontWeight.w600),
             bodyLarge: ts(18, FontWeight.w400),
             bodyMedium: ts(16, FontWeight.w400),
@@ -233,7 +345,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
         shape: Border(bottom: BorderSide(color: c.border)),
-        titleTextStyle: ts(20, FontWeight.w600, height: 1.3),
+        titleTextStyle: ts(20, FontWeight.w600, height: 1.3, heading: true),
         systemOverlayStyle: b == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       ),
       cardTheme: CardThemeData(
@@ -309,7 +421,7 @@ class AppTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: const BorderRadius.vertical(top: Radius.circular(BukuRadius.card)), side: BorderSide(color: c.border)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(c.cardRadius)), side: BorderSide(color: c.border)),
       ),
       dividerTheme: DividerThemeData(color: c.border, space: 1, thickness: 1),
       chipTheme: base.chipTheme.copyWith(

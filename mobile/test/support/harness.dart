@@ -120,20 +120,25 @@ Widget wrap(Harness h, Widget child, {Locale locale = const Locale('id'), PushSe
   );
 }
 
-/// Loads Inter and Material Icons so screenshots show real text and icons.
+/// Loads the app's fonts (IBM Plex Sans and Mono, Archivo) and the Lucide
+/// icon font from the pub cache, so screenshots show real text and icons.
 Future<void> loadAppFonts() async {
-  final inter = FontLoader('Inter');
-  for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-    inter.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Inter-$w.ttf').readAsBytesSync())));
-  }
-  await inter.load();
-  final root = Platform.environment['FLUTTER_ROOT'];
-  if (root != null) {
-    final f = File('$root/bin/cache/artifacts/material_fonts/materialicons-regular.otf');
-    if (f.existsSync()) {
-      final icons = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
-      await icons.load();
+  Future<void> load(String family, List<String> paths) async {
+    final l = FontLoader(family);
+    for (final p in paths) {
+      l.addFont(Future.value(ByteData.sublistView(File(p).readAsBytesSync())));
     }
+    await l.load();
+  }
+
+  await load('IBM Plex Sans', [for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) 'assets/fonts/IBMPlexSans-$w.ttf']);
+  await load('IBM Plex Mono', [for (final w in ['Regular', 'Medium', 'SemiBold']) 'assets/fonts/IBMPlexMono-$w.ttf']);
+  await load('Archivo', ['assets/fonts/Archivo-Variable.ttf']);
+  final home = Platform.environment['PUB_CACHE'] ?? '${Platform.environment['HOME']}/.pub-cache';
+  final lucide = Directory('$home/hosted/pub.dev').listSync().whereType<Directory>().where((d) => d.path.contains('lucide_icons_flutter-')).firstOrNull;
+  if (lucide != null) {
+    final f = File('${lucide.path}/assets/build_font/LucideVariable-w300.ttf');
+    if (f.existsSync()) await load('packages/lucide_icons_flutter/Lucide300', [f.path]);
   }
 }
 

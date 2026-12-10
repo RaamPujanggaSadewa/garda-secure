@@ -22,12 +22,12 @@ class BrandMark extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(BukuRadius.card)),
+        decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(c.cardRadius)),
         child: Container(
           width: size * 0.72,
           height: size * 0.72,
           alignment: Alignment.center,
-          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: fg, width: 1.5)),
+          decoration: BoxDecoration(shape: c.graphite ? BoxShape.rectangle : BoxShape.circle, border: Border.all(color: fg, width: 1.5)),
           child: Text('G', style: BukuText.mono(c, size: size * 0.36, weight: FontWeight.w600, color: fg)),
         ),
       ),
@@ -44,4 +44,20 @@ class BrandBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(color: BukuColors.light.action, child: child);
+}
+
+/// The GARDA wordmark of the Night Watch · Graphite brand (D-121), from the
+/// design repo's `logo-graphite.png`. One single-colour image tinted with the
+/// theme's text colour, so it reads in light and dark.
+class Wordmark extends StatelessWidget {
+  const Wordmark({super.key, this.height = 20});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'GARDA',
+        image: true,
+        child: Image.asset('assets/brand/garda-wordmark.png', height: height, color: context.buku.text, colorBlendMode: BlendMode.srcIn, excludeFromSemantics: true),
+      );
 }

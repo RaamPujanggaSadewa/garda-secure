@@ -45,6 +45,8 @@ flutter:
   assets:
     # Optional private CA of the installation (assets/certs/README.txt, MOB-8).
     - assets/certs/
+    # GARDA wordmark of the Graphite brand (D-106), tinted in code.
+    - assets/brand/
   fonts:
     # IBM Plex (OFL, assets/fonts/OFL-IBMPlex.txt): Sans for UI, Mono for
     # evidence (hash, time, GPS, counts). Buku Jaga, TAQ-42.
@@ -57,6 +59,13 @@ flutter:
           weight: 600
         - asset: assets/fonts/IBMPlexSans-Bold.ttf
           weight: 700
+    # Archivo (OFL, assets/fonts/OFL-Archivo.txt): UI of the Night Watch ·
+    # Graphite brand (D-106). One latin variable file (wght 100-900, wdth
+    # 62-125), the same subset the web self-hosts; weight and width are set
+    # with font variations (BukuText.ui).
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo-Variable.ttf
     - family: IBM Plex Mono
       fonts:
         - asset: assets/fonts/IBMPlexMono-Regular.ttf

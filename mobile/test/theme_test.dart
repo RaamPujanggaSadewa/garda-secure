@@ -117,6 +117,70 @@ void main() {
     });
   }
 
+  group('Night Watch · Graphite (D-121)', () {
+    final graphite = {'light': AppTheme.graphiteLight(), 'dark': AppTheme.graphiteDark()};
+
+    test('palette matches the web Graphite tokens, no blue', () {
+      expect(BukuColors.graphiteLight.paper, const Color(0xFFF6F7F8));
+      expect(BukuColors.graphiteLight.surface, const Color(0xFFFFFFFF));
+      expect(BukuColors.graphiteLight.text, const Color(0xFF16191E));
+      expect(BukuColors.graphiteLight.muted, const Color(0xFF686F7B));
+      expect(BukuColors.graphiteLight.action, const Color(0xFF16191E));
+      expect(BukuColors.graphiteDark.paper, const Color(0xFF1C1F25));
+      expect(BukuColors.graphiteDark.surface, const Color(0xFF23272E));
+      expect(BukuColors.graphiteDark.text, const Color(0xFFE2E9F1));
+      expect(BukuColors.graphiteDark.action, const Color(0xFFFFFFFF));
+      for (final c in [BukuColors.graphiteLight, BukuColors.graphiteDark]) {
+        expect(c.sos, const Color(0xFFD92D30));
+        expect(c.sosFg, const Color(0xFFFFFFFF));
+        expect(c.graphite, isTrue);
+        // Neutrals carry no blue cast: blue exceeds red by at most a slate tint.
+        for (final n in [c.paper, c.surface, c.text, c.muted, c.border, c.borderStrong, c.action]) {
+          expect((n.b - n.r) * 255, lessThanOrEqualTo(20), reason: '$n');
+        }
+      }
+      expect(BukuColors.light.graphite, isFalse);
+    });
+
+    for (final e in graphite.entries) {
+      final t = e.value;
+      final c = t.extension<BukuColors>()!;
+      test('${e.key}: Archivo, sharp corners, 56 dp, contrast', () {
+        expect(t.brightness, e.key == 'dark' ? Brightness.dark : Brightness.light);
+        expect(t.textTheme.bodyMedium!.fontFamily, 'Archivo');
+        expect(t.textTheme.titleLarge!.fontVariations, contains(const FontVariation.width(BukuText.headingWidth)));
+        expect(BukuText.mono(c).fontFamily, 'IBM Plex Mono');
+        expect((t.cardTheme.shape as RoundedRectangleBorder).borderRadius, BorderRadius.zero);
+        expect((t.filledButtonTheme.style!.shape!.resolve({}) as RoundedRectangleBorder).borderRadius, BorderRadius.zero);
+        expect((t.inputDecorationTheme.border as OutlineInputBorder).borderRadius, BorderRadius.zero);
+        expect(t.filledButtonTheme.style!.minimumSize!.resolve({})!.height, greaterThanOrEqualTo(56));
+        expect(t.iconButtonTheme.style!.minimumSize!.resolve({})!.height, greaterThanOrEqualTo(56));
+        final pairs = <String, List<Color>>{
+          'text/paper': [c.text, c.paper],
+          'text/surface': [c.text, c.surface],
+          'muted/paper': [c.muted, c.paper],
+          'muted/surface': [c.muted, c.surface],
+          'action': [c.actionFg, c.action],
+          'ok': [c.ok, c.okBg],
+          'warn': [c.warn, c.warnBg],
+          'overdue': [c.overdue, c.overdueBg],
+          'danger': [c.danger, c.dangerBg],
+          'sos': [c.sosFg, c.sos],
+          'danger/surface': [c.danger, c.surface],
+        };
+        pairs.forEach((k, v) => expect(contrast(v[0], v[1]), greaterThanOrEqualTo(4.5), reason: '${e.key} $k'));
+        expect(contrast(c.borderStrong, c.surface), greaterThanOrEqualTo(3.0), reason: '${e.key} strong border');
+      });
+    }
+
+    test('pubspec bundles Archivo with its OFL licence', () {
+      final p = File('pubspec.yaml').readAsStringSync();
+      expect(p, contains('family: Archivo'));
+      expect(File('assets/fonts/Archivo-Variable.ttf').existsSync(), isTrue);
+      expect(File('assets/fonts/OFL-Archivo.txt').readAsStringSync(), contains('SIL Open Font License'));
+    });
+  });
+
   test('pubspec bundles IBM Plex and no longer Inter', () {
     final p = File('pubspec.yaml').readAsStringSync();
     expect(p, contains('family: IBM Plex Sans'));

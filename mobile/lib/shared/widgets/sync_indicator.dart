@@ -50,7 +50,7 @@ class SyncIndicator extends StatelessWidget {
       child: Tooltip(
         message: s.t('sync.title'),
         child: InkWell(
-          borderRadius: BorderRadius.circular(BukuRadius.small),
+          borderRadius: BorderRadius.circular(c.radius),
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OutboxScreen())),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: kMinTouch, minWidth: kMinTouch),
@@ -59,7 +59,7 @@ class SyncIndicator extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(icon, size: 20, color: color),
                 const SizedBox(width: 8),
-                Text(text, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.text)),
+                Text(text, style: BukuText.ui(c, size: 16, weight: FontWeight.w600)),
                 if (time != null) ...[
                   const SizedBox(width: 8),
                   Text(time, style: BukuText.mono(c, size: 14, color: c.muted)),
