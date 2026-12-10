@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { getRealm, getUserRoles, getUsername, logout, switchOrganisation } from '../keycloak'
+import { getAuthTime, getRealm, getUserRoles, getUsername, logout, switchOrganisation } from '../keycloak'
 import { config } from '../config'
-import { can, canSeeMedia, type Capability, type MediaKind } from '../lib/roles'
+import { can, canSeeMedia, canStartUpdate, type Capability, type MediaKind } from '../lib/roles'
 import { useT } from '../i18n/context'
 import { dropPushForAccountSwitch } from '../lib/push'
 
@@ -33,6 +33,8 @@ export function useAuth() {
       user,
       can: (cap: Capability) => can(roles, cap),
       canSeeMedia: (kind: MediaKind | undefined) => canSeeMedia(roles, kind),
+      /** Fresh-OTP-aware check for the web-driven update CTA (D-118). */
+      canStartUpdate: (now?: number) => canStartUpdate(roles, getAuthTime(), now),
       logout,
       /** Another organisation = another account: this browser stops receiving the current user's push first (logout keeps it). */
       switchOrganisation: () => {

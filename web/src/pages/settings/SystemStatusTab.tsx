@@ -1,14 +1,17 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiGet } from '../../api/client'
 import { TableSkeleton } from '../../components/LoadingSkeleton'
 import { Badge, type Tone } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
 import { ErrorState } from '../../components/ui/States'
 import { useSite } from '../../context/site'
+import { useAuth } from '../../hooks/useAuth'
 import { useI18n } from '../../i18n/context'
 import { formatBytes, formatDateTime } from '../../lib/time'
 import { relativeTime } from './format'
 import { SectionHeader } from './kit'
+import { SystemUpdatePanel } from './SystemUpdateTab'
 import type { SystemStatus } from '../../types'
 
 const TONES: Record<SystemStatus['offsite']['state'], Tone> = { ok: 'green', stale: 'orange', failed: 'red', none: 'yellow', unknown: 'gray' }
@@ -30,8 +33,10 @@ function Card({ title, tone, state, value, children }: { title: string; tone?: T
 export function SystemStatusTab() {
   const { t, lang } = useI18n()
   const { site } = useSite()
+  const auth = useAuth()
   const tz = site?.timezone ?? 'Asia/Jakarta'
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['system-status'], queryFn: () => apiGet<SystemStatus>('/system/status') })
+  const [updateTarget, setUpdateTarget] = useState<string | undefined>()
 
   const now = Date.now()
   const ago = (iso: string) => relativeTime(iso, lang, now)
@@ -94,6 +99,14 @@ export function SystemStatusTab() {
       ) : (
         <div className="space-y-4">
           {cards(data)}
+          {data.update.state === 'available' && data.update.latest && auth.canStartUpdate() && !updateTarget && (
+            <div>
+              <Button variant="primary" size="sm" onClick={() => setUpdateTarget(data.update.latest)}>
+                {t('sys.up.cta', { target: data.update.latest })}
+              </Button>
+            </div>
+          )}
+          {updateTarget && <SystemUpdatePanel target={updateTarget} onClose={() => setUpdateTarget(undefined)} />}
           <p className="text-sm text-gray-600">{t('sys.drill')}</p>
         </div>
       )}

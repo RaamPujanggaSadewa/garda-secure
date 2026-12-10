@@ -116,4 +116,25 @@ test.describe('hardening features (demo) @desktop', () => {
     await expect(dialog.getByText('PIN terlalu mudah ditebak.')).toBeVisible()
     expect(problems).toEqual([])
   })
+
+  test('platform-admin drives a web update from plan to applied (TAQ-37 Part 2 PR 5, D-118)', async ({ page, problems }) => {
+    await openAs(page, 'platform-admin', '/settings?tab=system', 'en')
+    const cta = page.getByRole('button', { name: /Prepare update to v/ })
+    await expect(cta).toBeVisible()
+    await cta.click()
+
+    const panel = page.getByRole('region', { name: 'Prepare update' })
+    await expect(panel).toBeVisible()
+    // Planned → Apply button surfaces.
+    const apply = panel.getByRole('button', { name: 'Apply update' })
+    await expect(apply).toBeVisible({ timeout: 5_000 })
+    await apply.click()
+
+    // SSE delivers pulling → verifying → backing_up → applying → applied.
+    await expect(panel.getByText('Update applied')).toBeVisible({ timeout: 15_000 })
+    // Stream closed message surfaces once the terminal state arrived.
+    await expect(panel.getByText('Connection closed.')).toBeVisible()
+    expect(problems).toEqual([])
+  })
+
 })

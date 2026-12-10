@@ -141,6 +141,20 @@ export function getRealm(): string {
   return currentRealm
 }
 
+const demoLoadedAt = Date.now()
+
+/**
+ * Unix ms of the last primary sign-in (Keycloak `auth_time` claim, OIDC).
+ * Used by the fresh-OTP gate (D-118): the backend 403s on a stale `auth_time`.
+ * Demo mode has no Keycloak, so a freshly loaded tab is the equivalent of a
+ * freshly signed-in token.
+ */
+export function getAuthTime(): number | undefined {
+  if (config.demo) return demoLoadedAt
+  const at = kc()?.tokenParsed?.['auth_time']
+  return typeof at === 'number' && at > 0 ? at * 1000 : undefined
+}
+
 export function logout(): void {
   if (config.demo) return window.location.reload()
   kc()?.logout({ redirectUri: window.location.origin + '/' }).catch(redirectFailed)

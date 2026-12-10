@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAPABILITIES, can, canSeeMedia, mediaKindOf, primaryRole, type Capability, type Role } from './roles'
+import { CAPABILITIES, FRESH_OTP_WINDOW_MS, can, canSeeMedia, canStartUpdate, mediaKindOf, primaryRole, type Capability, type Role } from './roles'
 
 const ROLES: Role[] = ['admin', 'supervisor', 'hr', 'client-readonly', 'platform-admin']
 
@@ -45,6 +45,7 @@ const EXPECTED: Record<Capability, Role[]> = {
   resetDevice: ['admin', 'platform-admin'],
   viewAttendanceHistory: ['admin', 'supervisor', 'hr'],
   viewVisitorDetail: ['admin', 'supervisor'],
+  startUpdate: ['platform-admin'],
 }
 
 describe('capability matrix', () => {
@@ -112,5 +113,27 @@ describe('primaryRole', () => {
     expect(primaryRole(['hr', 'admin'])).toBe('admin')
     expect(primaryRole(['admin', 'platform-admin'])).toBe('platform-admin')
     expect(primaryRole(['offline_access'])).toBeUndefined()
+  })
+})
+
+describe('canStartUpdate (TAQ-37 Part 2 PR 5, D-118)', () => {
+  const now = 1_700_000_000_000
+
+  it('shows the button to platform-admin within the fresh-OTP window', () => {
+    expect(canStartUpdate(['platform-admin'], now - 5 * 60_000, now)).toBe(true)
+    expect(canStartUpdate(['platform-admin'], now, now)).toBe(true)
+  })
+
+  it('hides it when the OTP is older than 10 minutes', () => {
+    expect(canStartUpdate(['platform-admin'], now - FRESH_OTP_WINDOW_MS - 1, now)).toBe(false)
+  })
+
+  it('hides it without the platform-admin role', () => {
+    expect(canStartUpdate(['admin'], now, now)).toBe(false)
+    expect(canStartUpdate(['supervisor', 'hr'], now, now)).toBe(false)
+  })
+
+  it('hides it when auth_time is missing', () => {
+    expect(canStartUpdate(['platform-admin'], undefined, now)).toBe(false)
   })
 })

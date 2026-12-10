@@ -82,6 +82,12 @@ export const CAPABILITIES = {
   viewAttendanceHistory: STAFF,
   /** Full visitor ID number + photos (GET /visitors/:id, audited). */
   viewVisitorDetail: OPS,
+  /**
+   * Trigger a web-driven system update (TAQ-37 Part 2, D-118). The role is the
+   * necessary condition; the button is shown only when the OTP sign-in is
+   * fresh too — see `canStartUpdate` below.
+   */
+  startUpdate: PLATFORM,
 } satisfies Record<string, Role[]>
 
 export type Capability = keyof typeof CAPABILITIES
@@ -119,4 +125,24 @@ export function canSeeMedia(roles: readonly string[], kind: MediaKind | undefine
 export function primaryRole(roles: readonly string[]): Role | undefined {
   const order: Role[] = ['platform-admin', 'admin', 'supervisor', 'hr', 'client-readonly']
   return order.find((r) => roles.includes(r))
+}
+
+/**
+ * Fresh-OTP window (ms) matching the backend's `UPDATE_FRESH_OTP_WINDOW`
+ * default (D-118). A token older than this fails the backend gate; the
+ * button is hidden client-side so the operator sees "sign in again" before
+ * a 403, not after. A new sign-in refreshes `auth_time`.
+ */
+export const FRESH_OTP_WINDOW_MS = 10 * 60 * 1000
+
+/**
+ * Whether to show the *Prepare update* button (TAQ-37 Part 2 PR 5). Requires
+ * `platform-admin` AND a Keycloak `auth_time` within `FRESH_OTP_WINDOW_MS`.
+ * `authTimeMs` is `undefined` when the token has no `auth_time` claim; the
+ * backend's gate 403s on that too, so we hide the button.
+ */
+export function canStartUpdate(roles: readonly string[], authTimeMs: number | undefined, now: number = Date.now()): boolean {
+  if (!can(roles, 'startUpdate')) return false
+  if (authTimeMs === undefined) return false
+  return now - authTimeMs <= FRESH_OTP_WINDOW_MS
 }

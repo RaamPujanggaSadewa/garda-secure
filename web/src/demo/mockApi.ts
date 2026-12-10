@@ -21,6 +21,7 @@ import type {
 } from '../types'
 import type { PushSubscriptionRow } from '../types/push'
 import { getUserRoles } from '../keycloak'
+import { registerDemoScript } from '../api/updateStream'
 import { emptyWorld, iso, seedWorld, uid, wib, type World } from './world'
 import { demoHealth, demoMe, registerPeopleMocks, visibleSites, visitorReadAudit } from './mockPeople'
 import { csvBlob, pdfBlob, xlsxBlob } from './files'
@@ -1054,6 +1055,43 @@ on('POST', '/backups', () => {
   w.backups.push(b)
   setTimeout(() => Object.assign(b, { status: 'succeeded', size_bytes: 18_600_000, started_at: iso(now()), finished_at: iso(now()) }) && persist(), 2500)
   return b
+})
+
+// Web-driven update (TAQ-37 Part 2 PR 5, D-118). Demo mode scripts a
+// successful plan → apply → applied timeline; the fresh-OTP gate is
+// implicit (the demo tab is "just signed in").
+const demoUpdateTargets = new Map<string, string>()
+on('POST', '/system/update/plan', ({ body }) => {
+  requirePlatform()
+  const target = String((body as { target?: string }).target ?? '').trim()
+  if (!/^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(target)) throw bad('invalid_target', 'target must match vX.Y.Z[-pre]')
+  const requestId = uid()
+  demoUpdateTargets.set(requestId, target)
+  // Seed the script with the planned event only; apply() extends it.
+  registerDemoScript(requestId, {
+    cadence: 400,
+    events: [{ state: 'planned', target, message: `demo: plan for ${target}` }],
+  })
+  return new WithStatus(201, { request_id: requestId })
+})
+on('POST', '/system/update/apply', ({ body }) => {
+  requirePlatform()
+  const requestId = String((body as { request_id?: string }).request_id ?? '')
+  const target = demoUpdateTargets.get(requestId)
+  if (!target) throw new HttpError(404, 'not_found', 'unknown request_id')
+  // The agent's state machine (D-114 §2.1.5): pulling → verifying → backing_up
+  // → applying → applied. Pacing matches a real host-agent: ~400 ms per step.
+  registerDemoScript(requestId, {
+    cadence: 500,
+    events: [
+      { state: 'pulling', message: 'demo: docker compose pull' },
+      { state: 'verifying', message: 'demo: cosign verify', signer: 'cd-deploy.yml@refs/tags/v1' },
+      { state: 'backing_up', message: 'demo: pre-update backup' },
+      { state: 'applying', message: 'demo: docker compose up -d --wait' },
+      { state: 'applied', target, message: `demo: /health reports ${target}` },
+    ],
+  })
+  return new WithStatus(202, { request_id: requestId })
 })
 
 /** A neutral placeholder photo (SVG) so demo photos render offline. */

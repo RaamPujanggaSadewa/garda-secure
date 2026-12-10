@@ -634,6 +634,37 @@ export interface Backup {
 
 export type BackupHealth = 'ok' | 'stale' | 'failed' | 'none'
 
+/**
+ * Terminal states of the host-agent update state machine (D-114 §2.1.5, D-118).
+ * An SSE line carrying any of these ends the stream.
+ */
+export type SystemUpdateTerminalState = 'applied' | 'rolled_back' | 'failed_pull' | 'failed_verify' | 'failed_backup' | 'needs_human'
+
+/** Progress states the agent emits before a terminal one (D-114 §2.1.5). */
+export type SystemUpdateProgressState = 'planned' | 'pulling' | 'verifying' | 'backing_up' | 'applying' | 'rolling_back' | 'update_in_progress'
+
+export type SystemUpdateState = SystemUpdateProgressState | SystemUpdateTerminalState
+
+/** One line of the agent's `results/<id>.jsonl` stream. Only `state` is required. */
+export interface SystemUpdateEvent {
+  state: SystemUpdateState
+  message?: string
+  at?: string
+  target?: string
+  /** Signer identity of a successful `verifying` line (TAQ-70 / D-115). */
+  signer?: string
+}
+
+/** POST /system/update/plan response (D-118). */
+export interface SystemUpdatePlan {
+  request_id: string
+}
+
+/** POST /system/update/apply response (D-118). */
+export interface SystemUpdateApply {
+  request_id: string
+}
+
 /** GET /system/status (platform-admin, TAQ-37). A missing field is unknown. */
 export interface SystemStatus {
   version: { running?: string }
