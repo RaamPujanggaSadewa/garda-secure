@@ -147,6 +147,23 @@ services:
     volumes:
       # Written by backup-offsite (docker-compose.ops.yml); read-only here.
       - offsite-status:/status/offsite:ro
+      # Host-agent IPC (TAQ-37 Part 2 PR 7, D-120). API writes single-field
+      # request files here; agent reads them. Agent writes per-run JSONL to
+      # results/; API tails them for SSE (read-only mount). Host dirs are
+      # created by install.sh (`install_host_agent`) owned by garda-host-agent
+      # with group garda-api (gid 10100) mode 2770 (SGID); the `app` user in
+      # this image shares gid 10100 so bind-mounted files are accessible.
+      - type: bind
+        source: /srv/garda-agent/requests
+        target: /srv/garda-agent/requests
+        bind:
+          create_host_path: true
+      - type: bind
+        source: /srv/garda-agent/results
+        target: /srv/garda-agent/results
+        read_only: true
+        bind:
+          create_host_path: true
     depends_on:
       postgres:
         condition: service_healthy

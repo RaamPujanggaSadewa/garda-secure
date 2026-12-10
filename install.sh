@@ -380,9 +380,19 @@ install_host_agent() {
     useradd --system --no-create-home --home-dir /var/lib/garda-host-agent \
       --shell /usr/sbin/nologin garda-host-agent || return 1
   usermod -aG docker garda-host-agent || return 1
+  # Shared GID 10100 (garda-api) between the Dockerfile's `app` user (uid 10100)
+  # and the agent: the API writes request files that the agent must read, and
+  # the agent writes result files that the API must read. SGID (2770) on the
+  # bind-mounted dirs forces inherited group ownership regardless of writer
+  # (D-120). The in-progress dir stays agent-only; the API never sees it.
+  getent group garda-api >/dev/null 2>&1 || groupadd -g 10100 -r garda-api || return 1
+  usermod -aG garda-api garda-host-agent || return 1
   install -d -o garda-host-agent -g garda-host-agent -m 0750 \
-    /srv/garda-agent /srv/garda-agent/requests /srv/garda-agent/results \
-    /srv/garda-agent/in-progress /var/lib/garda-host-agent || return 1
+    /srv/garda-agent /var/lib/garda-host-agent || return 1
+  install -d -o garda-host-agent -g garda-api -m 2770 \
+    /srv/garda-agent/requests /srv/garda-agent/results || return 1
+  install -d -o garda-host-agent -g garda-host-agent -m 0750 \
+    /srv/garda-agent/in-progress || return 1
 
   install -m 0644 "$root/infra/systemd/garda-host-agent.service" \
     /etc/systemd/system/garda-host-agent.service || return 1

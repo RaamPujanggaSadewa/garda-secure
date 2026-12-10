@@ -26,7 +26,7 @@ FROM alpine:3.24
 # Base image packages lag behind security fixes: upgrade them at build time
 # (Trivy fails the build on fixable HIGH/CRITICAL findings).
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata postgresql16-client \
-    && addgroup -S app && adduser -S -G app -H -h /app app
+    && addgroup -g 10100 -S app && adduser -S -G app -u 10100 -H -h /app app
 
 WORKDIR /app
 COPY --from=builder /app/securepatrol /app/securepatrol
